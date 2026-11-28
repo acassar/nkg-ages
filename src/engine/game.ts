@@ -580,14 +580,32 @@ export function bandAbundance(state: GameState, camp: Camp): number {
   ).mean
 }
 
-/** Villages que la population permet de tenir. */
-export function maxVillages(state: GameState): number {
-  return Math.floor(state.tribe.population / VILLAGE_RULES.peoplePerVillage)
-}
-
 /** Villages du joueur. */
 export function villageCount(state: GameState): number {
   return state.camps.filter((c) => c.owner === PLAYER && c.village).length
+}
+
+/**
+ * Pourquoi cette bande ne peut pas se fixer en village, ou null. Avec l'agriculture, chaque
+ * bande devient des colons : il lui faut assez de gens, ses vivres et un site libre.
+ */
+function cannotSettle(state: GameState, camp: Camp): string | null {
+  if ((camp.members ?? 0) < VILLAGE_RULES.minSettlers)
+    return `Il faut ${VILLAGE_RULES.minSettlers} personnes pour fonder un village`
+  if (larderOf(camp).food < VILLAGE_RULES.foodCost)
+    return `Il faut ${VILLAGE_RULES.foodCost} rations dans la réserve de la bande`
+  if (tooCloseToSettlement(state, camp.x, camp.y))
+    return `Trop près d’un autre village (${VILLAGE_RULES.foundDistance} cases au moins)`
+  return null
+}
+
+/** Un village, une cité ou un camp voisin se trouve trop près de ce point pour en fonder un. */
+function tooCloseToSettlement(state: GameState, x: number, y: number): boolean {
+  return state.camps.some(
+    (c) =>
+      (c.owner !== PLAYER || c.village) &&
+      Math.hypot(c.x - x, c.y - y) < VILLAGE_RULES.foundDistance,
+  )
 }
 
 /** Pourquoi la tribu ne peut pas bâtir de village (sur ce campement), ou null. */
@@ -599,10 +617,26 @@ export function cannotBuildVillage(state: GameState, campId?: number): string | 
     return campId === undefined
       ? 'Tous les campements sont déjà des villages'
       : 'Aucun campement choisi'
-  if (villageCount(state) >= maxVillages(state))
-    return `Un village pour ${VILLAGE_RULES.peoplePerVillage} habitants`
-  if (larderOf(camp).food < VILLAGE_RULES.foodCost)
-    return `Il faut ${VILLAGE_RULES.foodCost} rations dans la réserve de la bande`
+  return cannotSettle(state, camp)
+}
+
+/** Rations qu'il faut au village pour lever des colons : leurs vivres, et la réserve de ceux qui restent. */
+export function colonistFoodNeed(camp: Camp): number {
+  const staying = Math.max(0, (camp.members ?? 0) - VILLAGE_RULES.colonists)
+  return (
+    VILLAGE_RULES.colonistFood +
+    Math.ceil(staying * TRIBE_RULES.rationPerPerson * VILLAGE_RULES.colonistReserveMonths)
+  )
+}
+
+/** Pourquoi ce village ne peut pas lever de colons maintenant, ou null. */
+export function cannotRaiseColonists(state: GameState, camp: Camp | undefined): string | null {
+  if (!camp || camp.owner !== PLAYER || !camp.village) return 'Aucun village choisi'
+  if ((camp.members ?? 0) < VILLAGE_RULES.colonistMinVillage)
+    return `Il faut ${VILLAGE_RULES.colonistMinVillage} habitants au village`
+  const need = colonistFoodNeed(camp)
+  if (larderOf(camp).food < need)
+    return `Il faut ${need} rations dans la réserve du village (${VILLAGE_RULES.colonistFood} pour les colons, ${VILLAGE_RULES.colonistReserveMonths} mois de repas pour ceux qui restent)`
   return null
 }
 
@@ -640,9 +674,10 @@ function citySite(state: GameState, campId?: number): Camp | undefined {
 
 /** Le campement à changer en village : celui demandé, ou le plus ancien qui ne l'est pas. */
 function villageSite(state: GameState, campId?: number): Camp | undefined {
-  return state.camps.find(
+  const bands = state.camps.filter(
     (c) => c.owner === PLAYER && !c.village && (campId === undefined || c.id === campId),
   )
+  return bands.find((c) => cannotSettle(state, c) === null) ?? bands[0]
 }
 
 /** Cellule déjà découverte par le joueur. */
@@ -789,6 +824,29 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       state.bandCells = state.bandCells.filter(
         (i) => Math.hypot((i % width) + 0.5 - site.x, Math.floor(i / width) + 0.5 - site.y) > r,
       )
+      refreshBands(state)
+      return { ok: true }
+    }
+    case 'raiseColonists': {
+      const village = state.camps.find((c) => c.id === command.campId)
+      syncMembers(state)
+      const reason = cannotRaiseColonists(state, village)
+      if (reason || !village) return { ok: false, reason: reason ?? 'Aucun village choisi' }
+      larderOf(village).food -= VILLAGE_RULES.colonistFood
+      village.members! -= VILLAGE_RULES.colonists
+      village.share = village.members
+      // Les colons partent d'à côté du village ; le joueur les mène où fonder.
+      const side = isPassable(state.world, village.x + 1, village.y) ? 1 : 0
+      const colonists = newBand(
+        state,
+        village.x + side,
+        village.y,
+        VILLAGE_RULES.colonists,
+        VILLAGE_RULES.colonistFood,
+      )
+      colonists.roaming = false
+      colonists.share = VILLAGE_RULES.colonists
+      state.camps.push(colonists)
       refreshBands(state)
       return { ok: true }
     }

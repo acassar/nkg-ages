@@ -218,9 +218,15 @@ describe('vues de partie', () => {
   it('montre les villages, ce qui empêche d’en bâtir et la moisson dans le bilan', () => {
     const g = game()
     let view = buildGameView(g)
-    expect(view.tribe).toMatchObject({ villages: 0, maxVillages: 0, crops: 0 })
+    expect(view.tribe).toMatchObject({ villages: 0, farming: false, crops: 0 })
     expect(view.tribe.villageBlocked).toMatch(/Agriculture/)
     expect(view.camps[0]!.village).toBe(false)
+    expect(view.camps[0]!.colonists).toBeNull()
+    expect(view.camps[0]!.band!.settlers).toBe(false)
+    g.inventions.ranks.agriculture = 'E'
+    view = buildGameView(g)
+    expect(view.tribe.farming).toBe(true)
+    expect(view.camps[0]!.band!.settlers).toBe(true)
     g.camps[0]!.village = true
     home(g).lastProduction = 10
     home(g).lastCrops = 30
@@ -229,6 +235,11 @@ describe('vues de partie', () => {
     view = buildGameView(g)
     expect(view.camps[0]!.village).toBe(true)
     expect(view.tribe).toMatchObject({ villages: 1, crops: 30 })
+    // Un village lève des colons ; trop petit, il dit pourquoi.
+    expect(view.camps[0]!.colonists).toMatchObject({
+      count: 20,
+      blocked: expect.stringMatching(/habitants/),
+    })
     expect(view.camps[0]!.larder!.balance).toBe(28)
   })
 

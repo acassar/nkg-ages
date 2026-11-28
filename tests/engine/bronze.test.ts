@@ -94,7 +94,6 @@ describe('bronze', () => {
 
     const farm = createGame(options)
     farm.inventions.ranks.agriculture = 'E'
-    farm.tribe.population = VILLAGE_RULES.peoplePerVillage
     home(farm).food = VILLAGE_RULES.foodCost
     applyCommand(farm, { type: 'buildVillage' })
     const harvest = VILLAGE_RULES.harvestMonths[0]!

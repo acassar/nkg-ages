@@ -188,6 +188,34 @@ describe('écran de jeu', () => {
     expect(game.view!.camps.find((c) => c.id === camp.id)!.band!.target).not.toBeNull()
   })
 
+  it('un village choisi montre « Lever des colons », qui passe par le client', async () => {
+    const game = useGameStore()
+    await game.newGame({ seed: 'colons', randomStart: false, width: 128, height: 64 })
+    const wrapper = mount(SelectionBar)
+    const camp = game.view!.camps.find((c) => c.mine)!
+    expect(wrapper.find('[data-testid=raise-colonists]').exists()).toBe(false)
+    // Une vue où ce campement est un village qui peut lever des colons.
+    const village = {
+      ...camp,
+      village: true,
+      band: null,
+      colonists: { count: 20, cost: '20 habitants et 100 rations', blocked: null },
+    }
+    game.view = {
+      ...game.view!,
+      camps: game.view!.camps.map((c) => (c.id === camp.id ? village : c)),
+    }
+    game.selectCamp(camp.id)
+    await flushPromises()
+    expect(wrapper.find('[data-testid=camp-selection]').text()).toContain('Village')
+    const button = wrapper.find('[data-testid=raise-colonists]')
+    expect(button.attributes('disabled')).toBeUndefined()
+    await button.trigger('click')
+    await flushPromises()
+    // Le moteur sait que ce n'est pas un village : il refuse, et le refus s'affiche.
+    expect(game.error).toMatch(/village/)
+  })
+
   it('un clic sur un campement le choisit : on voit ce qu’il peut devenir', async () => {
     const game = useGameStore()
     await game.newGame({ seed: 'camp-choisi', randomStart: false, width: 128, height: 64 })
@@ -403,7 +431,7 @@ describe('villages', () => {
     await game.newGame({ seed: 'hameau', randomStart: false, width: 128, height: 64 })
     const wrapper = mount(TopBar)
     expect(wrapper.find('[data-testid=build-village]').exists()).toBe(false)
-    const tribe = { ...game.view!.tribe, maxVillages: 1, villageBlocked: null }
+    const tribe = { ...game.view!.tribe, farming: true, villageBlocked: null }
     game.view = { ...game.view!, tribe }
     await flushPromises()
     const button = wrapper.find('[data-testid=build-village]')
