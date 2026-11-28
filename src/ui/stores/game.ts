@@ -7,6 +7,7 @@ import {
   type GameClient,
   type GameView,
   type InventionKind,
+  type MapFilter,
   type NewGameOptions,
   type SaveData,
   type SaveSlot,
@@ -48,6 +49,8 @@ export const useGameStore = defineStore('game', () => {
   const selectedCamp = ref<number | null>(null)
   /** Planche des savoirs ouverte (affichage seulement). */
   const treeOpen = ref(false)
+  /** Filtre de carte choisi (affichage seulement). */
+  const mapFilter = ref<MapFilter>('aucun')
   const viewListeners = new Set<ViewListener>()
   const slot = slotFactory()
   /** Partie à reprendre, montrée sur l'écran d'accueil. */
@@ -230,6 +233,11 @@ export const useGameStore = defineStore('game', () => {
 
   const dismissError = () => report(null)
 
+  /** Change le filtre de la carte (affichage seulement, la partie n'en sait rien). */
+  function setMapFilter(filter: MapFilter) {
+    mapFilter.value = filter
+  }
+
   return {
     world,
     view,
@@ -238,6 +246,8 @@ export const useGameStore = defineStore('game', () => {
     focus,
     selectedCamp,
     treeOpen,
+    mapFilter,
+    setMapFilter,
     savedGame,
     newGame,
     resume,

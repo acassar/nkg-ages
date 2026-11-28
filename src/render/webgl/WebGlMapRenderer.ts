@@ -1,4 +1,4 @@
-import type { GameView, WorldSnapshot } from '@/views/types'
+import type { GameView, MapFilter, WorldSnapshot } from '@/views/types'
 import type { Camera } from '../camera'
 import { fogToTexels, ownerMask, rivalMask, riverTexels } from '../grids'
 import type { MapRenderer, OverlayState } from '../MapRenderer'
@@ -10,7 +10,15 @@ import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders'
 const PLAYER_OWNER = 1
 
 type TextureName =
-  'uElevation' | 'uBiome' | 'uRiver' | 'uFog' | 'uTerritory' | 'uRivals' | 'uAbundance'
+  | 'uElevation'
+  | 'uBiome'
+  | 'uRiver'
+  | 'uFog'
+  | 'uTerritory'
+  | 'uRivals'
+  | 'uAbundance'
+  | 'uFood'
+  | 'uCrops'
 
 const TEXTURES: readonly TextureName[] = [
   'uElevation',
@@ -20,7 +28,12 @@ const TEXTURES: readonly TextureName[] = [
   'uTerritory',
   'uRivals',
   'uAbundance',
+  'uFood',
+  'uCrops',
 ]
+
+/** Numéro de chaque filtre dans le shader. */
+const FILTERS: Record<MapFilter, number> = { aucun: 0, vivres: 1, champs: 2 }
 
 /**
  * Rendu WebGL2 sans bibliothèque : un seul triangle plein écran, le shader fait tout.
@@ -34,6 +47,7 @@ export class WebGlMapRenderer implements MapRenderer {
   private readonly overlay: OverlayPainter
   private world: WorldSnapshot | null = null
   private pixelRatio = 1
+  private filter: MapFilter = 'aucun'
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -66,6 +80,12 @@ export class WebGlMapRenderer implements MapRenderer {
     this.upload('uRivals', world.width, world.height, empty, true)
     // Terres intactes au départ : la vue n'envoie ensuite que ce que les bandes ont usé.
     this.upload('uAbundance', world.width, world.height, empty.fill(255), true)
+    this.upload('uFood', world.width, world.height, world.food, true)
+    this.upload('uCrops', world.width, world.height, world.crops, true)
+  }
+
+  setFilter(filter: MapFilter): void {
+    this.filter = filter
   }
 
   applyView(view: GameView): void {
@@ -99,6 +119,7 @@ export class WebGlMapRenderer implements MapRenderer {
     gl.uniform3fv(this.uniform('uPlayerInk'), PLAYER_INK)
     gl.uniform3fv(this.uniform('uRivalInk'), RIVAL_INK)
     gl.uniform1f(this.uniform('uRevealAll'), this.options.revealAll ? 1 : 0)
+    gl.uniform1i(this.uniform('uFilter'), FILTERS[this.filter])
     TEXTURES.forEach((name, unit) => {
       gl.activeTexture(gl.TEXTURE0 + unit)
       gl.bindTexture(gl.TEXTURE_2D, this.textures.get(name) ?? null)

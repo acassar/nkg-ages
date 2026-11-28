@@ -13,8 +13,9 @@ import {
 } from '@/render'
 import { depositAt, describeDeposit, describeWonder } from '../deposits'
 import { intentOf } from '../keyboard'
+import { describeYield, nextFilter } from '../mapFilter'
 import { useGameStore } from '../stores/game'
-import { BIOME_IDS, type GameView } from '@/views/types'
+import { BIOME_IDS, type GameView, type GridPatch } from '@/views/types'
 
 const props = defineProps<{ benchmark?: boolean }>()
 const game = useGameStore()
@@ -104,6 +105,7 @@ function onKey(event: KeyboardEvent, down: boolean) {
   if (intent.kind === 'togglePause') void game.togglePause()
   if (intent.kind === 'speed') void game.setSpeed(intent.speed)
   if (intent.kind === 'tree') game.toggleTree()
+  if (intent.kind === 'filter') game.setMapFilter(nextFilter(game.mapFilter))
 }
 
 // Souris : glisser pour déplacer la carte, molette pour zoomer,
@@ -128,7 +130,7 @@ const hover = ref<{ x: number; y: number; text: string } | null>(null)
 function updateHover(p: { x: number; y: number }) {
   const w = game.view && depositAt(game.view.wonders, camera, p.x, p.y)
   const d = game.view && depositAt(game.view.deposits, camera, p.x, p.y)
-  const text = w ? describeWonder(w) : d ? describeDeposit(d) : null
+  const text = w ? describeWonder(w) : d ? describeDeposit(d) : yieldAt(p)
   hover.value = text ? { x: p.x, y: p.y, text } : null
 }
 
@@ -188,6 +190,19 @@ function selectedBandId(): number | null {
   return camp?.band ? camp.id : null
 }
 
+/** Rendement de la cellule sous le pointeur, si un filtre est choisi et la cellule connue. */
+function yieldAt(p: { x: number; y: number }): string | null {
+  const world = game.world
+  if (!world || game.mapFilter === 'aucun') return null
+  const w = screenToWorld(camera, p.x, p.y)
+  const x = Math.floor(w.x)
+  const y = Math.floor(w.y)
+  if (x < 0 || y < 0 || x >= world.width || y >= world.height) return null
+  const i = y * world.width + x
+  if (!props.benchmark && (fogCells === null || fogCells[i] === 0)) return null
+  return describeYield(world, game.mapFilter, i, abundanceCells?.[i] ?? 255)
+}
+
 /** Le pointeur est-il sur de l'eau déjà découverte (où l'on ne peut envoyer personne) ? */
 function onWater(p: { x: number; y: number }): boolean {
   const world = game.world
@@ -203,17 +218,26 @@ function onWater(p: { x: number; y: number }): boolean {
 
 /** Ce que le joueur connaît de la carte (0 : inconnu), tenu à jour depuis les vues. */
 let fogCells: Uint8Array | null = null
+/** Abondance des terres (255 : intactes), tenue à jour de même, pour l'infobulle des vivres. */
+let abundanceCells: Uint8Array | null = null
 
-function applyFog(patch: GameView['fog']) {
-  const world = game.world
-  if (!world || !patch) return
-  if (!fogCells || fogCells.length !== world.width * world.height)
-    fogCells = new Uint8Array(world.width * world.height)
+/** Recopie un morceau de grille dans une grille entière (créée pleine de `fill`). */
+function applyPatch(cells: Uint8Array | null, patch: GridPatch, fill: number): Uint8Array {
+  const world = game.world!
+  if (!cells || cells.length !== world.width * world.height)
+    cells = new Uint8Array(world.width * world.height).fill(fill)
   for (let row = 0; row < patch.h; row++)
-    fogCells.set(
+    cells.set(
       patch.data.subarray(row * patch.w, (row + 1) * patch.w),
       (patch.y + row) * world.width + patch.x,
     )
+  return cells
+}
+
+function applyGrids(view: GameView) {
+  if (!game.world) return
+  if (view.fog) fogCells = applyPatch(fogCells, view.fog, 0)
+  if (view.abundance) abundanceCells = applyPatch(abundanceCells, view.abundance, 255)
 }
 
 function onContextMenu(event: MouseEvent) {
@@ -229,6 +253,15 @@ function onWheel(event: WheelEvent) {
   camera = zoomAt(camera, worldSize(), p.x, p.y, Math.exp(-event.deltaY * 0.0015))
   dirty = true
 }
+
+watch(
+  () => game.mapFilter,
+  (filter) => {
+    renderer?.setFilter(filter)
+    hover.value = null
+    dirty = true
+  },
+)
 
 // Une alerte cliquée centre la carte sur son lieu, sans changer le zoom.
 watch(
@@ -249,7 +282,8 @@ onMounted(() => {
   }
   if (game.world) renderer.setWorld(game.world)
   if (game.view) renderer.applyView(game.view)
-  applyFog(game.view?.fog ?? null)
+  if (game.view) applyGrids(game.view)
+  renderer.setFilter(game.mapFilter)
   resize()
   const camp = game.view?.camps.find((c) => c.mine)
   camera = props.benchmark
@@ -263,7 +297,7 @@ onMounted(() => {
   cleanups.push(
     game.onView((view) => {
       renderer?.applyView(view)
-      applyFog(view.fog)
+      applyGrids(view)
       dirty = true
     }),
   )

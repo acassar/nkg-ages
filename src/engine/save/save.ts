@@ -5,7 +5,7 @@ import type { Herd } from '../fauna/fauna'
 import { countKnown } from '../fog/fog'
 import { depletedCells } from '../bands/bands'
 import { BAND_RULES } from '../content/bands'
-import { PLAYER } from '../territory/territory'
+import { PLAYER, recount } from '../territory/territory'
 import {
   createGame,
   larderOf,
@@ -212,19 +212,12 @@ export function loadGame(data: SaveData): GameState {
   const territory = state.territory
   territory.owner = decodeRuns(data.territory.owner, size)
   territory.version = data.territory.version
-  territory.ownedCount = data.territory.ownedCount
   territory.frontiers = data.territory.frontiers
     ? data.territory.frontiers.map((f) => [...f])
     : [[], [...(data.territory.frontier ?? [])]]
-  territory.playerWeight = data.territory.playerWeight
-  if (data.territory.ownerCells && data.territory.ownerWeight) {
-    territory.ownerCells = [...data.territory.ownerCells]
-    territory.ownerWeight = [...data.territory.ownerWeight]
-  } else {
-    // Sauvegarde d'avant les peuples : le joueur seul, recompté depuis la grille.
-    territory.ownerCells = [0, data.territory.ownedCount]
-    territory.ownerWeight = [0, data.territory.playerWeight]
-  }
+  // Les sommes se refont depuis la grille et les poids du monde régénéré : ceux d'une ancienne
+  // version (richesse d'avant l'eau et les lisières) fausseraient les vivres des peuples.
+  recount(territory)
   territory.dirty = { x: 0, y: 0, w: state.world.width, h: state.world.height }
 
   if (data.abundance) decodeRuns(data.abundance, size, state.abundance)

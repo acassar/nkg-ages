@@ -194,6 +194,22 @@
           "status": "done"
         },
         {
+          "title": "Terres plus riches près de l'eau et aux lisières",
+          "status": "done"
+        },
+        {
+          "title": "Bonnes et mauvaises années, amorties par l'eau",
+          "status": "done"
+        },
+        {
+          "title": "Villages sans usure, rendement selon la source",
+          "status": "todo"
+        },
+        {
+          "title": "Un bon site garanti près du départ",
+          "status": "todo"
+        },
+        {
           "title": "Chasse d'abord près des troupeaux : la terre se repose",
           "status": "todo"
         },
@@ -223,7 +239,7 @@
         },
         {
           "title": "Filtres de carte : ressources et autres informations",
-          "status": "todo"
+          "status": "doing"
         },
         {
           "title": "Arbre des savoirs : ères, branches, file de 3",
@@ -274,6 +290,14 @@
     {
       "date": "2026-11-28",
       "text": "É1 : arbre des savoirs (lot A) : chaque savoir a son ère et sa branche, on entre dans une ère par son savoir clé après 4 savoirs de l'ère d'avant, la planche de l'arbre s'ouvre sur T et remplace la liste, file de 3 recherches ; le fumage demande le feu"
+    },
+    {
+      "date": "2026-11-28",
+      "text": "Jeu : bonnes et mauvaises années, par régions ; la cueillette et les moissons s'écartent jusqu'à ±35 % sur les terres froides ou sèches, bien moins au bord de l'eau, et les gisements restent des vivres sûrs. L'année s'annonce en janvier et se lit dans la barre du haut"
+    },
+    {
+      "date": "2026-11-28",
+      "text": "Jeu : une terre nourrit plus près d'un fleuve (sur 3 cellules) ou de la mer (sur 2) et aux lisières entre deux milieux ; les limons rendent les champs des berges plus fertiles. Le rendement par cellule baisse d'autant : la richesse se déplace vers l'eau sans gonfler le total. Filtre de carte Vivres ou Champs (touche R), avec légende et rendement de la cellule survolée"
     },
     {
       "date": "2026-10-24",

@@ -20,8 +20,6 @@ export const VILLAGE_RULES = {
   cropPerCell: 1.5,
   /** Mois de récolte (0 = janvier) : août, septembre, octobre. */
   harvestMonths: [7, 8, 9] as readonly number[],
-  /** Fertilité en plus d'une cellule au bord d'un fleuve. */
-  riverFertility: 0.5,
 } as const
 
 /** Fertilité des terres selon le biome : les plaines d'abord, rien en montagne. */

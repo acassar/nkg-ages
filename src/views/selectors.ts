@@ -1,6 +1,7 @@
 import {
   Biome,
   climateOf,
+  tribeYear,
   cannotGift,
   cannotTrade,
   closeCamps,
@@ -10,6 +11,8 @@ import {
   maxVillages,
   villageCount,
   VILLAGE_RULES,
+  RICHNESS_RULES,
+  YEAR_RULES,
   cannotBuildCity,
   maxCities,
   cityCount,
@@ -153,6 +156,7 @@ export function buildWorldSnapshot(state: GameState): WorldSnapshot {
     elevation,
     biome: world.biome.slice(),
     river: world.river.slice(),
+    ...yieldGrids(state),
   }
 }
 
@@ -259,10 +263,14 @@ export function buildGameView(state: GameState, full = false): GameView {
 /** Saison en cours et son effet sur la cueillette, selon le climat des campements. */
 function seasonView(state: GameState, month: number): SeasonView {
   const kind = seasonOf(month)
+  const year = tribeYear(state)
   return {
     kind,
     name: SEASON_RULES[kind].name,
-    gather: Math.round(seasonalYield(month, climateOf(state)) * 100),
+    gather: Math.round(seasonalYield(month, climateOf(state)) * year * 100),
+    year: Math.round(year * 100),
+    yearLabel:
+      Math.abs(year - 1) < YEAR_RULES.noticeAt ? null : year > 1 ? 'bonne année' : 'année maigre',
   }
 }
 
@@ -301,6 +309,12 @@ function noticeOf(state: GameState, event: GameEvent): string {
       return rareNotice(event)
     case 'winter':
       return `L'hiver arrive : la cueillette tombe à ${Math.round(event.yieldFactor * 100)} % jusqu'au printemps.`
+    case 'year': {
+      const gap = Math.round(Math.abs(event.yieldFactor - 1) * 100)
+      return event.yieldFactor > 1
+        ? `Bonne année : cueillette et moissons montent de ${gap} % autour de vos campements.`
+        : `Année maigre : cueillette et moissons baissent de ${gap} % autour de vos campements. Les terres au bord de l'eau souffrent moins.`
+    }
     case 'peopleMet':
       return `Rencontre : une de vos bandes aperçoit les terres du ${event.name}.`
     case 'raid': {
@@ -465,6 +479,31 @@ function territoryPatch(state: GameState, rect: Rect | null): GridPatch | null {
     }
   }
   return patch
+}
+
+/** Rations que vaut le haut de chaque échelle de rendement (255). */
+export function yieldScale() {
+  return {
+    food: RICHNESS_RULES.viewMax * BAND_RULES.yieldPerCell,
+    crops: (1 + RICHNESS_RULES.riverFertility) * VILLAGE_RULES.cropPerCell,
+  }
+}
+
+/** Grilles de rendement du monde, codées sur 0..255 selon `yieldScale`. */
+function yieldGrids(state: GameState) {
+  const scale = yieldScale()
+  const encode = (values: ArrayLike<number>, factor: number, max: number) => {
+    const out = new Uint8Array(values.length)
+    for (let i = 0; i < out.length; i++)
+      out[i] = Math.round(Math.min(1, Math.max(0, (values[i]! * factor) / max)) * 255)
+    return out
+  }
+  const weights = state.territory.weights ?? new Float32Array(state.fertility.length)
+  return {
+    food: encode(weights, BAND_RULES.yieldPerCell, scale.food),
+    crops: encode(state.fertility, VILLAGE_RULES.cropPerCell, scale.crops),
+    yieldScale: scale,
+  }
 }
 
 /** Abondance de la zone modifiée, en octets (255 : intacte). */

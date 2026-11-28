@@ -11,8 +11,8 @@ export const TRIBE_RULES = {
   rationPerPerson: 1,
   /** Rations qu'une personne peut récolter par mois, au mieux. */
   gatherPerPerson: 1.6,
-  /** Rations par mois qu'offre une cellule tenue, multipliées par sa richesse (biome). */
-  yieldPerCell: 0.2,
+  /** Rations par mois qu'offre une cellule tenue, multipliées par sa richesse (biome, eau, lisière). */
+  yieldPerCell: 0.16,
   /** Réserve maximale, en mois de consommation (sans conservation, la nourriture se perd). */
   storageMonths: 8,
   /**

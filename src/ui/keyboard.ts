@@ -7,6 +7,7 @@ export type KeyIntent =
   | { kind: 'pan'; dx: number; dy: number }
   /** Ouvre ou ferme la planche des savoirs. */
   | { kind: 'tree' }
+  | { kind: 'filter' }
 
 const PAN: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
@@ -24,6 +25,7 @@ export function intentOf(code: string): KeyIntent | null {
   if (code === 'Space') return { kind: 'togglePause' }
   // T est à la même place en AZERTY et en QWERTY.
   if (code === 'KeyT') return { kind: 'tree' }
+  if (code === 'KeyR') return { kind: 'filter' }
   const digit = /^(?:Digit|Numpad)([1-5])$/.exec(code)
   if (digit) return { kind: 'speed', speed: Number(digit[1]) as Speed }
   const pan = PAN[code]

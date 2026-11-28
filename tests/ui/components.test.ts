@@ -10,6 +10,7 @@ import AlertsPanel from '@/ui/components/AlertsPanel.vue'
 import GameScreen from '@/ui/components/GameScreen.vue'
 import GoalsPanel from '@/ui/components/GoalsPanel.vue'
 import HintBox from '@/ui/components/HintBox.vue'
+import MapFilters from '@/ui/components/MapFilters.vue'
 import InventionsPanel from '@/ui/components/InventionsPanel.vue'
 import OutcomeDialog from '@/ui/components/OutcomeDialog.vue'
 import PeoplesPanel from '@/ui/components/PeoplesPanel.vue'
@@ -102,7 +103,9 @@ describe('barre du haut', () => {
     await game.newGame({ seed: 'barre', randomStart: false, width: 128, height: 64 })
     const wrapper = mount(TopBar)
     expect(wrapper.find('[data-testid=date]').text()).toContain('12 000 av. J.-C.')
-    expect(wrapper.find('[data-testid=season]').text()).toMatch(/^Hiver · \d+ %$/)
+    expect(wrapper.find('[data-testid=season]').text()).toMatch(
+      /^Hiver · \d+ %( · (bonne année|année maigre))?$/,
+    )
     expect(wrapper.find('[data-testid=population]').text()).toBe('12')
     // Les vivres et les chasseurs sont propres à chaque bande : pas de total en haut.
     expect(wrapper.find('[data-testid=food]').exists()).toBe(false)
@@ -302,6 +305,23 @@ describe('écran de jeu', () => {
     await flushPromises()
     expect(plate.find('[data-testid=tree]').exists()).toBe(false)
     plate.unmount()
+  })
+})
+
+describe('filtres de carte', () => {
+  it('un clic choisit le filtre et montre sa légende ; « Carte » la retire', async () => {
+    const game = useGameStore()
+    await game.newGame({ seed: 'filtres', randomStart: false, width: 128, height: 64 })
+    const wrapper = mount(MapFilters)
+    expect(wrapper.find('[data-testid=filter-legend]').exists()).toBe(false)
+    await wrapper.find('[data-testid=filter-vivres]').trigger('click')
+    expect(game.mapFilter).toBe('vivres')
+    expect(wrapper.find('[data-testid=filter-vivres]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.find('[data-testid=filter-legend]').text()).toContain('rations par mois')
+    await wrapper.find('[data-testid=filter-champs]').trigger('click')
+    expect(wrapper.find('[data-testid=filter-legend]').text()).toContain('par mois de moisson')
+    await wrapper.find('[data-testid=filter-aucun]').trigger('click')
+    expect(wrapper.find('[data-testid=filter-legend]').exists()).toBe(false)
   })
 })
 

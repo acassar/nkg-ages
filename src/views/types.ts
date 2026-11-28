@@ -23,7 +23,19 @@ export interface WorldSnapshot {
   biome: Uint8Array
   /** Fleuves : 0 sans fleuve, sinon 1..255 selon le débit. */
   river: Uint8Array
+  /**
+   * Rendements, pour le filtre de carte, sur 0..255 (voir `yieldScale`) : `food`, les vivres
+   * qu'offre par mois une cellule intacte (biome, eau, lisière) ; `crops`, la moisson d'un
+   * champ par mois de récolte, avant les inventions. 0 sur l'eau.
+   */
+  food: Uint8Array
+  crops: Uint8Array
+  /** Rations que vaut 255 sur chacune de ces grilles. */
+  yieldScale: { food: number; crops: number }
 }
+
+/** Filtre de carte : le terrain seul, ou ses rendements en vivres ou en moisson. */
+export type MapFilter = 'aucun' | 'vivres' | 'champs'
 
 export interface CampView {
   id: number
@@ -133,8 +145,12 @@ export interface GameView {
 export interface SeasonView {
   kind: 'hiver' | 'printemps' | 'ete' | 'automne'
   name: string
-  /** Cueillette du mois, en % de la moyenne de l'année (climat des campements compris). */
+  /** Cueillette du mois, en % de la normale (climat des campements et année compris). */
   gather: number
+  /** L'année autour des campements, en % d'une année normale (bonne au-dessus de 100). */
+  year: number
+  /** « bonne année » ou « année maigre » quand l'écart se sent, sinon null. */
+  yearLabel: string | null
 }
 
 export interface PeopleView {
