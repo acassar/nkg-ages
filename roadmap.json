@@ -254,6 +254,10 @@
           "status": "done"
         },
         {
+          "title": "Historique des informations : journal daté, clic pour revoir le lieu",
+          "status": "todo"
+        },
+        {
           "title": "Diplomatie utile, sons",
           "status": "todo"
         }
@@ -287,6 +291,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-28",
+      "text": "Backlog : historique des informations ; les messages du jeu (savoir trouvé, ère atteinte, famine, raid, année annoncée…) restent dans un journal daté qu'on rouvre et filtre, un clic montre le lieu ; aujourd'hui un message disparaît après 4 s et seul le dernier d'un même instant s'affiche"
+    },
     {
       "date": "2026-11-28",
       "text": "É1 : savoirs nés de la pratique (lot B) : chasser, cueillir, pêcher, migrer, tenir silex ou collines… font avancer seuls les savoirs liés, jusqu'à la moitié de leur travail ; le rang se tire avec un dé de plus par atout (gisement B ou mieux du matériau, pratique pleine, perfectionner), on garde le meilleur. « Perfectionner » remplace « Réinventer »"
