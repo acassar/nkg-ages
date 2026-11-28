@@ -18,6 +18,14 @@ export const PEOPLE_RULES = {
   campDistance: { min: 16, max: 24 },
   /** Essais pour trouver un emplacement de campement, chaque mois. */
   campAttempts: 8,
+  /**
+   * Comme le joueur, un peuple commence nomade : ses terres ne s'étendent qu'une fois
+   * sédentarisé, à une année tirée dans cet intervalle (le joueur trouve l'agriculture vers
+   * l'an 22). Avant, chaque campement ne tient qu'une zone de bande autour de lui.
+   */
+  settleYears: { min: 20, max: 28 },
+  /** Rayon des terres d'un peuple encore nomade (comme la zone d'une bande). */
+  nomadRadius: 7,
 } as const
 
 /** Noms des peuples, dans l'ordre où ils sont placés. */

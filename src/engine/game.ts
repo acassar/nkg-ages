@@ -128,6 +128,8 @@ export interface People {
   relation: number
   /** Tick du dernier présent ou échange : un par mois, pas de relation achetée en rafale. */
   lastDeal?: number
+  /** Tick où le peuple se sédentarise : ses terres ne s'étendent qu'ensuite (absent = déjà fait). */
+  settlesAt?: number
 }
 
 /**
@@ -324,16 +326,20 @@ function placePeoples(state: GameState, player: StartSite, count: number): void 
     const owner = PLAYER + 1 + state.peoples.length
     const tribe = createTribe()
     tribe.population = PEOPLE_RULES.startPopulation
+    // Un tirage à part par peuple : les autres aléas du monde ne bougent pas.
+    const { min, max } = PEOPLE_RULES.settleYears
+    const settleYear = createRng(`sedentarite:${state.world.seed}:${owner}`).range(min, max)
     state.peoples.push({
       owner,
       name: PEOPLE_NAMES[state.peoples.length % PEOPLE_NAMES.length]!,
       tribe,
       met: false,
       relation: 0,
+      settlesAt: Math.round(settleYear * 12),
     })
     const camp: Camp = { id: state.nextId++, owner, x: site.x + 0.5, y: site.y + 0.5 }
     state.camps.push(camp)
-    claimAround(state.territory, state.world, seatOf(camp), TRIBE_RULES.startTerritoryRadius)
+    claimAround(state.territory, state.world, seatOf(camp), PEOPLE_RULES.nomadRadius)
   }
 }
 
@@ -901,7 +907,8 @@ function month(state: GameState): void {
   // joueur étendent ses terres : une bande n'a que sa zone, qui la suit.
   const seats = seatsOf(state)
   const mine = seats.filter((s, i) => s.owner === PLAYER && state.camps[i]!.village)
-  const theirs = seats.filter((s) => s.owner !== PLAYER)
+  // Un peuple encore nomade garde ses terres de départ, comme les bandes du joueur.
+  const theirs = seats.filter((s) => s.owner !== PLAYER && settled(state, s.owner))
   growTerritory(state.territory, state.world, mine, state.rng, CAMP_RULES.growthPerTick)
   growTerritory(state.territory, state.world, theirs, state.peopleRng, CAMP_RULES.growthPerTick)
   harvest(state)
@@ -963,6 +970,12 @@ export function startYear(): number {
 function viewersOf(state: GameState) {
   const sight = bandSight(state.inventions)
   return state.camps.filter((c) => c.owner === PLAYER).map((c) => ({ x: c.x, y: c.y, sight }))
+}
+
+/** Le peuple de ce propriétaire est-il sédentaire (ses terres peuvent s'étendre) ? */
+function settled(state: GameState, owner: number): boolean {
+  const people = state.peoples.find((p) => p.owner === owner)
+  return state.clock.tick >= (people?.settlesAt ?? 0)
 }
 
 function seatsOf(state: GameState): Seat[] {

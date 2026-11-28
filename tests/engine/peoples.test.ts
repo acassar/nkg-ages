@@ -53,6 +53,34 @@ describe('peuples voisins', () => {
     }
   })
 
+  it('nomades au départ, comme le joueur : leurs terres ne s’étendent qu’une fois sédentarisés', () => {
+    const g = createGame(options)
+    const { min, max } = PEOPLE_RULES.settleYears
+    for (const p of g.peoples) {
+      expect(p.settlesAt).toBeGreaterThanOrEqual(min * 12)
+      expect(p.settlesAt).toBeLessThanOrEqual(max * 12)
+    }
+    // Avant la sédentarisation, chaque cellule d'un peuple reste près d'un de ses campements.
+    const { width } = g.world
+    const farthest = (owner: number) => {
+      const camps = g.camps.filter((c) => c.owner === owner)
+      let far = 0
+      g.territory.owner.forEach((o, i) => {
+        if (o !== owner) return
+        const x = (i % width) + 0.5
+        const y = Math.floor(i / width) + 0.5
+        far = Math.max(far, Math.min(...camps.map((c) => Math.hypot(c.x - x, c.y - y))))
+      })
+      return far
+    }
+    run(g, min * 12 - 1)
+    for (const p of g.peoples)
+      expect(farthest(p.owner)).toBeLessThanOrEqual(PEOPLE_RULES.nomadRadius + 1)
+    run(g, (max + 8) * 12 - (min * 12 - 1))
+    for (const p of g.peoples)
+      expect(farthest(p.owner)).toBeGreaterThan(PEOPLE_RULES.nomadRadius + 1)
+  }, 60_000)
+
   it('ils grandissent, s’étendent et fondent des campements', () => {
     const g = createGame(options)
     const start = recount(g)
