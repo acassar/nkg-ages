@@ -203,7 +203,7 @@
         },
         {
           "title": "Villages sans usure, rendement selon la source",
-          "status": "todo"
+          "status": "done"
         },
         {
           "title": "Un bon site garanti près du départ",
@@ -279,6 +279,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-28",
+      "text": "Jeu : un village n'use plus ses terres et n'a plus de hachures ; il en tire chaque mois une part durable, 45 % de ce qu'offrent les plantes et le gibier, 80 % de ce qu'offre l'eau (pêche, berges). Une bande prend tout, puis s'en va"
+    },
     {
       "date": "2026-11-28",
       "text": "Jeu : bonnes et mauvaises années, par régions ; la cueillette et les moissons s'écartent jusqu'à ±35 % sur les terres froides ou sèches, bien moins au bord de l'eau, et les gisements restent des vivres sûrs. L'année s'annonce en janvier et se lit dans la barre du haut"

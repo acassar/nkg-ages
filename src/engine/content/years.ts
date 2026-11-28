@@ -5,7 +5,10 @@
  * c'est ce qui rend les vivres d'un peuple « garantis ».
  */
 export const YEAR_RULES = {
-  /** Écart maximal d'une année sur la terre la plus exposée (0,35 : de 65 % à 135 %). */
+  /**
+   * Écart d'une année extrême, multiplié par l'exposition de la terre : ±35 % pour une
+   * exposition de 1, jusqu'à ±45 % sur la plus exposée (glaciale et aride, 1,3).
+   */
   spread: 0.35,
   /** Taille des régions qui vivent la même année, en cellules. */
   regionSize: 40,

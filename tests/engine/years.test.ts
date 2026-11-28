@@ -110,3 +110,19 @@ describe('bonnes et mauvaises années', () => {
     expect(view.season.gather).toBeLessThan(buildGameView(good).season.gather)
   })
 })
+
+describe('année d’une partie reprise', () => {
+  it('se retire du calendrier au chargement, et la vue ne la change pas', async () => {
+    const { loadGame, saveGame } = await import('@/engine/save/save')
+    const g = createGame({ seed: 'reprise', randomStart: false, width: 128, height: 64 })
+    applyCommand(g, { type: 'setPaused', paused: false })
+    for (let i = 0; i < 50; i++) step(g)
+    expect(g.year.index).toBe(4)
+    const back = loadGame(JSON.parse(JSON.stringify(saveGame(g))))
+    expect(back.year.index).toBe(4)
+    expect([...back.year.values]).toEqual([...g.year.values])
+    const before = back.year
+    buildGameView(back)
+    expect(back.year).toBe(before)
+  })
+})
