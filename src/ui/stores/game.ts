@@ -7,6 +7,7 @@ import {
   type GameClient,
   type GameView,
   type InventionKind,
+  type MapFilter,
   type NewGameOptions,
   type SaveData,
   type SaveSlot,
@@ -46,6 +47,8 @@ export const useGameStore = defineStore('game', () => {
   const focus = shallowRef<{ x: number; y: number; n: number } | null>(null)
   /** Campement choisi d’un clic (pour le déplacer, le scinder, le faire grandir), ou null. */
   const selectedCamp = ref<number | null>(null)
+  /** Filtre de carte choisi (affichage seulement). */
+  const mapFilter = ref<MapFilter>('aucun')
   const viewListeners = new Set<ViewListener>()
   const slot = slotFactory()
   /** Partie à reprendre, montrée sur l'écran d'accueil. */
@@ -222,6 +225,11 @@ export const useGameStore = defineStore('game', () => {
 
   const dismissError = () => report(null)
 
+  /** Change le filtre de la carte (affichage seulement, la partie n'en sait rien). */
+  function setMapFilter(filter: MapFilter) {
+    mapFilter.value = filter
+  }
+
   return {
     world,
     view,
@@ -229,6 +237,8 @@ export const useGameStore = defineStore('game', () => {
     loading,
     focus,
     selectedCamp,
+    mapFilter,
+    setMapFilter,
     savedGame,
     newGame,
     resume,

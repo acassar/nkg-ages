@@ -29,8 +29,12 @@ export const BAND_RULES = {
   shareDistance: 14,
   /** Personnes au moins dans chacune des deux bandes après une scission. */
   minSplit: 8,
-  /** Rations par mois qu'offre une cellule exploitée, multipliées par sa richesse et son abondance. */
-  yieldPerCell: 0.35,
+  /**
+   * Rations par mois qu'offre une cellule exploitée, multipliées par sa richesse et son abondance.
+   * Les bonus d'eau et de lisière (content/richness) ajoutent un quart en moyenne aux terres :
+   * ce rendement en tient compte, pour que la richesse se déplace vers l'eau sans gonfler le total.
+   */
+  yieldPerCell: 0.28,
   /**
    * Épuisement : chaque mois, une cellule exploitée perd cette part de son abondance,
    * multipliée par la part de ce qu'elle offrait qui a été cueillie.

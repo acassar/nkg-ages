@@ -194,6 +194,22 @@
           "status": "done"
         },
         {
+          "title": "Terres plus riches près de l'eau et aux lisières",
+          "status": "done"
+        },
+        {
+          "title": "Bonnes et mauvaises années, amorties par l'eau",
+          "status": "todo"
+        },
+        {
+          "title": "Villages sans usure, rendement selon la source",
+          "status": "todo"
+        },
+        {
+          "title": "Un bon site garanti près du départ",
+          "status": "todo"
+        },
+        {
           "title": "Chasse d'abord près des troupeaux : la terre se repose",
           "status": "todo"
         },
@@ -223,7 +239,7 @@
         },
         {
           "title": "Filtres de carte : ressources et autres informations",
-          "status": "todo"
+          "status": "doing"
         },
         {
           "title": "Arbre des inventions",
@@ -263,6 +279,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-28",
+      "text": "Jeu : une terre nourrit plus près d'un fleuve (sur 3 cellules) ou de la mer (sur 2) et aux lisières entre deux milieux ; les limons rendent les champs des berges plus fertiles. Le rendement par cellule baisse d'autant : la richesse se déplace vers l'eau sans gonfler le total. Filtre de carte Vivres ou Champs (touche R), avec légende et rendement de la cellule survolée"
+    },
     {
       "date": "2026-10-24",
       "text": "Backlog : une bande qui voit un troupeau chasse d'abord et ne cueille que le reste ; sa terre s'use moins et elle migre moins souvent (aujourd'hui la viande ne fait que 4 à 5 % des vivres des bandes)"

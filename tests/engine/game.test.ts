@@ -18,7 +18,7 @@ import { bandSight } from '@/engine/bands/sight'
 import { FIRST_ERA, SCORE_RULES } from '@/engine/content/eras'
 import { INVENTION_KINDS } from '@/engine/content/inventions'
 import { BIOMES, isWater, type BiomeId } from '@/engine/content/biomes'
-import { RIVER_RULES } from '@/engine/content/rivers'
+import { RICHNESS_RULES } from '@/engine/content/richness'
 import { Visibility } from '@/engine/fog/fog'
 import { TRIBE_RULES } from '@/engine/content/tribe'
 import { PLAYER } from '@/engine/territory/territory'
@@ -97,9 +97,9 @@ function otherIsland(g: GameState): { x: number; y: number } | null {
 describe('création de partie', () => {
   it('les berges des fleuves nourrissent davantage', () => {
     const g = createGame(options)
-    const i = g.world.river.findIndex((r) => r > 0)
+    const i = g.world.river.findIndex((r, k) => r > 0 && !isWater(g.world.biome[k]!))
     const food = BIOMES[g.world.biome[i] as BiomeId].food
-    expect(g.territory.weights![i]).toBeCloseTo(food + RIVER_RULES.food)
+    expect(g.territory.weights![i]).toBeGreaterThanOrEqual(food + RICHNESS_RULES.river - 1e-6)
   })
 
   it('pose une bande sur un départ viable, sans éclaireur ni chasseur à piloter', () => {

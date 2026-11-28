@@ -99,6 +99,7 @@ export { seasonOf, seasonalYield, climateAmplitude, spoilage } from './climate/s
 export { saveGame, loadGame, SAVE_VERSION } from './save/save'
 export type { SaveData } from './save/save'
 export { VILLAGE_RULES, FERTILITY } from './content/villages'
+export { RICHNESS_RULES } from './content/richness'
 export { CITY_RULES } from './content/cities'
 export { WONDER_RULES, WONDER_KINDS, WONDER_PLACEMENT } from './content/wonders'
 export type { WonderKind } from './content/wonders'

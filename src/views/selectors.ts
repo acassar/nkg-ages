@@ -10,6 +10,7 @@ import {
   maxVillages,
   villageCount,
   VILLAGE_RULES,
+  RICHNESS_RULES,
   cannotBuildCity,
   maxCities,
   cityCount,
@@ -143,6 +144,7 @@ export function buildWorldSnapshot(state: GameState): WorldSnapshot {
     elevation,
     biome: world.biome.slice(),
     river: world.river.slice(),
+    ...yieldGrids(state),
   }
 }
 
@@ -453,6 +455,31 @@ function territoryPatch(state: GameState, rect: Rect | null): GridPatch | null {
 }
 
 /** Abondance de la zone modifiée, en octets (255 : intacte). */
+/** Rations que vaut le haut de chaque échelle de rendement (255). */
+export function yieldScale() {
+  return {
+    food: RICHNESS_RULES.viewMax * BAND_RULES.yieldPerCell,
+    crops: (1 + RICHNESS_RULES.riverFertility) * VILLAGE_RULES.cropPerCell,
+  }
+}
+
+/** Grilles de rendement du monde, codées sur 0..255 selon `yieldScale`. */
+function yieldGrids(state: GameState) {
+  const scale = yieldScale()
+  const encode = (values: ArrayLike<number>, factor: number, max: number) => {
+    const out = new Uint8Array(values.length)
+    for (let i = 0; i < out.length; i++)
+      out[i] = Math.round(Math.min(1, Math.max(0, (values[i]! * factor) / max)) * 255)
+    return out
+  }
+  const weights = state.territory.weights ?? new Float32Array(state.fertility.length)
+  return {
+    food: encode(weights, BAND_RULES.yieldPerCell, scale.food),
+    crops: encode(state.fertility, VILLAGE_RULES.cropPerCell, scale.crops),
+    yieldScale: scale,
+  }
+}
+
 export function abundancePatch(state: GameState, rect: Rect | null): GridPatch | null {
   if (!rect || rect.w <= 0 || rect.h <= 0) return null
   const { width } = state.world
