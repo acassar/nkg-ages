@@ -1,50 +1,53 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useGameStore } from '../stores/game'
 
+/**
+ * Résumé des savoirs : la recherche en cours et la file. Le choix se fait sur la planche de
+ * l'arbre (touche T), qui remplace l'ancienne liste.
+ */
 const game = useGameStore()
-/** Repliable, surtout pour les petits écrans. */
-const open = ref(true)
-/** Une invention en cours bloque toutes les autres : inutile de le répéter partout. */
-const busy = computed(() => game.view?.inventions.some((i) => i.progress !== null) ?? false)
+const current = computed(() => game.view?.inventions.find((i) => i.progress !== null) ?? null)
+const queue = computed(() =>
+  (game.view?.inventions ?? [])
+    .filter((i) => i.queued !== null)
+    .sort((a, b) => a.queued! - b.queued!),
+)
+const era = computed(() => game.view?.tree.eras.find((e) => e.current) ?? null)
 </script>
 
 <template>
   <aside v-if="game.view" class="inventions parchment" data-testid="inventions">
-    <button class="title" :aria-expanded="open" @click="open = !open">
-      Inventions <span aria-hidden="true">{{ open ? '▾' : '▸' }}</span>
-    </button>
-    <ul v-if="open">
-      <li
-        v-for="inv in game.view.inventions"
-        :key="inv.kind"
-        :data-testid="`invention-${inv.kind}`"
-      >
-        <div class="head">
-          <span class="name">{{ inv.name }}</span>
-          <span v-if="inv.rank" class="rank" :class="`rank-${inv.rank}`">{{ inv.rank }}</span>
-        </div>
-        <p class="what">{{ inv.stat ?? inv.description }}</p>
-        <div
-          v-if="inv.progress !== null"
-          class="progress"
-          :title="`${inv.monthsLeft} mois restants`"
-        >
-          <span :style="{ width: `${Math.round(inv.progress * 100)}%` }" />
-        </div>
+    <div class="head">
+      <span class="title">Savoirs</span>
+      <span v-if="era" class="era" data-testid="knowledge-era">{{ era.name }}</span>
+    </div>
+    <div v-if="current" class="current" data-testid="research-current">
+      <div class="line">
+        <span class="name">{{ current.name }}</span>
+        <span class="soft">{{ current.monthsLeft }} mois</span>
+      </div>
+      <div class="progress" :title="`${current.monthsLeft} mois restants`">
+        <span :style="{ width: `${Math.round(current.progress! * 100)}%` }" />
+      </div>
+    </div>
+    <p v-else class="soft idle">Aucune recherche en cours.</p>
+    <ol v-if="queue.length" class="queue" data-testid="research-queue">
+      <li v-for="inv in queue" :key="inv.kind">
+        <span>{{ inv.name }}</span>
         <button
-          v-else-if="inv.rank !== 'S'"
-          class="ink-button"
-          :disabled="inv.blocked !== null"
-          :title="inv.blocked ?? undefined"
-          @click="game.invent(inv.kind)"
+          class="remove"
+          :aria-label="`Retirer ${inv.name} de la file`"
+          :data-testid="`unqueue-${inv.kind}`"
+          @click="game.unqueue(inv.kind)"
         >
-          {{ inv.rank ? 'Réinventer' : 'Inventer' }}
-          <span v-if="inv.cost.length" class="cost">({{ inv.cost.join(', ') }})</span>
+          ×
         </button>
-        <p v-if="inv.blocked && !busy" class="why">{{ inv.blocked }}</p>
       </li>
-    </ul>
+    </ol>
+    <button class="ink-button open" data-testid="open-tree" @click="game.toggleTree(true)">
+      Arbre des savoirs <span class="soft">(T)</span>
+    </button>
   </aside>
 </template>
 
@@ -57,66 +60,36 @@ const busy = computed(() => game.view?.inventions.some((i) => i.progress !== nul
   padding: 6px 10px 8px;
   border-radius: 4px;
   font-size: 13px;
-}
-.title {
-  border: 0;
-  background: none;
-  padding: 0;
-  font-family: var(--serif);
-  font-size: 16px;
-  color: var(--ink);
-  cursor: pointer;
-}
-ul {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0 4px 0 0;
-  max-height: calc(100vh - 200px);
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
-.head {
+.head,
+.line {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 8px;
+}
+.title {
+  font-family: var(--serif);
+  font-size: 16px;
+}
+.era,
+.soft {
+  color: var(--ink-soft);
 }
 .name {
   font-family: var(--serif);
   font-size: 15px;
 }
-.rank {
-  font-family: var(--serif);
-  font-weight: bold;
-  padding: 0 6px;
-  border-radius: 3px;
-  color: var(--paper);
-}
-.rank-E {
-  background: #8a8170;
-}
-.rank-D {
-  background: #5f7d4c;
-}
-.rank-C {
-  background: #3e6e8e;
-}
-.rank-B {
-  background: #6b4b8f;
-}
-.rank-A {
-  background: #b8622a;
-}
-.rank-S {
-  background: #c9a227;
-}
-.what {
-  margin: 2px 0 4px;
-  color: var(--ink-soft);
+.idle {
+  margin: 0;
+  font-style: italic;
 }
 .progress {
   height: 6px;
+  margin-top: 2px;
   border: 1px solid var(--ink-soft);
   border-radius: 3px;
   overflow: hidden;
@@ -126,31 +99,26 @@ ul {
   height: 100%;
   background: var(--ink);
 }
-.ink-button {
+.queue {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink-soft);
+}
+.queue li {
+  display: flex;
+  justify-content: space-between;
+}
+.remove {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  font-size: 15px;
+  line-height: 1;
+  color: inherit;
+  cursor: pointer;
+}
+.open {
   font-size: 13px;
-  padding: 1px 8px;
-}
-.ink-button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.cost {
-  color: var(--ink-soft);
-}
-.why {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: var(--ink-soft);
-  font-style: italic;
-}
-@media (max-width: 560px) {
-  .inventions {
-    top: auto;
-    bottom: 64px;
-    width: 200px;
-  }
-  ul {
-    max-height: 38vh;
-  }
+  padding: 2px 8px;
 }
 </style>

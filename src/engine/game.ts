@@ -1,5 +1,5 @@
 import type { Command, CommandResult } from './commands'
-import { FIRST_ERA } from './content/eras'
+import { FIRST_ERA, type EraId } from './content/eras'
 import { goalReached, scoreOf, type Tally } from './score/score'
 import { createClock, isSpeed, STEPS_PER_MONTH, type ClockState } from './core/clock'
 import { createRng, type Rng } from './core/random'
@@ -51,12 +51,16 @@ import {
 import type { Rank } from './content/rarity'
 import { RESOURCE_RULES, type ResourceKind } from './content/resources'
 import {
+  cannotQueue,
   cannotStart,
   createInventions,
   inventionMean,
   inventionStat,
+  queueInvention,
   startInvention,
+  startQueued,
   tickInventions,
+  unqueueInvention,
   type InventionsState,
 } from './inventions/inventions'
 import { rollStat } from './rarity/rarity'
@@ -159,6 +163,8 @@ export type GameEvent =
   | { type: 'hunterKilled'; animal: AnimalKind }
   /** Une invention est achevée, avec le rang tiré (le meilleur rang est gardé). */
   | { type: 'invented'; invention: InventionKind; rank: Rank }
+  /** La tribu entre dans une ère en faisant son savoir clé. */
+  | { type: 'eraReached'; era: EraId }
   /** L'objectif de l'ère est atteint. */
   | { type: 'victory' }
   /** La tribu a disparu : la partie est finie. */
@@ -666,9 +672,21 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     case 'invent': {
       if (!INVENTION_KINDS.includes(command.invention))
         return { ok: false, reason: 'Invention inconnue' }
+      // Une recherche en cours : la nouvelle se met en file derrière.
+      if (state.inventions.current) {
+        const reason = cannotQueue(state.inventions, command.invention)
+        if (reason) return { ok: false, reason }
+        queueInvention(state.inventions, command.invention)
+        return { ok: true }
+      }
       const reason = cannotStart(state.inventions, command.invention, state.tribe.materials)
       if (reason) return { ok: false, reason }
       startInvention(state.inventions, command.invention, state.tribe.materials)
+      return { ok: true }
+    }
+    case 'unqueue': {
+      const removed = unqueueInvention(state.inventions, command.invention)
+      if (removed.length === 0) return { ok: false, reason: 'Cette invention n’est pas en file' }
       return { ok: true }
     }
     case 'moveCamp': {
@@ -866,8 +884,15 @@ function month(state: GameState): void {
     state.rng,
     inventionBoost(state),
   )
-  if (invented)
+  if (invented) {
     state.events.push({ type: 'invented', invention: invented.kind, rank: invented.rank })
+    const rules = INVENTION_RULES[invented.kind]
+    // Premier savoir clé d'une ère : la tribu y entre.
+    if (rules.key && state.inventions.attempts[invented.kind] === 1)
+      state.events.push({ type: 'eraReached', era: rules.era })
+  }
+  // La suite de la file prend le relais, dès ce mois-ci (ou attend ses matériaux).
+  startQueued(state.inventions, state.tribe.materials)
   see(state)
   meetPeoples(state)
   reward(state)

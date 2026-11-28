@@ -54,7 +54,8 @@ export interface SaveData {
   abundance?: number[]
   /** Cellules tenues par les zones des bandes (absentes d'avant les bandes). */
   bandCells?: number[]
-  inventions: InventionsState
+  /** La file de recherches est absente des sauvegardes d'avant elle. */
+  inventions: Omit<InventionsState, 'queue'> & { queue?: InventionsState['queue'] }
   outcome: Outcome | null
   nextId: number
   fog: { cells: number[]; version: number; pass: number; lastViewed: Rect[] }
@@ -190,7 +191,8 @@ export function loadGame(data: SaveData): GameState {
   }
   state.deposits = copy(data.deposits)
   state.herds = copy(data.herds)
-  state.inventions = copy(data.inventions)
+  // Avant la file de recherches, les sauvegardes n'en avaient pas.
+  state.inventions = { ...copy(data.inventions), queue: copy(data.inventions.queue ?? []) }
   // Avant la métallurgie, le bronze s'inventait sans elle : on la donne à qui a le bronze.
   const ranks = state.inventions.ranks
   if (ranks.bronze && !ranks.metallurgie) ranks.metallurgie = 'E'

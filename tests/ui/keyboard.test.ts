@@ -18,6 +18,8 @@ describe('raccourcis clavier', () => {
     expect(intentOf('KeyA')).toEqual({ kind: 'pan', dx: -1, dy: 0 })
     expect(intentOf('ArrowRight')).toEqual({ kind: 'pan', dx: 1, dy: 0 })
   })
+  it('T ouvre ou ferme la planche des savoirs', () =>
+    expect(intentOf('KeyT')).toEqual({ kind: 'tree' }))
   it('ignore les autres touches', () => {
     expect(intentOf('Digit6')).toBeNull()
     expect(intentOf('KeyX')).toBeNull()
