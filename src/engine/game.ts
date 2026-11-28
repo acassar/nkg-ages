@@ -60,11 +60,17 @@ import {
   queueInvention,
   startInvention,
   startQueued,
+  advanceByPractice,
+  practiceFull,
   tickInventions,
+  tickPractice,
   unqueueInvention,
   type InventionsState,
 } from './inventions/inventions'
 import { rollStat } from './rarity/rarity'
+import { DICE_RULES, type PracticeKind } from './content/practice'
+import { RANKS } from './content/rarity'
+import { Biome } from './content/biomes'
 import { flee, placeHerds, regrow, wander, type Herd } from './fauna/fauna'
 import {
   depositYield,
@@ -838,6 +844,7 @@ function marchBands(state: GameState, pace: number): boolean {
     const home = state.territory.owner[cellOf(state, band.x, band.y)] === PLAYER
     const speed = BAND_RULES.speed * (home ? pace * roads : pace)
     if (!moveAlong(mover, state.world, speed, cross)) replanBand(state, band)
+    state.inventions.walked++
     moved = true
   }
   return moved
@@ -903,11 +910,16 @@ function month(state: GameState): void {
   fortune(state)
   syncMembers(state)
   roam(state)
+  // Ce que la tribu a fait ce mois-ci nourrit ses pratiques, qui font avancer ses savoirs.
+  tickPractice(state.inventions, practiceMeasures(state))
+  state.inventions.walked = 0
+  advanceByPractice(state.inventions)
   const invented = tickInventions(
     state.inventions,
     state.tribe.population,
     state.rng,
     inventionBoost(state),
+    (kind) => inventionDice(state, kind).dice,
   )
   if (invented) {
     state.events.push({ type: 'invented', invention: invented.kind, rank: invented.rank })
@@ -1463,6 +1475,93 @@ function heldSpot(state: GameState): { x: number; y: number } | null {
   if (spots.length === 0) return null
   const i = state.eventRng.pick(spots)
   return { x: i % width, y: Math.floor(i / width) }
+}
+
+/**
+ * Ce que la tribu a fait ce mois-ci, activité par activité (voir content/practice.ts) : à
+ * appeler après la récolte, qui fixe chasseurs et rations cueillies. Lecture seule.
+ */
+export function practiceMeasures(state: GameState): Record<PracticeKind, number> {
+  const { owner, width, height, weights } = state.territory
+  const camps = state.camps.filter((c) => c.owner === PLAYER)
+  // Ce que vaut la terre tenue compte en parts : une grande tribu ne pratique pas tout.
+  let land = 0
+  let water = 0
+  let fertility = 0
+  let hills = 0
+  let banks = 0
+  let cells = 0
+  const { river } = state.world
+  for (const i of playerCells(state.territory)) {
+    // Sur un fleuve ou à côté (berges).
+    if (river[i] || river[i - 1] || river[i + 1] || river[i - width] || river[i + width]) banks++
+    const food = weights?.[i] ?? 0
+    land += food
+    water += food * state.waterFood[i]!
+    fertility += state.fertility[i]!
+    const biome = state.world.biome[i]
+    if (biome === Biome.Hills || biome === Biome.Mountain) hills++
+    cells++
+  }
+  let silex = 0
+  let metal = 0
+  for (const d of state.deposits) {
+    if (!heldBy(owner, width, height, d, PLAYER) || !resourceKnown(state, d.kind)) continue
+    const amount = depositYield(d)
+    // Une pêcherie compte comme de la nourriture de l'eau.
+    if (d.kind === 'poisson') {
+      water += amount
+      land += amount
+    } else if (d.kind === 'silex') silex += amount
+    else if (d.kind === 'cuivre' || d.kind === 'etain') metal += amount
+  }
+  const herds = new Set<Herd>()
+  for (const c of camps) for (const h of herdsSeenBy(state, c)) herds.add(h)
+  const people = Math.max(1, state.tribe.population)
+  const bands = Math.max(1, bandsOf(state).length)
+  const gathered = camps.reduce((sum, c) => sum + (c.larder?.lastProduction ?? 0), 0)
+  return {
+    chasse: huntersOf(state) / people,
+    cueillette: gathered / (people * TRIBE_RULES.rationPerPerson),
+    peche: land > 0 ? water / land : 0,
+    fleuve: cells > 0 ? banks / cells : 0,
+    silex,
+    marche: state.inventions.walked / (bands * STEPS_PER_MONTH),
+    troupeaux: herds.size,
+    fertile: cells > 0 ? fertility / cells : 0,
+    relief: cells > 0 ? hills / cells : 0,
+    metal,
+    villages: villageCount(state),
+  }
+}
+
+/**
+ * Dés du prochain tirage de rang d'un savoir : un, plus un par atout (on garde le meilleur).
+ * Atouts : un gisement tenu de rang B ou mieux d'un de ses matériaux, sa pratique pleine, et
+ * le perfectionner (il est déjà fait). Lecture seule.
+ */
+export function inventionDice(
+  state: GameState,
+  kind: InventionKind,
+): { dice: number; material: boolean; practice: boolean; perfect: boolean } {
+  const { owner, width, height } = state.territory
+  const minRank = RANKS.indexOf(DICE_RULES.materialRank)
+  const materials = Object.keys(INVENTION_RULES[kind].cost) as ResourceKind[]
+  const material = state.deposits.some(
+    (d) =>
+      materials.includes(d.kind) &&
+      RANKS.indexOf(d.rank) >= minRank &&
+      resourceKnown(state, d.kind) &&
+      heldBy(owner, width, height, d, PLAYER),
+  )
+  const practice = practiceFull(state.inventions, kind)
+  const perfect = state.inventions.ranks[kind] !== undefined
+  return {
+    dice: 1 + Number(material) + Number(practice) + Number(perfect),
+    material,
+    practice,
+    perfect,
+  }
 }
 
 /** Rendement en plus d'un gisement, selon les inventions (0,2 = +20 %). */

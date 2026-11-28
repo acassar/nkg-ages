@@ -48,6 +48,12 @@ interface GameReport {
   /** Part des mois passés réserve pleine (chasseurs au repos). */
   fullMonths: number
   defeat: number | null
+  /** Les savoirs dans l'ordre où ils ont été faits (premières fois seulement). */
+  order: string[]
+  /** Savoirs faits à l'entrée dans l'Antiquité (écriture), ou null si jamais. */
+  beforeAntiquity: number | null
+  /** Rangs tirés (tous les essais). */
+  ranks: string[]
 }
 
 function play(seed: string): GameReport {
@@ -59,9 +65,18 @@ function play(seed: string): GameReport {
   let famineMonths = 0
   let full = 0
   let defeat: number | null = null
+  const order: string[] = []
+  const ranks: string[] = []
+  let beforeAntiquity: number | null = null
   for (let month = 0; month < YEARS * 12; month++) {
     bot.play(state)
     step(state)
+    for (const e of state.events) {
+      if (e.type !== 'invented') continue
+      ranks.push(e.rank)
+      if (!order.includes(e.invention)) order.push(e.invention)
+      if (e.invention === 'ecriture' && beforeAntiquity === null) beforeAntiquity = order.length - 1
+    }
     // La victoire ne met pas fin à la sonde (step ignore la pause) : on veut voir la suite.
     const year = state.clock.tick / 12
     for (const [name, reached] of Object.entries(MILESTONES))
@@ -83,6 +98,9 @@ function play(seed: string): GameReport {
     famineMonths,
     fullMonths: full / (YEARS * 12),
     defeat,
+    order,
+    beforeAntiquity,
+    ranks,
   }
 }
 
@@ -117,6 +135,17 @@ for (const year of CHECKPOINTS) {
   const values = games.map((g) => g.population[year]).filter((p): p is number => p !== undefined)
   population[`an ${year}`] = spread(values, GAMES)
 }
+// L'ordre des savoirs doit varier selon la graine (la pratique suit le pays), et personne ne
+// doit avoir fini l'arbre avant d'entrer dans l'Antiquité.
+const firstSix = new Set(games.map((g) => g.order.slice(0, 6).join(' ')))
+const entered = games.filter((g) => g.beforeAntiquity !== null)
+const allRanks = games.flatMap((g) => g.ranks)
+const rankShare = Object.fromEntries(
+  ['E', 'D', 'C', 'B', 'A', 'S'].map((r) => [
+    r,
+    `${Math.round((allRanks.filter((x) => x === r).length / Math.max(1, allRanks.length)) * 100)} %`,
+  ]),
+)
 const report = {
   parties: GAMES,
   années: YEARS,
@@ -124,6 +153,15 @@ const report = {
   défaites: games.filter((g) => g.defeat !== null).length,
   'mois de famine (moyenne)': round(games.reduce((a, g) => a + g.famineMonths, 0) / GAMES),
   'réserve pleine (part des mois)': `${Math.round((games.reduce((a, g) => a + g.fullMonths, 0) / GAMES) * 100)} %`,
+  'ordres distincts (6 premiers savoirs)': `${firstSix.size} sur ${GAMES}`,
+  'savoirs faits avant l’Antiquité (médiane)': quantile(
+    entered.map((g) => g.beforeAntiquity!),
+    0.5,
+  ),
+  'arbre fini avant l’Antiquité': entered.filter(
+    (g) => g.beforeAntiquity! >= INVENTION_KINDS.length - 1,
+  ).length,
+  'rangs tirés': rankShare,
   étapes: steps,
   population,
 }
@@ -132,6 +170,11 @@ writeFileSync('ci-out/sonde.json', JSON.stringify({ ...report, games }, null, 2)
 console.log(
   `${GAMES} parties de ${YEARS} ans en ${report.secondes} s · défaites ${report.défaites} · ` +
     `famine ${report['mois de famine (moyenne)']} mois · réserve pleine ${report['réserve pleine (part des mois)']}`,
+)
+console.log(
+  `ordres distincts ${report['ordres distincts (6 premiers savoirs)']} · savoirs avant l’Antiquité ` +
+    `${report['savoirs faits avant l’Antiquité (médiane)']} · arbre fini avant ${report['arbre fini avant l’Antiquité']} · ` +
+    `rangs ${JSON.stringify(rankShare)}`,
 )
 console.log('\nÉtapes (année de jeu) :')
 console.table(steps)

@@ -6,9 +6,15 @@ import {
   INVENTION_WORK,
   type InventionKind,
 } from '../content/inventions'
+import {
+  PRACTICE_KINDS,
+  PRACTICE_PACE,
+  PRACTICE_RULES,
+  type PracticeKind,
+} from '../content/practice'
 import { RESOURCE_RULES, type ResourceKind } from '../content/resources'
 import type { Rng } from '../core/random'
-import { bestRank, rollRank, statAt, type RankedStat } from '../rarity/rarity'
+import { bestRank, rollRankWithDice, statAt, type RankedStat } from '../rarity/rarity'
 
 export interface InventionsState {
   /** Meilleur rang obtenu pour chaque invention faite. */
@@ -19,10 +25,24 @@ export interface InventionsState {
   current: { kind: InventionKind; progress: number; work: number } | null
   /** Recherches prévues après celle en cours, dans l'ordre (au plus `INVENTION_WORK.queue`). */
   queue: InventionKind[]
+  /** Niveau de chaque pratique (0 à 1), qui suit ce que fait la tribu mois après mois. */
+  practice: Partial<Record<PracticeKind, number>>
+  /** Travail déjà fait par la pratique, pour les savoirs pas encore lancés ni faits. */
+  practiced: Partial<Record<InventionKind, number>>
+  /** Semaines de marche des bandes ce mois-ci (mesure de la pratique « marche »). */
+  walked: number
 }
 
 export function createInventions(): InventionsState {
-  return { ranks: {}, attempts: {}, current: null, queue: [] }
+  return {
+    ranks: {},
+    attempts: {},
+    current: null,
+    queue: [],
+    practice: {},
+    practiced: {},
+    walked: 0,
+  }
 }
 
 /** Le savoir clé qui fait entrer dans cette ère, ou undefined pour la première. */
@@ -208,7 +228,10 @@ export function startInvention(
   const { work, materials } = nextCost(state, kind)
   for (const [k, need] of Object.entries(materials) as [ResourceKind, number][])
     stock[k] = (stock[k] ?? 0) - need
-  state.current = { kind, progress: 0, work }
+  // Ce que la pratique avait déjà fait compte d'emblée.
+  const head = Math.min(work * PRACTICE_PACE.passiveCap, state.practiced[kind] ?? 0)
+  delete state.practiced[kind]
+  state.current = { kind, progress: head, work }
 }
 
 /** Points de travail produits en un mois par la tribu. */
@@ -219,7 +242,7 @@ export function workPerMonth(population: number): number {
 
 /**
  * Un mois de recherche. Rend l'invention achevée et son rang tiré (le meilleur est
- * gardé), ou null.
+ * gardé), ou null. `dice` : dés du tirage pour une invention (voir `inventionDice`).
  */
 export function tickInventions(
   state: InventionsState,
@@ -227,12 +250,13 @@ export function tickInventions(
   rng: Rng,
   /** Travail en plus (0,2 = +20 %) : écriture, cités. */
   boost = 0,
+  dice: (kind: InventionKind) => number = () => 1,
 ): { kind: InventionKind; rank: Rank } | null {
   const current = state.current
   if (!current) return null
   current.progress += workPerMonth(population) * (1 + boost)
   if (current.progress < current.work) return null
-  const rank = rollRank(rng)
+  const rank = rollRankWithDice(rng, dice(current.kind))
   const kind = current.kind
   const previous = state.ranks[kind]
   state.ranks[kind] = previous ? bestRank(previous, rank) : rank
@@ -250,4 +274,66 @@ export function inventionStat(state: InventionsState, kind: InventionKind): Rank
 /** Moyenne de la statistique au rang obtenu, 0 si l'invention n'est pas faite. */
 export function inventionMean(state: InventionsState, kind: InventionKind): number {
   return inventionStat(state, kind)?.mean ?? 0
+}
+
+/** Niveau d'une pratique, de 0 à 1. */
+export function practiceLevel(state: InventionsState, kind: PracticeKind): number {
+  return state.practice[kind] ?? 0
+}
+
+/** La pratique liée au savoir est-elle pleine (un dé de plus) ? Faux sans pratique liée. */
+export function practiceFull(state: InventionsState, kind: InventionKind): boolean {
+  const practice = INVENTION_RULES[kind].practice
+  return practice !== undefined && practiceLevel(state, practice) >= PRACTICE_PACE.fullAt
+}
+
+/**
+ * Le mois de la tribu se mesure : chaque activité, rapportée à ce qui fait une pratique
+ * pleine, tire son niveau vers elle (moyenne glissante sur `PRACTICE_PACE.memory` mois).
+ */
+export function tickPractice(
+  state: InventionsState,
+  measures: Partial<Record<PracticeKind, number>>,
+): void {
+  const pull = 1 / PRACTICE_PACE.memory
+  for (const kind of PRACTICE_KINDS) {
+    const { from = 0, full } = PRACTICE_RULES[kind]
+    const target = Math.min(1, Math.max(0, ((measures[kind] ?? 0) - from) / (full - from)))
+    const level = practiceLevel(state, kind)
+    const next = level + (target - level) * pull
+    // Une pratique oubliée s'efface de l'état plutôt que d'y traîner des miettes.
+    if (next < 1e-4) delete state.practice[kind]
+    else state.practice[kind] = next
+  }
+}
+
+/**
+ * La pratique fait avancer seuls les savoirs qu'elle nourrit et qu'on pourrait chercher (ère
+ * atteinte, prérequis faits), jamais faits encore : jusqu'à `PRACTICE_PACE.passiveCap` de leur
+ * travail, au rythme de `PRACTICE_PACE.passivePerMonth` pour une pratique pleine. La recherche
+ * en cours en profite aussi, sous ce même plafond.
+ */
+export function advanceByPractice(state: InventionsState): void {
+  for (const kind of INVENTION_KINDS) {
+    const practice = INVENTION_RULES[kind].practice
+    if (practice === undefined || state.ranks[kind] !== undefined) continue
+    const level = practiceLevel(state, practice)
+    if (level <= 0) continue
+    const work = INVENTION_RULES[kind].work
+    const cap = work * PRACTICE_PACE.passiveCap
+    const gain = work * PRACTICE_PACE.passivePerMonth * level
+    const current = state.current
+    if (current?.kind === kind) {
+      if (current.progress < cap) current.progress = Math.min(cap, current.progress + gain)
+      continue
+    }
+    if (knowledgeBlock(state, kind, []) !== null) continue
+    const head = state.practiced[kind] ?? 0
+    if (head < cap) state.practiced[kind] = Math.min(cap, head + gain)
+  }
+}
+
+/** Part du travail d'un savoir déjà faite par la pratique (0 à `passiveCap`). */
+export function practicedShare(state: InventionsState, kind: InventionKind): number {
+  return (state.practiced[kind] ?? 0) / INVENTION_RULES[kind].work
 }

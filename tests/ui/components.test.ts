@@ -282,6 +282,16 @@ describe('écran de jeu', () => {
     const action = plate.find('[data-testid=tree-action]')
     expect(action.attributes('disabled')).toBeDefined()
     expect(plate.find('[data-testid=tree-why]').text()).toBe('Il faut 15 silex')
+    // La lance naît de la chasse, et son rang se tire avec un dé tant qu'aucun atout n'aide.
+    expect(plate.find('[data-testid=tree-practice]').text()).toContain('Pratique : chasser')
+    expect(plate.find('[data-testid=tree-dice]').text()).toContain('avec 1 dé')
+    // Un savoir déjà fait se perfectionne, avec un dé de plus.
+    const panier = game.view!.inventions.find((i) => i.kind === 'panier')!
+    Object.assign(panier, { rank: 'D', dice: 2, diceReasons: ['perfectionner'] })
+    await plate.find('[data-testid=tree-panier]').trigger('click')
+    expect(plate.find('[data-testid=tree-action]').text()).toBe('Perfectionner')
+    expect(plate.find('[data-testid=tree-dice]').text()).toContain('2 dés (perfectionner)')
+    Object.assign(panier, { rank: null, dice: 1, diceReasons: [] })
     await plate.find('[data-testid=tree-fumage]').trigger('click')
     expect(plate.find('[data-testid=tree-why]').text()).toBe("Il faut d'abord : Feu maîtrisé")
     // On lance le feu, puis le fumage se met en file derrière lui.

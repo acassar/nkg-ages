@@ -227,6 +227,15 @@ export interface InventionView {
   requires: string[]
   /** Place dans la file (1 = la prochaine), ou null. */
   queued: number | null
+  /** Pratique qui fait naître le savoir : son nom, son niveau (0 à 1), pleine ou non. */
+  practice: { name: string; level: number; full: boolean } | null
+  /** Part du travail déjà faite par la pratique, avant le lancement (0 à 0,5). */
+  practiced: number
+  /** Dés du prochain tirage du rang (on garde le meilleur), et ce qui les donne. */
+  dice: number
+  diceReasons: string[]
+  /** Chance d'un rang B ou mieux au prochain tirage. */
+  goodOdds: number
 }
 
 export interface TreeView {

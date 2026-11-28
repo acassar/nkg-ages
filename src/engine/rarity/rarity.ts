@@ -43,3 +43,31 @@ export function rollStat(stat: RankedStat, rng: Rng): number {
 export function bestRank(a: Rank, b: Rank): Rank {
   return RANKS.indexOf(a) >= RANKS.indexOf(b) ? a : b
 }
+
+/**
+ * Tire un rang avec avantage : `dice` tirages (au moins un), on garde le meilleur. Avec un
+ * seul dé, c'est `rollRank` (même suite de l'aléa).
+ */
+export function rollRankWithDice(rng: Rng, dice: number): Rank {
+  let best = rollRank(rng)
+  for (let i = 1; i < dice; i++) best = bestRank(best, rollRank(rng))
+  return best
+}
+
+/**
+ * Chance exacte de chaque rang avec `dice` dés (on garde le meilleur) : la chance de ne pas
+ * dépasser un rang est celle d'un dé, à la puissance du nombre de dés.
+ */
+export function rankOdds(dice: number): Record<Rank, number> {
+  const k = Math.max(1, Math.floor(dice))
+  const odds = {} as Record<Rank, number>
+  let below = 0
+  let previous = 0
+  for (const rank of RANKS) {
+    below += RANK_RULES[rank].weight / TOTAL_WEIGHT
+    const atMost = Math.min(1, below) ** k
+    odds[rank] = atMost - previous
+    previous = atMost
+  }
+  return odds
+}

@@ -57,8 +57,17 @@ const action = computed(() => {
   if (!inv || inv.progress !== null || inv.rank === 'S') return null
   if (inv.queued !== null) return 'Retirer de la file'
   if (busy.value) return 'Mettre en file'
-  return inv.rank ? 'Réinventer' : 'Inventer'
+  return inv.rank ? 'Perfectionner' : 'Inventer'
 })
+
+const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 })
+
+/** « 2 dés (la pratique pleine) : B ou mieux 31 % », pour le prochain tirage du rang. */
+function diceLabel(inv: InventionView): string {
+  const word = inv.dice > 1 ? 'dés' : 'dé'
+  const why = inv.diceReasons.length ? ` (${inv.diceReasons.join(', ')})` : ''
+  return `Rang tiré avec ${inv.dice} ${word}${why}, on garde le meilleur : B ou mieux ${percent.format(inv.goodOdds)}.`
+}
 
 function act() {
   const inv = chosen.value
@@ -108,7 +117,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <header class="top">
         <h2>Arbre des savoirs</h2>
         <p class="soft">
-          Pour entrer dans une ère, il faut son savoir clé et des savoirs de l’ère d’avant. File :
+          Pour entrer dans une ère, il faut son savoir clé et des savoirs de l’ère d’avant. Ce que
+          fait la tribu fait avancer seuls les savoirs liés (trait gris), jusqu’à moitié. File :
           {{ inventions.filter((i) => i.queued !== null).length }} / {{ tree.queueSize }}.
         </p>
         <button class="close" aria-label="Fermer" data-testid="close-tree" @click="close">×</button>
@@ -229,6 +239,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <text v-else :x="L.nodeWidth / 2" y="32" text-anchor="middle" class="sub">
               {{ subOf(byKind.get(node.kind)!) }}
             </text>
+            <rect
+              v-if="
+                byKind.get(node.kind)!.progress === null && byKind.get(node.kind)!.practiced > 0
+              "
+              class="head"
+              x="8"
+              :y="L.nodeHeight - 4"
+              :width="(L.nodeWidth - 16) * byKind.get(node.kind)!.practiced"
+              height="2"
+              :data-testid="`tree-head-${node.kind}`"
+            />
             <g v-if="byKind.get(node.kind)!.rank" :transform="`translate(${L.nodeWidth - 20},-7)`">
               <rect
                 width="22"
@@ -264,6 +285,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <div v-if="chosen.progress !== null" class="soft">
             En cours, encore {{ chosen.monthsLeft }} mois.
           </div>
+          <p v-if="chosen.practice" class="soft" data-testid="tree-practice">
+            Pratique : {{ chosen.practice.name.toLowerCase() }},
+            {{ percent.format(chosen.practice.level)
+            }}{{ chosen.practice.full ? ' (pleine)' : '' }}.
+            <template v-if="chosen.practiced > 0">
+              Déjà {{ percent.format(chosen.practiced) }} du travail fait par la pratique.
+            </template>
+          </p>
+          <p v-if="chosen.rank !== 'S'" class="soft" data-testid="tree-dice">
+            {{ diceLabel(chosen) }}
+          </p>
           <button
             v-if="action"
             class="ink-button"
@@ -437,6 +469,10 @@ svg {
 }
 .node .bar {
   fill: var(--ink-red);
+}
+.node .head {
+  fill: var(--ink-soft);
+  opacity: 0.7;
 }
 .node .rank {
   font-family: var(--serif);

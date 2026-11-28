@@ -1,11 +1,13 @@
 import type { StatRange } from '../rarity/rarity'
 import type { EraId } from './eras'
+import type { PracticeKind } from './practice'
 import type { ResourceKind } from './resources'
 
 /**
  * Inventions : données pures. À chaque invention, un rang (E à S) est tiré ; il fixe la
- * statistique de l'objet, une moyenne et un écart tirés à chaque usage. On peut réinventer
- * pour tenter un meilleur rang (on garde le meilleur), à un coût qui grandit.
+ * statistique de l'objet, une moyenne et un écart tirés à chaque usage. On peut perfectionner
+ * un savoir pour tenter un meilleur rang (on garde le meilleur, avec un dé de plus), à un coût
+ * qui grandit. Un savoir naît aussi de sa pratique (voir `practice` et content/practice.ts).
  *
  * Chaque savoir a une ère et une branche : c'est l'arbre des savoirs. Prérequis à venir
  * (lot suivant) : routes ← roue.
@@ -65,6 +67,11 @@ export interface InventionRules {
   /** Inventions à faire d'abord. */
   requires?: readonly InventionKind[]
   /**
+   * Ce que fait la tribu qui fait naître ce savoir : il avance seul tant qu'elle le pratique
+   * (jusqu'à la moitié du travail), et une pratique pleine donne un dé de plus pour son rang.
+   */
+  practice?: PracticeKind
+  /**
    * Ressources que la tribu ne reconnaît (et n'exploite) qu'après cette invention : leurs
    * gisements existent dès le départ, mais restent invisibles sur la carte jusque-là.
    */
@@ -82,6 +89,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 4, spread: 0.3 }, s: { mean: 7, spread: 3 } },
     work: 120,
     cost: { silex: 15 },
+    practice: 'chasse',
   },
   panier: {
     name: 'Panier',
@@ -93,6 +101,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 10, spread: 2 }, s: { mean: 45, spread: 15 } },
     work: 90,
     cost: {},
+    practice: 'cueillette',
   },
   fumage: {
     name: 'Fumage',
@@ -105,6 +114,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 2, spread: 0 }, s: { mean: 8, spread: 0 } },
     work: 160,
     cost: {},
+    practice: 'chasse',
     // On ne fume pas sans foyer.
     requires: ['feu'],
   },
@@ -131,6 +141,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: -15, spread: 0 }, s: { mean: -60, spread: 0 } },
     work: 130,
     cost: {},
+    practice: 'chasse',
     requires: ['feu'],
   },
   pistage: {
@@ -143,6 +154,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 1, spread: 0 }, s: { mean: 5, spread: 0 } },
     work: 100,
     cost: {},
+    practice: 'troupeaux',
   },
   propulseur: {
     name: 'Propulseur',
@@ -154,6 +166,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: -20, spread: 5 }, s: { mean: -70, spread: 15 } },
     work: 150,
     cost: { silex: 10 },
+    practice: 'chasse',
     requires: ['lance'],
   },
   taille: {
@@ -166,6 +179,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 20, spread: 0 }, s: { mean: 100, spread: 0 } },
     work: 110,
     cost: { silex: 5 },
+    practice: 'silex',
   },
   harpon: {
     name: 'Harpon',
@@ -177,6 +191,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 20, spread: 0 }, s: { mean: 90, spread: 0 } },
     work: 130,
     cost: { silex: 8 },
+    practice: 'peche',
     requires: ['lance'],
   },
   portage: {
@@ -189,6 +204,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 8, spread: 0 }, s: { mean: 35, spread: 0 } },
     work: 120,
     cost: {},
+    practice: 'marche',
     requires: ['panier'],
   },
   agriculture: {
@@ -203,6 +219,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 0, spread: 0 }, s: { mean: 60, spread: 0 } },
     work: 300,
     cost: { silex: 10 },
+    practice: 'fertile',
     requires: ['panier', 'taille'],
   },
   // Néolithique : savoirs qui débloquent plutôt qu'ils n'ajoutent un pourcentage (effets
@@ -218,6 +235,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 1, spread: 0 }, s: { mean: 4, spread: 0 } },
     work: 200,
     cost: {},
+    practice: 'fleuve',
     requires: ['feu'],
   },
   pirogue: {
@@ -231,6 +249,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 10, spread: 0 }, s: { mean: 50, spread: 0 } },
     work: 220,
     cost: {},
+    practice: 'peche',
     requires: ['harpon', 'taille'],
   },
   irrigation: {
@@ -244,6 +263,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 1, spread: 0 }, s: { mean: 4, spread: 0 } },
     work: 240,
     cost: {},
+    practice: 'fleuve',
     requires: ['agriculture'],
   },
   calendrier: {
@@ -257,6 +277,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: -10, spread: 0 }, s: { mean: -50, spread: 0 } },
     work: 220,
     cost: {},
+    practice: 'villages',
     requires: ['agriculture'],
   },
   metallurgie: {
@@ -271,6 +292,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 0, spread: 0 }, s: { mean: 60, spread: 0 } },
     work: 240,
     cost: { silex: 10 },
+    practice: 'relief',
     // Les fours de potier montent assez haut pour fondre le cuivre.
     requires: ['agriculture', 'poterie'],
     // Le cuivre n'est travaillé que vers -7000, bien après le silex et les débuts des champs.
@@ -287,6 +309,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 15, spread: 0 }, s: { mean: 50, spread: 0 } },
     work: 360,
     cost: { cuivre: 12, etain: 6 },
+    practice: 'metal',
     requires: ['metallurgie'],
   },
   ecriture: {
@@ -301,6 +324,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 20, spread: 0 }, s: { mean: 80, spread: 0 } },
     work: 400,
     cost: {},
+    practice: 'villages',
     // Les premiers signes sont des comptes et des calendriers.
     requires: ['bronze', 'calendrier'],
   },
@@ -314,6 +338,7 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 25, spread: 0 }, s: { mean: 100, spread: 0 } },
     work: 260,
     cost: { silex: 20 },
+    practice: 'villages',
     requires: ['portage', 'agriculture'],
   },
 }
@@ -346,7 +371,7 @@ export const INVENTION_WORK = {
   /** Points de travail par mois : une base, plus un par tant de personnes. */
   base: 1,
   peoplePerPoint: 10,
-  /** Chaque réinvention coûte ce facteur de plus (travail et matériaux). */
+  /** Chaque nouvel essai (perfectionner) coûte ce facteur de plus (travail et matériaux). */
   retryFactor: 1.5,
   /** Recherches qu'on peut mettre en file derrière celle en cours. */
   queue: 3,

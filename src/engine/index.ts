@@ -30,8 +30,13 @@ export {
   keyOf,
   knowledgeEra,
   nextCost,
+  practiceFull,
+  practiceLevel,
+  practicedShare,
   workPerMonth,
 } from './inventions/inventions'
+export { DICE_RULES, PRACTICE_KINDS, PRACTICE_PACE, PRACTICE_RULES } from './content/practice'
+export type { PracticeKind } from './content/practice'
 export { CAMP_RULES } from './content/camps'
 export { BAND_RULES } from './content/bands'
 export { ANIMAL_KINDS, ANIMAL_RULES, HUNT_RULES } from './content/fauna'
@@ -44,7 +49,7 @@ export { EXPLORE_RULES } from './content/units'
 export { bandSight, herdsSeenBy } from './bands/sight'
 export type { ResourceKind } from './content/resources'
 export { depositYield } from './resources/deposits'
-export { rollRank, statAt, rollStat } from './rarity/rarity'
+export { rankOdds, rollRank, rollRankWithDice, statAt, rollStat } from './rarity/rarity'
 export type { RankedStat } from './rarity/rarity'
 export type { Deposit } from './resources/deposits'
 export { storageCapacity } from './tribe/tribe'
@@ -89,6 +94,8 @@ export {
   maxCities,
   cityCount,
   inventionBoost,
+  inventionDice,
+  practiceMeasures,
   wonderHeld,
   achievementFacts,
   cropsOf,
