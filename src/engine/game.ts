@@ -95,7 +95,7 @@ import { RIVER_RULES } from './content/rivers'
 import { EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from './content/events'
 import { pickEvent } from './events/events'
 import { bestRank, rollRank } from './rarity/rarity'
-import { findStarts, type StartSite } from './world/starts'
+import { findStarts, type SiteGrids, type StartSite } from './world/starts'
 import { inBounds, type World } from './world/world'
 
 export interface NewGameOptions {
@@ -256,13 +256,12 @@ export const START_CHOICES = 3
 const MAX_WORLD_RETRIES = 8
 
 export function createGame(options: NewGameOptions): GameState {
-  const { world, starts } = worldWithStarts(options)
+  const { world, starts, water, grids } = worldWithStarts(options)
   const rng = createRng(`partie:${world.seed}`)
   const site = options.randomStart
     ? rng.pick(starts)
     : (starts[clampIndex(options.startIndex, starts.length)] as StartSite)
 
-  const water = waterFood(world)
   const state: GameState = {
     options,
     world,
@@ -275,9 +274,9 @@ export function createGame(options: NewGameOptions): GameState {
     peopleRng: createRng(`peuples:${world.seed}`),
     camps: [],
     fog: createFog(world.width, world.height),
-    territory: createTerritory(world.width, world.height, foodRichness(world, undefined, water)),
+    territory: createTerritory(world.width, world.height, grids.food),
     waterFood: water,
-    fertility: fertilityOf(world),
+    fertility: grids.fertility,
     exposure: yearExposure(world),
     shore: shoreMask(world),
     year: drawYear(world, 0),
@@ -649,13 +648,20 @@ function knownCell(state: GameState, x: number, y: number): boolean {
  * Génère le monde ; si une graine ne donne aucun départ viable (très rare),
  * on la dérive jusqu'à en trouver un. La graine retenue est celle du monde.
  */
-function worldWithStarts(options: NewGameOptions): { world: World; starts: StartSite[] } {
+function worldWithStarts(options: NewGameOptions): {
+  world: World
+  starts: StartSite[]
+  water: Float32Array
+  grids: SiteGrids
+} {
   for (let attempt = 0; attempt < MAX_WORLD_RETRIES; attempt++) {
     const seed = attempt === 0 ? options.seed : `${options.seed}#${attempt}`
     const world = generateWorld({ seed, width: options.width, height: options.height })
     const count = options.randomStart ? 12 : START_CHOICES
-    const starts = findStarts(world, createRng(`departs:${seed}`), count)
-    if (starts.length > 0) return { world, starts }
+    const water = waterFood(world)
+    const grids = { food: foodRichness(world, undefined, water), fertility: fertilityOf(world) }
+    const starts = findStarts(world, createRng(`departs:${seed}`), count, grids)
+    if (starts.length > 0) return { world, starts, water, grids }
   }
   throw new Error(`Aucun départ viable pour la graine « ${options.seed} »`)
 }
