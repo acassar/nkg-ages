@@ -83,6 +83,8 @@ import {
 import { isPassable, moveAlong, stopMover, type Mover } from './units/units'
 import { generateWorld } from './world/generate'
 import { fertilityOf, foodRichness } from './world/richness'
+import { drawYear, yearExposure, yearFactor, type YearGrid } from './climate/years'
+import { YEAR_RULES } from './content/years'
 import { EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from './content/events'
 import { pickEvent } from './events/events'
 import { bestRank, rollRank } from './rarity/rarity'
@@ -168,6 +170,8 @@ export type GameEvent =
   | { type: 'rare'; event: EventKind; amount: number; rank?: Rank }
   /** L'hiver commence : la cueillette baisse jusqu'au printemps. */
   | { type: 'winter'; yieldFactor: number }
+  /** Une année commence, bonne ou maigre autour des campements du joueur. */
+  | { type: 'year'; yieldFactor: number }
   /** Le joueur aperçoit pour la première fois un peuple voisin. */
   | { type: 'peopleMet'; name: string }
   /** Un peuple hostile a pillé la réserve (`stolen` rations ; `killed` : personnes perdues). */
@@ -217,6 +221,10 @@ export interface GameState {
   abundance: Float32Array
   /** Fertilité de chaque cellule pour les champs, limons compris : déduite du monde. */
   fertility: Float32Array
+  /** Exposition de chaque cellule aux bonnes et mauvaises années : déduite du monde. */
+  exposure: Float32Array
+  /** L'année en cours, tirée de la graine et du numéro de l'année (rien à sauvegarder). */
+  year: YearGrid
   /** Cellules dont l'abondance n'est pas pleine (elles repoussent) : déduit de `abundance`. */
   depleted: number[]
   /** Zone où l'abondance a changé depuis le dernier envoi (le rendu montre la terre usée). */
@@ -255,6 +263,8 @@ export function createGame(options: NewGameOptions): GameState {
     fog: createFog(world.width, world.height),
     territory: createTerritory(world.width, world.height, foodRichness(world)),
     fertility: fertilityOf(world),
+    exposure: yearExposure(world),
+    year: drawYear(world, 0),
     tribe: { population: TRIBE_RULES.startPopulation, materials: {} },
     deposits: placeDeposits(world, createRng(`ressources:${world.seed}`)),
     wonders: placeWonders(world, site, createRng(`merveilles:${world.seed}`)),
@@ -928,6 +938,11 @@ function harvest(state: GameState): void {
   const amplitude = climateOf(state)
   if (seasonStarting(month) === 'hiver')
     state.events.push({ type: 'winter', yieldFactor: seasonalYield(month, amplitude) })
+  if (month === 0) {
+    const year = tribeYear(state)
+    if (Math.abs(year - 1) >= YEAR_RULES.noticeAt)
+      state.events.push({ type: 'year', yieldFactor: year })
+  }
   // Les terres cueillies sont celles du joueur, épuisées ou non : une bande qui reste
   // sur place voit sa cueillette fondre, et doit migrer. Chaque cellule nourrit le
   // campement le plus proche.
@@ -953,7 +968,10 @@ function harvest(state: GameState): void {
     const larder = larderOf(camp)
     const forage =
       forageOf(cellsOf[k]!, state.territory.weights, state.abundance) * BAND_RULES.yieldPerCell
-    const available = (forage + depositFood[k]!) * seasonalYield(month, campClimate(state, camp))
+    // Les gisements sont des vivres sûrs ; la cueillette suit la saison et l'année.
+    const year = yearAt(state, camp.x, camp.y)
+    const available =
+      (forage * year + depositFood[k]!) * seasonalYield(month, campClimate(state, camp))
     const bonus = {
       gather,
       storageMonths: storageBonus(state, camp),
@@ -962,7 +980,7 @@ function harvest(state: GameState): void {
       efficiency: campEfficiency(camp),
     }
     // Les moissons rentrent avant le repas du mois ; la réserve les borne comme le reste.
-    const crops = (camp.members ?? 0) > 0 ? (fields.get(camp) ?? 0) : 0
+    const crops = (camp.members ?? 0) > 0 ? (fields.get(camp) ?? 0) * year : 0
     larder.food += crops
     larder.lastCrops = crops
     // La chasse d'abord : la viande remplit la réserve, la cueillette fait le reste.
@@ -991,6 +1009,25 @@ function harvest(state: GameState): void {
   // Toutes les terres entamées repoussent, au rythme de la saison.
   exploit([], state.abundance, state.depleted, 0, seasonalYield(month, amplitude))
   tribe.population = camps.reduce((sum, c) => sum + (c.members ?? 0), 0)
+}
+
+/** L'année en cours, tirée à neuf quand le calendrier change d'année. */
+function currentYear(state: GameState): YearGrid {
+  const index = Math.floor(state.clock.tick / 12)
+  if (state.year.index !== index) state.year = drawYear(state.world, index)
+  return state.year
+}
+
+/** Multiplicateur de cueillette de l'année en ce point (1 : année normale). */
+export function yearAt(state: GameState, x: number, y: number): number {
+  return yearFactor(currentYear(state), state.exposure, state.world, x, y)
+}
+
+/** Année de la tribu : moyenne des multiplicateurs de ses campements (1 sans campement). */
+export function tribeYear(state: GameState): number {
+  const camps = state.camps.filter((c) => c.owner === PLAYER)
+  if (camps.length === 0) return 1
+  return camps.reduce((sum, c) => sum + yearAt(state, c.x, c.y), 0) / camps.length
 }
 
 /** Indice, dans `camps`, du campement le plus proche de ce point. */
@@ -1166,7 +1203,8 @@ function livePeople(state: GameState, people: People): void {
     ? state.world.temperature[Math.floor(home.y) * state.world.width + Math.floor(home.x)]!
     : 0.5
   const season = seasonalYield(month, climateAmplitude(t))
-  const available = territoryFood(state.territory.ownerWeight[owner] ?? 0) * season
+  const year = home ? yearAt(state, home.x, home.y) : 1
+  const available = territoryFood(state.territory.ownerWeight[owner] ?? 0) * season * year
   tickTribe(tribe, available)
   if (tribe.population <= 0) {
     state.camps = state.camps.filter((c) => c.owner !== owner)

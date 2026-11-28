@@ -14,8 +14,15 @@ const game = useGameStore()
         class="season"
         :class="game.view.season.kind"
         data-testid="season"
-        :title="`Cueillette ce mois-ci : ${game.view.season.gather} % de la moyenne de l'année`"
-        >{{ game.view.season.name }} · {{ game.view.season.gather }} %</span
+        :title="`Cueillette ce mois-ci : ${game.view.season.gather} % de la normale (saison et année ; l'année seule : ${game.view.season.year} %)`"
+        >{{ game.view.season.name }} · {{ game.view.season.gather }} %<template
+          v-if="game.view.season.yearLabel"
+        >
+          ·
+          <span class="year" :class="{ lean: game.view.season.year < 100 }" data-testid="year">{{
+            game.view.season.yearLabel
+          }}</span></template
+        ></span
       >
     </div>
     <div class="tribe" :class="{ starving: game.view.tribe.starving }">
@@ -136,7 +143,8 @@ const game = useGameStore()
   color: var(--ink-soft);
   white-space: nowrap;
 }
-.season.hiver {
+.season.hiver,
+.year.lean {
   color: var(--ink-red);
 }
 .tribe {

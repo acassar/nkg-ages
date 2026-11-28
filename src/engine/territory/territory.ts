@@ -97,7 +97,6 @@ export function claim(territory: TerritoryState, x: number, y: number, owner: nu
   return true
 }
 
-/** Ajoute à la case d'un tableau par propriétaire, sans y laisser de trou (sauvegarde JSON). */
 /**
  * Recompte, depuis la grille, les cellules tenues et la somme de leurs poids, pour chaque
  * propriétaire et pour le joueur. Sert à une partie reprise : ses poids viennent du monde
@@ -120,6 +119,7 @@ export function recount(territory: TerritoryState): void {
   }
 }
 
+/** Ajoute à la case d'un tableau par propriétaire, sans y laisser de trou (sauvegarde JSON). */
 function bump(values: number[], owner: number, delta: number): void {
   while (values.length <= owner) values.push(0)
   values[owner]! += delta

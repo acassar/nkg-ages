@@ -143,8 +143,12 @@ export interface GameView {
 export interface SeasonView {
   kind: 'hiver' | 'printemps' | 'ete' | 'automne'
   name: string
-  /** Cueillette du mois, en % de la moyenne de l'année (climat des campements compris). */
+  /** Cueillette du mois, en % de la normale (climat des campements et année compris). */
   gather: number
+  /** L'année autour des campements, en % d'une année normale (bonne au-dessus de 100). */
+  year: number
+  /** « bonne année » ou « année maigre » quand l'écart se sent, sinon null. */
+  yearLabel: string | null
 }
 
 export interface PeopleView {

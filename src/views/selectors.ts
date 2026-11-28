@@ -1,6 +1,7 @@
 import {
   Biome,
   climateOf,
+  tribeYear,
   cannotGift,
   cannotTrade,
   closeCamps,
@@ -11,6 +12,7 @@ import {
   villageCount,
   VILLAGE_RULES,
   RICHNESS_RULES,
+  YEAR_RULES,
   cannotBuildCity,
   maxCities,
   cityCount,
@@ -250,10 +252,14 @@ export function buildGameView(state: GameState, full = false): GameView {
 /** Saison en cours et son effet sur la cueillette, selon le climat des campements. */
 function seasonView(state: GameState, month: number): SeasonView {
   const kind = seasonOf(month)
+  const year = tribeYear(state)
   return {
     kind,
     name: SEASON_RULES[kind].name,
-    gather: Math.round(seasonalYield(month, climateOf(state)) * 100),
+    gather: Math.round(seasonalYield(month, climateOf(state)) * year * 100),
+    year: Math.round(year * 100),
+    yearLabel:
+      Math.abs(year - 1) < YEAR_RULES.noticeAt ? null : year > 1 ? 'bonne année' : 'année maigre',
   }
 }
 
@@ -288,6 +294,12 @@ function noticeOf(state: GameState, event: GameEvent): string {
       return rareNotice(event)
     case 'winter':
       return `L'hiver arrive : la cueillette tombe à ${Math.round(event.yieldFactor * 100)} % jusqu'au printemps.`
+    case 'year': {
+      const gap = Math.round(Math.abs(event.yieldFactor - 1) * 100)
+      return event.yieldFactor > 1
+        ? `Bonne année : cueillette et moissons montent de ${gap} % autour de vos campements.`
+        : `Année maigre : cueillette et moissons baissent de ${gap} % autour de vos campements. Les terres au bord de l'eau souffrent moins.`
+    }
     case 'peopleMet':
       return `Rencontre : une de vos bandes aperçoit les terres du ${event.name}.`
     case 'raid': {
