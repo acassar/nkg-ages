@@ -102,7 +102,9 @@ describe('barre du haut', () => {
     await game.newGame({ seed: 'barre', randomStart: false, width: 128, height: 64 })
     const wrapper = mount(TopBar)
     expect(wrapper.find('[data-testid=date]').text()).toContain('12 000 av. J.-C.')
-    expect(wrapper.find('[data-testid=season]').text()).toMatch(/^Hiver · \d+ %$/)
+    expect(wrapper.find('[data-testid=season]').text()).toMatch(
+      /^Hiver · \d+ %( · (bonne année|année maigre))?$/,
+    )
     expect(wrapper.find('[data-testid=population]').text()).toBe('12')
     // Les vivres et les chasseurs sont propres à chaque bande : pas de total en haut.
     expect(wrapper.find('[data-testid=food]').exists()).toBe(false)

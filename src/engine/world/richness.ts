@@ -102,6 +102,13 @@ export function riverProximity(world: World, rules: RichnessRules = RICHNESS_RUL
   return distance.map((d) => falloff(d, rules.riverReach))
 }
 
+/** Proximité de l'eau (fleuve ou rivage : 1 au bord, 0 au-delà des portées), par cellule. */
+export function waterProximity(world: World, rules: RichnessRules = RICHNESS_RULES): Float32Array {
+  const river = riverProximity(world, rules)
+  const shore = distanceFrom(world, shoreCells(world), rules.coastReach)
+  return river.map((r, i) => Math.max(r, falloff(shore[i]!, rules.coastReach)))
+}
+
 /**
  * Nourriture qu'offre chaque cellule, avant épuisement : celle de son biome, plus les bonus
  * du fleuve et du rivage (ils décroissent avec la distance) et de la lisière. 0 sur l'eau.

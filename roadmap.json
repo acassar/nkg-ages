@@ -199,7 +199,7 @@
         },
         {
           "title": "Bonnes et mauvaises années, amorties par l'eau",
-          "status": "todo"
+          "status": "done"
         },
         {
           "title": "Villages sans usure, rendement selon la source",
@@ -279,6 +279,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-28",
+      "text": "Jeu : bonnes et mauvaises années, par régions ; la cueillette et les moissons s'écartent jusqu'à ±35 % sur les terres froides ou sèches, bien moins au bord de l'eau, et les gisements restent des vivres sûrs. L'année s'annonce en janvier et se lit dans la barre du haut"
+    },
     {
       "date": "2026-11-28",
       "text": "Jeu : une terre nourrit plus près d'un fleuve (sur 3 cellules) ou de la mer (sur 2) et aux lisières entre deux milieux ; les limons rendent les champs des berges plus fertiles. Le rendement par cellule baisse d'autant : la richesse se déplace vers l'eau sans gonfler le total. Filtre de carte Vivres ou Champs (touche R), avec légende et rendement de la cellule survolée"
