@@ -226,7 +226,15 @@
           "status": "todo"
         },
         {
-          "title": "Arbre des inventions",
+          "title": "Arbre des savoirs : ères, branches, file de 3",
+          "status": "done"
+        },
+        {
+          "title": "Savoirs nés de la pratique, rang selon les matériaux",
+          "status": "todo"
+        },
+        {
+          "title": "Poterie, pirogue, irrigation, calendrier",
           "status": "todo"
         },
         {
@@ -263,6 +271,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-28",
+      "text": "É1 : arbre des savoirs (lot A) : chaque savoir a son ère et sa branche, on entre dans une ère par son savoir clé après 4 savoirs de l'ère d'avant, la planche de l'arbre s'ouvre sur T et remplace la liste, file de 3 recherches ; le fumage demande le feu"
+    },
     {
       "date": "2026-10-24",
       "text": "Backlog : une bande qui voit un troupeau chasse d'abord et ne cueille que le reste ; sa terre s'use moins et elle migre moins souvent (aujourd'hui la viande ne fait que 4 à 5 % des vivres des bandes)"

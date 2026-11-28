@@ -14,13 +14,24 @@ export type { Rect } from './core/geometry'
 export { unionRect } from './core/geometry'
 export { Biome, BIOMES, BIOME_COUNT, isWater } from './content/biomes'
 export type { BiomeId } from './content/biomes'
-export { ERAS, FIRST_ERA, SCORE_RULES } from './content/eras'
+export { ERAS, ERA_GATE, FIRST_ERA, SCORE_RULES, eraIndex, eraWith } from './content/eras'
+export type { EraId } from './content/eras'
 export { Visibility } from './fog/fog'
 export { PLAYER, NO_OWNER } from './territory/territory'
 export { TRIBE_RULES } from './content/tribe'
-export { INVENTION_KINDS, INVENTION_RULES } from './content/inventions'
-export type { InventionKind } from './content/inventions'
-export { cannotStart, inventionStat, nextCost, workPerMonth } from './inventions/inventions'
+export { BRANCHES, INVENTION_KINDS, INVENTION_RULES, INVENTION_WORK } from './content/inventions'
+export type { BranchId, InventionKind } from './content/inventions'
+export {
+  cannotQueue,
+  cannotStart,
+  eraGate,
+  eraReached,
+  inventionStat,
+  keyOf,
+  knowledgeEra,
+  nextCost,
+  workPerMonth,
+} from './inventions/inventions'
 export { CAMP_RULES } from './content/camps'
 export { BAND_RULES } from './content/bands'
 export { ANIMAL_KINDS, ANIMAL_RULES, HUNT_RULES } from './content/fauna'

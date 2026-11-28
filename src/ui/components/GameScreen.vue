@@ -11,6 +11,7 @@ import OutcomeDialog from './OutcomeDialog.vue'
 import PeoplesPanel from './PeoplesPanel.vue'
 import SelectionBar from './SelectionBar.vue'
 import TopBar from './TopBar.vue'
+import TreePlate from './TreePlate.vue'
 
 const game = useGameStore()
 
@@ -49,7 +50,7 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
     </p>
     <p class="hint parchment">
       Clic : choisir une bande · clic droit : l’y envoyer · glisser ou ZQSD : carte · molette : zoom
-      · Espace : pause · 1 à 5 : vitesse ·
+      · Espace : pause · 1 à 5 : vitesse · T : savoirs ·
       <span class="legend" data-testid="rarity-legend" title="Rareté des gisements, de E à S"
         >rareté
         <span
@@ -61,6 +62,7 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
         ></span
       >
     </p>
+    <TreePlate />
     <OutcomeDialog />
   </div>
 </template>

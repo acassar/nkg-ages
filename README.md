@@ -23,6 +23,7 @@ pnpm dev
 | Envoyer la bande  | clic droit sur la carte                       |
 | Déplacer la carte | glisser, `ZQSD` (`WASD` en QWERTY) ou flèches |
 | Zoomer            | molette                                       |
+| Arbre des savoirs | `T` (ou « Arbre des savoirs »), `Échap`       |
 
 Un tick vaut un mois de jeu ; les vitesses 1 à 5 jouent 1, 3, 8, 24 et 72 ticks par seconde.
 

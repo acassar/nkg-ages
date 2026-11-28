@@ -15,6 +15,7 @@ import OutcomeDialog from '@/ui/components/OutcomeDialog.vue'
 import PeoplesPanel from '@/ui/components/PeoplesPanel.vue'
 import SelectionBar from '@/ui/components/SelectionBar.vue'
 import TopBar from '@/ui/components/TopBar.vue'
+import TreePlate from '@/ui/components/TreePlate.vue'
 import { AUTOSAVE_MS, useClientFactory, useGameStore, useSaveSlotFactory } from '@/ui/stores/game'
 import { BIOME_IDS, type GameView } from '@/views/types'
 
@@ -262,25 +263,45 @@ describe('écran de jeu', () => {
     expect(wrapper.find('[data-testid=notice]').exists()).toBe(false)
   })
 
-  it('le panneau des inventions lance une invention par le client', async () => {
+  it('la planche des savoirs lance une invention, puis en met en file', async () => {
     const game = useGameStore()
     await game.newGame({ seed: 'inventer', randomStart: false, width: 128, height: 64 })
-    const wrapper = mount(InventionsPanel)
-    const lance = wrapper.find('[data-testid=invention-lance] button')
-    expect(lance.attributes('disabled')).toBeDefined()
-    expect(lance.attributes('title')).toBe('Il faut 15 silex')
-    // La raison s'affiche aussi sous le bouton, prérequis compris.
-    expect(wrapper.find('[data-testid=invention-propulseur] .why').text()).toBe(
-      "Il faut d'abord : Lance",
-    )
-    await wrapper.find('[data-testid=invention-panier] button').trigger('click')
+    const panel = mount(InventionsPanel)
+    const plate = mount(TreePlate)
+    expect(plate.find('[data-testid=tree]').exists()).toBe(false)
+    await panel.find('[data-testid=open-tree]').trigger('click')
+    expect(plate.find('[data-testid=tree]').exists()).toBe(true)
+    // Les quatre ères en colonnes, la première atteinte.
+    expect(plate.find('[data-testid=era-paleolithique]').classes()).toContain('now')
+    expect(plate.find('[data-testid=gate-neolithique]').text()).toContain('Agriculture + 4 savoirs')
+    // Un savoir faute de matériaux, puis un savoir dont le prérequis manque.
+    await plate.find('[data-testid=tree-lance]').trigger('click')
+    const action = plate.find('[data-testid=tree-action]')
+    expect(action.attributes('disabled')).toBeDefined()
+    expect(plate.find('[data-testid=tree-why]').text()).toBe('Il faut 15 silex')
+    await plate.find('[data-testid=tree-fumage]').trigger('click')
+    expect(plate.find('[data-testid=tree-why]').text()).toBe("Il faut d'abord : Feu maîtrisé")
+    // On lance le feu, puis le fumage se met en file derrière lui.
+    await plate.find('[data-testid=tree-feu]').trigger('click')
+    expect(plate.find('[data-testid=tree-action]').text()).toBe('Inventer')
+    await plate.find('[data-testid=tree-action]').trigger('click')
     await flushPromises()
-    expect(game.view!.inventions.find((i) => i.kind === 'panier')!.progress).toBe(0)
-    expect(wrapper.find('[data-testid=invention-panier] .progress').exists()).toBe(true)
-    // Une invention en cours : on ne répète pas « déjà en cours » sous chaque bouton.
-    expect(wrapper.find('[data-testid=invention-feu] .why').exists()).toBe(false)
-    await wrapper.find('.title').trigger('click')
-    expect(wrapper.find('ul').exists()).toBe(false)
+    expect(game.view!.inventions.find((i) => i.kind === 'feu')!.progress).toBe(0)
+    expect(panel.find('[data-testid=research-current]').text()).toContain('Feu maîtrisé')
+    await plate.find('[data-testid=tree-fumage]').trigger('click')
+    expect(plate.find('[data-testid=tree-action]').text()).toBe('Mettre en file')
+    await plate.find('[data-testid=tree-action]').trigger('click')
+    await flushPromises()
+    expect(panel.find('[data-testid=research-queue]').text()).toContain('Fumage')
+    expect(plate.find('[data-testid=tree-action]').text()).toBe('Retirer de la file')
+    await panel.find('[data-testid=unqueue-fumage]').trigger('click')
+    await flushPromises()
+    expect(panel.find('[data-testid=research-queue]').exists()).toBe(false)
+    // Échap referme la planche.
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
+    await flushPromises()
+    expect(plate.find('[data-testid=tree]').exists()).toBe(false)
+    plate.unmount()
   })
 })
 

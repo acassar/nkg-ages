@@ -111,6 +111,8 @@ export interface GameView {
   deposits: DepositView[]
   wonders: WonderView[]
   inventions: InventionView[]
+  /** Arbre des savoirs : ses ères (colonnes) et ses branches (bandes). */
+  tree: TreeView
   /** Troupeaux en vue en ce moment (ils bougent : le déjà-vu ne suffit pas). */
   herds: HerdView[]
   score: number
@@ -196,8 +198,38 @@ export interface InventionView {
   monthsLeft: number | null
   /** Matériaux du prochain essai (« 15 silex »). */
   cost: string[]
-  /** Ce qui empêche de lancer l'invention, ou null si c'est possible (ou en cours). */
+  /**
+   * Ce qui empêche de lancer l'invention, ou de la mettre en file si une recherche est en
+   * cours ; null si c'est possible (ou si c'est elle qui est en cours).
+   */
   blocked: string | null
+  era: string
+  branch: string
+  /** Savoir clé : il fait entrer dans son ère. */
+  key: boolean
+  /** Prérequis (leurs `kind`). */
+  requires: string[]
+  /** Place dans la file (1 = la prochaine), ou null. */
+  queued: number | null
+}
+
+export interface TreeView {
+  eras: TreeEraView[]
+  branches: { id: string; name: string }[]
+  /** Taille de la file de recherches. */
+  queueSize: number
+}
+
+export interface TreeEraView {
+  id: string
+  name: string
+  sub: string
+  /** La tribu y est entrée (son savoir clé est fait). */
+  reached: boolean
+  /** Ère où la tribu en est. */
+  current: boolean
+  /** Palier pour y entrer : savoir clé et savoirs de l'ère d'avant ; null pour la première. */
+  gate: { key: string; keyName: string; have: number; need: number } | null
 }
 
 export interface HerdView {

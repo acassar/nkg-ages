@@ -26,6 +26,15 @@ import {
   PLAYER,
   ANIMAL_RULES,
   cannotStart,
+  cannotQueue,
+  BRANCHES,
+  ERAS,
+  eraGate,
+  eraReached,
+  keyOf,
+  knowledgeEra,
+  eraWith,
+  INVENTION_WORK,
   currentScore,
   goalSteps,
   tallyOf,
@@ -70,6 +79,7 @@ import {
   type LarderView,
   type DepositView,
   type InventionView,
+  type TreeView,
   type SeasonView,
   type GameView,
   type GridPatch,
@@ -195,6 +205,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         held: wonderHeld(state, w),
       })),
     inventions: inventionViews(state),
+    tree: treeView(state),
     herds: state.herds
       .filter((h) => herdVisible(state, h))
       .map((h) => ({
@@ -275,6 +286,10 @@ function noticeOf(state: GameState, event: GameEvent): string {
       return state.camps.filter((c) => c.owner === PLAYER).length > 1
         ? 'Famine : la réserve d’une de vos bandes est vide, elle perd des siens chaque mois.'
         : 'Famine : les réserves sont vides, la tribu perd des siens chaque mois.'
+    case 'eraReached': {
+      const era = ERAS.find((e) => e.id === event.era)!
+      return `Nouvelle ère : la tribu entre ${eraWith(era, 'dans')}, de nouveaux savoirs s’ouvrent.`
+    }
     case 'invented': {
       const rules = INVENTION_RULES[event.invention]
       const stat = statAt(rules.range, event.rank)
@@ -510,9 +525,40 @@ function inventionViews(state: GameState): InventionView[] {
       cost: RESOURCE_KINDS.filter((k) => cost.materials[k] !== undefined).map(
         (k) => `${cost.materials[k]} ${RESOURCE_RULES[k].name.toLowerCase()}`,
       ),
-      blocked: current ? null : cannotStart(inv, kind, state.tribe.materials),
+      blocked: current
+        ? null
+        : inv.current
+          ? cannotQueue(inv, kind)
+          : cannotStart(inv, kind, state.tribe.materials),
+      era: rules.era,
+      branch: rules.branch,
+      key: rules.key === true,
+      requires: [...(rules.requires ?? [])],
+      queued: inv.queue.includes(kind) ? inv.queue.indexOf(kind) + 1 : null,
     }
   })
+}
+
+/** Ères et branches de l'arbre des savoirs, avec le palier de chaque ère. */
+function treeView(state: GameState): TreeView {
+  const inv = state.inventions
+  const now = knowledgeEra(inv)
+  return {
+    eras: ERAS.map((era) => {
+      const key = keyOf(era.id)
+      const gate = eraGate(inv, era.id)
+      return {
+        id: era.id,
+        name: era.name,
+        sub: era.sub,
+        reached: eraReached(inv, era.id),
+        current: era.id === now,
+        gate: key && gate ? { key, keyName: INVENTION_RULES[key].name, ...gate } : null,
+      }
+    }),
+    branches: BRANCHES.map((b) => ({ id: b.id, name: b.name })),
+    queueSize: INVENTION_WORK.queue,
+  }
 }
 
 /**
@@ -538,12 +584,12 @@ export function hintOf(state: GameState): string | null {
     return 'Choisissez la bande (clic sur le camp) puis clic droit sur la carte : elle y marche, et ce qu’elle voit se dévoile.'
   const { ranks, current } = state.inventions
   if (Object.keys(ranks).length === 0 && !current)
-    return 'Lancez une invention dans le panneau des inventions : le panier nourrit mieux, la lance rend la chasse plus sûre.'
+    return 'Lancez une invention sur l’arbre des savoirs (touche T) : le panier nourrit mieux, la lance rend la chasse plus sûre.'
   if (camps.length < 2 && bandAbundance(state, home!) < 0.8)
     return 'La bande épuise ses terres : choisissez-la (clic sur le camp) puis clic droit plus loin pour la déplacer, ou laissez-la « migrer seule ».'
   if (camps.length < 2)
     return `Une bande cueille au mieux jusqu’à ${BAND_RULES.comfortSize} personnes : au-delà, scindez-la (camp choisi, « Scinder ») pour exploiter deux terres.`
   if (villageCount(state) === 0)
-    return 'Inventez l’agriculture (après le panier et la taille du silex), puis faites d’un campement un village (« + » des villages).'
+    return 'Inventez l’agriculture (après le panier, la taille du silex et deux autres savoirs du Paléolithique), puis faites d’un campement un village (« + » des villages).'
   return null
 }

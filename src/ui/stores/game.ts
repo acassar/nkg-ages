@@ -46,6 +46,8 @@ export const useGameStore = defineStore('game', () => {
   const focus = shallowRef<{ x: number; y: number; n: number } | null>(null)
   /** Campement choisi d’un clic (pour le déplacer, le scinder, le faire grandir), ou null. */
   const selectedCamp = ref<number | null>(null)
+  /** Planche des savoirs ouverte (affichage seulement). */
+  const treeOpen = ref(false)
   const viewListeners = new Set<ViewListener>()
   const slot = slotFactory()
   /** Partie à reprendre, montrée sur l'écran d'accueil. */
@@ -181,6 +183,11 @@ export const useGameStore = defineStore('game', () => {
   const setPaused = (paused: boolean) => send({ type: 'setPaused', paused })
   const invent = (invention: string) =>
     send({ type: 'invent', invention: invention as InventionKind })
+  const unqueue = (invention: string) =>
+    send({ type: 'unqueue', invention: invention as InventionKind })
+  const toggleTree = (open = !treeOpen.value) => {
+    treeOpen.value = open
+  }
   const buildVillage = (campId?: number) => send({ type: 'buildVillage', campId })
   const buildCity = (campId?: number) => send({ type: 'buildCity', campId })
   const gift = (people: number) => send({ type: 'gift', people })
@@ -217,6 +224,7 @@ export const useGameStore = defineStore('game', () => {
     world.value = null
     view.value = null
     selectedCamp.value = null
+    treeOpen.value = false
     report(null)
   }
 
@@ -229,6 +237,7 @@ export const useGameStore = defineStore('game', () => {
     loading,
     focus,
     selectedCamp,
+    treeOpen,
     savedGame,
     newGame,
     resume,
@@ -240,6 +249,8 @@ export const useGameStore = defineStore('game', () => {
     setPaused,
     selectCamp,
     invent,
+    unqueue,
+    toggleTree,
     buildVillage,
     buildCity,
     gift,
