@@ -42,6 +42,7 @@ import { placeWonders, type Wonder } from './wonders/wonders'
 import { VILLAGE_RULES } from './content/villages'
 import { ANIMAL_RULES, HUNT_RULES, type AnimalKind } from './content/fauna'
 import {
+  INVENTION_EFFECTS,
   INVENTION_KINDS,
   INVENTION_RULES,
   INVENTION_WORK,
@@ -86,9 +87,11 @@ import {
 } from './tribe/tribe'
 import { isPassable, moveAlong, stopMover, type Mover } from './units/units'
 import { generateWorld } from './world/generate'
-import { fertilityOf, foodRichness } from './world/richness'
+import { fertilityOf, foodRichness, shoreMask } from './world/richness'
 import { drawYear, yearExposure, yearFactor, type YearGrid } from './climate/years'
 import { YEAR_RULES } from './content/years'
+import { RICHNESS_RULES } from './content/richness'
+import { RIVER_RULES } from './content/rivers'
 import { EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from './content/events'
 import { pickEvent } from './events/events'
 import { bestRank, rollRank } from './rarity/rarity'
@@ -229,6 +232,8 @@ export interface GameState {
   fertility: Float32Array
   /** Exposition de chaque cellule aux bonnes et mauvaises années : déduite du monde. */
   exposure: Float32Array
+  /** Terres qui touchent la mer (1), où la pirogue fait pêcher : déduit du monde. */
+  shore: Uint8Array
   /** L'année en cours, tirée de la graine et du numéro de l'année (rien à sauvegarder). */
   year: YearGrid
   /** Cellules dont l'abondance n'est pas pleine (elles repoussent) : déduit de `abundance`. */
@@ -270,6 +275,7 @@ export function createGame(options: NewGameOptions): GameState {
     territory: createTerritory(world.width, world.height, foodRichness(world)),
     fertility: fertilityOf(world),
     exposure: yearExposure(world),
+    shore: shoreMask(world),
     year: drawYear(world, 0),
     tribe: { population: TRIBE_RULES.startPopulation, materials: {} },
     deposits: placeDeposits(world, createRng(`ressources:${world.seed}`)),
@@ -541,7 +547,7 @@ function restless(state: GameState, band: Camp): 'épuisées' | 'pauvres' | 'ser
 
 /** Envoie une bande vers un point par un chemin connu ; rend false s'il n'y en a pas. */
 function orderBand(state: GameState, band: Camp, x: number, y: number): boolean {
-  const route = findPath(state.world, state.fog, band, { x, y })
+  const route = findPath(state.world, state.fog, band, { x, y }, Infinity, riverCrossCost(state))
   if (!route) return false
   band.target = { x, y }
   band.path = route.points
@@ -813,6 +819,7 @@ export function step(state: GameState): void {
 /** Les bandes en route avancent ; rend true si l'une a bougé (sa zone doit suivre). */
 function marchBands(state: GameState, pace: number): boolean {
   const roads = 1 + inventionMean(state.inventions, 'routes') / 100
+  const cross = riverCrossCost(state)
   let moved = false
   for (const band of bandsOf(state)) {
     if (!band.target) continue
@@ -820,7 +827,7 @@ function marchBands(state: GameState, pace: number): boolean {
     // Sur ses propres terres, les routes (si on les a) font marcher plus vite.
     const home = state.territory.owner[cellOf(state, band.x, band.y)] === PLAYER
     const speed = BAND_RULES.speed * (home ? pace * roads : pace)
-    if (!moveAlong(mover, state.world, speed)) replanBand(state, band)
+    if (!moveAlong(mover, state.world, speed, cross)) replanBand(state, band)
     moved = true
   }
   return moved
@@ -833,7 +840,14 @@ function marchBands(state: GameState, pace: number): boolean {
 function replanBand(state: GameState, band: Camp): void {
   const route =
     band.target &&
-    findPath(state.world, state.fog, band, band.target, Math.max(0, band.patience ?? 0))
+    findPath(
+      state.world,
+      state.fog,
+      band,
+      band.target,
+      Math.max(0, band.patience ?? 0),
+      riverCrossCost(state),
+    )
   if (!route) {
     state.events.push({ type: 'bandGaveUp', campId: band.id })
     stopMover(band as Mover)
@@ -890,6 +904,7 @@ function month(state: GameState): void {
     // Premier savoir clé d'une ère : la tribu y entre.
     if (rules.key && state.inventions.attempts[invented.kind] === 1)
       state.events.push({ type: 'eraReached', era: rules.era })
+    if (invented.kind === 'irrigation') refreshFertility(state)
   }
   // La suite de la file prend le relais, dès ce mois-ci (ou attend ses matériaux).
   startQueued(state.inventions, state.tribe.materials)
@@ -994,9 +1009,10 @@ function harvest(state: GameState): void {
     const forage =
       forageOf(cellsOf[k]!, state.territory.weights, state.abundance) * BAND_RULES.yieldPerCell
     // Les gisements sont des vivres sûrs ; la cueillette suit la saison et l'année.
-    const year = yearAt(state, camp.x, camp.y)
+    const year = playerYearAt(state, camp.x, camp.y)
     const available =
-      (forage * year + depositFood[k]!) * seasonalYield(month, campClimate(state, camp))
+      (forage * year + depositFood[k]! + seaFoodOf(state, cellsOf[k]!)) *
+      seasonalYield(month, campClimate(state, camp))
     const bonus = {
       gather,
       storageMonths: storageBonus(state, camp),
@@ -1048,11 +1064,50 @@ export function yearAt(state: GameState, x: number, y: number): number {
   return yearFactor(currentYear(state), state.exposure, state.world, x, y)
 }
 
+/**
+ * Multiplicateur de l'année pour le joueur : le calendrier amortit les mauvaises années
+ * (il ne change rien aux bonnes).
+ */
+export function playerYearAt(state: GameState, x: number, y: number): number {
+  const year = yearAt(state, x, y)
+  if (year >= 1) return year
+  const shield = Math.min(1, -inventionMean(state.inventions, 'calendrier') / 100)
+  return 1 - (1 - year) * (1 - shield)
+}
+
 /** Année de la tribu : moyenne des multiplicateurs de ses campements (1 sans campement). */
 export function tribeYear(state: GameState): number {
   const camps = state.camps.filter((c) => c.owner === PLAYER)
   if (camps.length === 0) return 1
-  return camps.reduce((sum, c) => sum + yearAt(state, c.x, c.y), 0) / camps.length
+  return camps.reduce((sum, c) => sum + playerYearAt(state, c.x, c.y), 0) / camps.length
+}
+
+/** Coût en plus d'un fleuve pour les bandes : le gué, ou presque rien en pirogue. */
+export function riverCrossCost(state: GameState): number {
+  return state.inventions.ranks.pirogue
+    ? INVENTION_EFFECTS.pirogue.riverCrossCost
+    : RIVER_RULES.crossCost
+}
+
+/**
+ * Pêche côtière du mois sur ces cellules : avec la pirogue, chaque terre tenue au bord de la
+ * mer nourrit, selon le rang de la pirogue. 0 sans elle.
+ */
+export function seaFoodOf(state: GameState, cells: readonly number[]): number {
+  const boat = inventionStat(state.inventions, 'pirogue')
+  if (!boat) return 0
+  let shore = 0
+  for (const i of cells) shore += state.shore[i]!
+  return shore * INVENTION_EFFECTS.pirogue.seaFoodPerShoreCell * (1 + boat.mean / 100)
+}
+
+/** Fertilité des champs selon l'irrigation : à recalculer quand elle est faite ou améliorée. */
+export function refreshFertility(state: GameState): void {
+  state.fertility = fertilityOf(
+    state.world,
+    RICHNESS_RULES,
+    inventionMean(state.inventions, 'irrigation'),
+  )
 }
 
 /** Indice, dans `camps`, du campement le plus proche de ce point. */
@@ -1383,7 +1438,11 @@ function heldSpot(state: GameState): { x: number; y: number } | null {
 /** Rendement en plus d'un gisement, selon les inventions (0,2 = +20 %). */
 function depositBonus(state: GameState, kind: ResourceKind): number {
   if (kind === 'silex') return inventionMean(state.inventions, 'taille') / 100
-  if (kind === 'poisson') return inventionMean(state.inventions, 'harpon') / 100
+  if (kind === 'poisson')
+    return (
+      inventionMean(state.inventions, 'harpon') / 100 +
+      inventionMean(state.inventions, 'pirogue') / 100
+    )
   const revealer = revealerOf(kind)
   if (revealer) return inventionMean(state.inventions, revealer) / 100
   return 0
@@ -1405,6 +1464,7 @@ export function resourceKnown(state: GameState, kind: ResourceKind): boolean {
 function storageBonus(state: GameState, camp: Camp): number {
   return (
     inventionMean(state.inventions, 'fumage') +
+    inventionMean(state.inventions, 'poterie') +
     (camp.village ? VILLAGE_RULES.storageMonths : 0) +
     (camp.city ? CITY_RULES.storageMonths : 0) +
     wonderEffect(state, 'storageMonths')

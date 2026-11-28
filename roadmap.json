@@ -251,7 +251,7 @@
         },
         {
           "title": "Poterie, pirogue, irrigation, calendrier",
-          "status": "todo"
+          "status": "done"
         },
         {
           "title": "Diplomatie utile, sons",
@@ -287,6 +287,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-28",
+      "text": "É1 : arbre des savoirs (lot C) : quatre savoirs du Néolithique. Poterie (greniers, la réserve tient plus et se gâte moins), pirogue (fleuves sans gué, la mer côtière nourrit le rivage), irrigation (limons plus loin, le désert au bord du fleuve se cultive), calendrier (mauvaises années amorties) ; la métallurgie demande la poterie, l'écriture le calendrier"
+    },
     {
       "date": "2026-11-28",
       "text": "É1 : arbre des savoirs (lot A) : chaque savoir a son ère et sa branche, on entre dans une ère par son savoir clé après 4 savoirs de l'ère d'avant, la planche de l'arbre s'ouvre sur T et remplace la liste, file de 3 recherches ; le fumage demande le feu"

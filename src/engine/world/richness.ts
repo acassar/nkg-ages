@@ -1,4 +1,5 @@
-import { BIOMES, isWater, type BiomeId } from '../content/biomes'
+import { Biome, BIOMES, isWater, type BiomeId } from '../content/biomes'
+import { INVENTION_EFFECTS } from '../content/inventions'
 import { RICHNESS_RULES, type RichnessRules } from '../content/richness'
 import { FERTILITY } from '../content/villages'
 import type { World } from './world'
@@ -129,13 +130,33 @@ export function foodRichness(world: World, rules: RichnessRules = RICHNESS_RULES
   return out
 }
 
-/** Fertilité de chaque cellule pour les champs : celle du biome, plus les limons d'un fleuve. */
-export function fertilityOf(world: World, rules: RichnessRules = RICHNESS_RULES): Float32Array {
-  const river = riverProximity(world, rules)
+/** Cellules de terre qui touchent la mer : 1, les autres 0. */
+export function shoreMask(world: World): Uint8Array {
+  const out = new Uint8Array(world.biome.length)
+  for (const i of shoreCells(world)) out[i] = 1
+  return out
+}
+
+/**
+ * Fertilité de chaque cellule pour les champs : celle du biome, plus les limons d'un fleuve.
+ * L'irrigation (`irrigation` cases en plus) porte les limons plus loin, et rend cultivables
+ * les terres sèches (désert) qu'elle atteint.
+ */
+export function fertilityOf(
+  world: World,
+  rules: RichnessRules = RICHNESS_RULES,
+  irrigation = 0,
+): Float32Array {
+  const reach = rules.riverReach + Math.max(0, irrigation)
+  const distance = distanceFrom(world, riverCells(world), reach)
   const out = new Float32Array(world.biome.length)
   for (let i = 0; i < out.length; i++) {
-    const base = FERTILITY[world.biome[i]! as BiomeId]
-    if (base > 0) out[i] = base + rules.riverFertility * river[i]!
+    const biome = world.biome[i]! as BiomeId
+    const wet = falloff(distance[i]!, reach)
+    let base = FERTILITY[biome]
+    if (base <= 0 && irrigation > 0 && biome === Biome.Desert && wet > 0)
+      base = INVENTION_EFFECTS.irrigation.dryFertility
+    if (base > 0) out[i] = base + rules.riverFertility * wet
   }
   return out
 }

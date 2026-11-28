@@ -35,7 +35,11 @@ export function biomeAt(world: World, x: number, y: number): number | undefined 
 }
 
 /** Coût de déplacement d'une cellule : celui du biome, plus le gué s'il y a un fleuve. */
-export function moveCostAt(world: World, i: number): number {
+export function moveCostAt(
+  world: World,
+  i: number,
+  crossCost: number = RIVER_RULES.crossCost,
+): number {
   const base = BIOMES[world.biome[i] as BiomeId].moveCost
-  return world.river[i] ? base + RIVER_RULES.crossCost : base
+  return world.river[i] ? base + crossCost : base
 }
