@@ -110,21 +110,34 @@ export function waterProximity(world: World, rules: RichnessRules = RICHNESS_RUL
 }
 
 /**
- * Nourriture qu'offre chaque cellule, avant épuisement : celle de son biome, plus les bonus
- * du fleuve et du rivage (ils décroissent avec la distance) et de la lisière. 0 sur l'eau.
+ * Part de la nourriture d'une cellule qui vient de l'eau : pêche et berges d'un fleuve,
+ * rivage de la mer (bonus qui décroissent avec la distance). 0 sur l'eau elle-même.
  */
-export function foodRichness(world: World, rules: RichnessRules = RICHNESS_RULES): Float32Array {
+export function waterFood(world: World, rules: RichnessRules = RICHNESS_RULES): Float32Array {
   const river = riverProximity(world, rules)
   const shore = distanceFrom(world, shoreCells(world), rules.coastReach)
   const out = new Float32Array(world.biome.length)
   for (let i = 0; i < out.length; i++) {
+    if (isWater(world.biome[i]!)) continue
+    out[i] = rules.river * river[i]! + rules.coast * falloff(shore[i]!, rules.coastReach)
+  }
+  return out
+}
+
+/**
+ * Nourriture qu'offre chaque cellule, avant épuisement : celle de son biome, plus les bonus
+ * du fleuve et du rivage (ils décroissent avec la distance) et de la lisière. 0 sur l'eau.
+ */
+export function foodRichness(
+  world: World,
+  rules: RichnessRules = RICHNESS_RULES,
+  water: Float32Array = waterFood(world, rules),
+): Float32Array {
+  const out = new Float32Array(world.biome.length)
+  for (let i = 0; i < out.length; i++) {
     const b = world.biome[i]! as BiomeId
     if (isWater(b)) continue
-    out[i] =
-      BIOMES[b].food +
-      rules.river * river[i]! +
-      rules.coast * falloff(shore[i]!, rules.coastReach) +
-      (isEdge(world, i, rules) ? rules.edge : 0)
+    out[i] = BIOMES[b].food + water[i]! + (isEdge(world, i, rules) ? rules.edge : 0)
   }
   return out
 }

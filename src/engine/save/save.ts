@@ -8,6 +8,7 @@ import { BAND_RULES } from '../content/bands'
 import { PLAYER, recount } from '../territory/territory'
 import {
   createGame,
+  refreshYear,
   larderOf,
   syncMembers,
   type Camp,
@@ -176,6 +177,8 @@ export function loadGame(data: SaveData): GameState {
     throw new Error('Sauvegarde d’un monde que cette version du jeu ne génère plus')
   // Une sauvegarde d'avant les pas reprend au début du mois.
   state.clock = { ...copy(data.clock), step: (data.clock as Partial<ClockState>).step ?? 0 }
+  // L'année se déduit de la graine et du calendrier : rien à reprendre de la sauvegarde.
+  refreshYear(state)
   // L'état d'un générateur est sa graine : le recréer depuis cet état reprend la même suite.
   state.rng = createRng(data.rng)
   state.faunaRng = createRng(data.faunaRng)

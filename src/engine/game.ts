@@ -86,7 +86,7 @@ import {
 } from './tribe/tribe'
 import { isPassable, moveAlong, stopMover, type Mover } from './units/units'
 import { generateWorld } from './world/generate'
-import { fertilityOf, foodRichness } from './world/richness'
+import { fertilityOf, foodRichness, waterFood } from './world/richness'
 import { drawYear, yearExposure, yearFactor, type YearGrid } from './climate/years'
 import { YEAR_RULES } from './content/years'
 import { EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from './content/events'
@@ -227,6 +227,8 @@ export interface GameState {
   abundance: Float32Array
   /** Fertilité de chaque cellule pour les champs, limons compris : déduite du monde. */
   fertility: Float32Array
+  /** Part de la nourriture de chaque cellule qui vient de l'eau : déduite du monde. */
+  waterFood: Float32Array
   /** Exposition de chaque cellule aux bonnes et mauvaises années : déduite du monde. */
   exposure: Float32Array
   /** L'année en cours, tirée de la graine et du numéro de l'année (rien à sauvegarder). */
@@ -255,6 +257,7 @@ export function createGame(options: NewGameOptions): GameState {
     ? rng.pick(starts)
     : (starts[clampIndex(options.startIndex, starts.length)] as StartSite)
 
+  const water = waterFood(world)
   const state: GameState = {
     options,
     world,
@@ -267,7 +270,8 @@ export function createGame(options: NewGameOptions): GameState {
     peopleRng: createRng(`peuples:${world.seed}`),
     camps: [],
     fog: createFog(world.width, world.height),
-    territory: createTerritory(world.width, world.height, foodRichness(world)),
+    territory: createTerritory(world.width, world.height, foodRichness(world, undefined, water)),
+    waterFood: water,
     fertility: fertilityOf(world),
     exposure: yearExposure(world),
     year: drawYear(world, 0),
@@ -862,6 +866,7 @@ function roam(state: GameState): void {
 
 function month(state: GameState): void {
   state.clock.tick++
+  refreshYear(state)
   // Chaque campement vit de ses gens : ils doivent compter toute la population.
   syncMembers(state)
   // Le joueur et les peuples poussent chacun avec leur aléa : tant qu'ils ne se touchent pas,
@@ -991,8 +996,11 @@ function harvest(state: GameState): void {
     if (rect) state.abundanceDirty = unionRect(state.abundanceDirty, rect)
   camps.forEach((camp, k) => {
     const larder = larderOf(camp)
+    // Une bande cueille ce qui reste de ses terres ; un village en tire sa part durable.
     const forage =
-      forageOf(cellsOf[k]!, state.territory.weights, state.abundance) * BAND_RULES.yieldPerCell
+      (camp.village
+        ? villageForage(state, cellsOf[k]!)
+        : forageOf(cellsOf[k]!, state.territory.weights, state.abundance)) * BAND_RULES.yieldPerCell
     // Les gisements sont des vivres sûrs ; la cueillette suit la saison et l'année.
     const year = yearAt(state, camp.x, camp.y)
     const available =
@@ -1014,14 +1022,16 @@ function harvest(state: GameState): void {
     if (tickTribe(group, available, bonus, hunters, larder.lastMeat + crops) === 'famineStarts')
       state.events.push({ type: 'famine', campId: camp.id })
     // Part de ce qu'offraient ses terres qui a été cueillie : c'est elle qui les épuise.
+    // Les terres d'un village ne s'usent pas : elles repoussent, comme les autres.
     const gathered = group.lastProduction / (1 + bonus.gather)
-    exploit(
-      cellsOf[k]!,
-      state.abundance,
-      state.depleted,
-      available > 0 ? gathered / available : 0,
-      0,
-    )
+    if (!camp.village)
+      exploit(
+        cellsOf[k]!,
+        state.abundance,
+        state.depleted,
+        available > 0 ? gathered / available : 0,
+        0,
+      )
     // La réserve se gâte, surtout l'été ; la conservation (fumage) en sauve une part.
     const spoiled = group.food * spoilage(month, TRIBE_RULES.storageMonths, bonus.storageMonths)
     group.food -= spoiled
@@ -1036,16 +1046,30 @@ function harvest(state: GameState): void {
   tribe.population = camps.reduce((sum, c) => sum + (c.members ?? 0), 0)
 }
 
-/** L'année en cours, tirée à neuf quand le calendrier change d'année. */
-function currentYear(state: GameState): YearGrid {
-  const index = Math.floor(state.clock.tick / 12)
-  if (state.year.index !== index) state.year = drawYear(state.world, index)
-  return state.year
+/**
+ * Ce qu'un village tire durablement de ses terres, avant le rendement par cellule : une part
+ * de leur nourriture intacte, plus grande pour celle qui vient de l'eau.
+ */
+function villageForage(state: GameState, cells: readonly number[]): number {
+  const weights = state.territory.weights
+  if (!weights) return 0
+  let sum = 0
+  for (const i of cells) {
+    const water = state.waterFood[i]!
+    sum += (weights[i]! - water) * VILLAGE_RULES.landYield + water * VILLAGE_RULES.waterYield
+  }
+  return sum
 }
 
-/** Multiplicateur de cueillette de l'année en ce point (1 : année normale). */
+/** Tire l'année en cours quand le calendrier change d'année (au premier mois, au chargement). */
+export function refreshYear(state: GameState): void {
+  const index = Math.floor(state.clock.tick / 12)
+  if (state.year.index !== index) state.year = drawYear(state.world, index)
+}
+
+/** Multiplicateur de cueillette de l'année en ce point (1 : année normale). Lecture seule. */
 export function yearAt(state: GameState, x: number, y: number): number {
-  return yearFactor(currentYear(state), state.exposure, state.world, x, y)
+  return yearFactor(state.year, state.exposure, state.world, x, y)
 }
 
 /** Année de la tribu : moyenne des multiplicateurs de ses campements (1 sans campement). */
