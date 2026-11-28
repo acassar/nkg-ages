@@ -9,8 +9,13 @@ export type Command =
   | { type: 'setSpeed'; speed: Speed }
   | { type: 'setPaused'; paused: boolean }
   | { type: 'togglePause' }
-  /** Lance une invention (ou la réinvente pour tenter un meilleur rang). */
+  /**
+   * Lance une invention (ou la réinvente pour tenter un meilleur rang). Si une recherche est
+   * déjà en cours, elle se met en file derrière (3 au plus).
+   */
   | { type: 'invent'; invention: InventionKind }
+  /** Retire une invention de la file (et celles qui en dépendaient). */
+  | { type: 'unqueue'; invention: InventionKind }
   /** Une bande du joueur part vers ce point, avec ses gens. */
   | { type: 'moveCamp'; campId: number; x: number; y: number }
   /** Une bande trop grande se scinde : la moitié des gens part fonder une autre bande. */

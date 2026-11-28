@@ -1,4 +1,8 @@
-/** Ères du jeu. Seule la première est jouable pour l'instant. */
+/**
+ * Ères du jeu. Seule la première a un objectif (la victoire) ; les suivantes servent déjà à
+ * ranger l'arbre des savoirs : on y entre en faisant leur savoir clé (voir `key` dans les
+ * inventions), après assez de savoirs de l'ère d'avant (`ERA_GATE`).
+ */
 export interface EraGoal {
   /** Habitants, campements et inventions à réunir pour passer à l'ère suivante. */
   population: number
@@ -6,25 +10,61 @@ export interface EraGoal {
   inventions: number
 }
 
+export type EraId = 'paleolithique' | 'neolithique' | 'metaux' | 'antiquite'
+
 export interface EraRules {
-  id: string
+  id: EraId
   name: string
+  /** Ce qui la caractérise, en quelques mots (sous le nom, sur la planche des savoirs). */
+  sub: string
+  /** Article devant le nom : « le Néolithique », « l’Antiquité ». */
+  article: 'le' | 'l’'
   /** Année de départ (historique, négative avant notre ère). */
   startYear: number
-  /** Ce qui achève l'ère : pour l'instant, la victoire. */
-  goal: EraGoal
+  /** Ce qui achève l'ère : pour l'instant, la victoire, et seulement pour la première. */
+  goal?: EraGoal
 }
 
 export const ERAS: readonly EraRules[] = [
   {
     id: 'paleolithique',
     name: 'Paléolithique',
+    sub: 'bandes nomades',
+    article: 'le',
     startYear: -12000,
     goal: { population: 250, camps: 3, inventions: 6 },
   },
+  { id: 'neolithique', name: 'Néolithique', sub: 'villages', article: 'le', startYear: -9000 },
+  {
+    id: 'metaux',
+    name: 'Âge des métaux',
+    sub: 'cuivre et bronze',
+    article: 'l’',
+    startYear: -5000,
+  },
+  { id: 'antiquite', name: 'Antiquité', sub: 'cités', article: 'l’', startYear: -3000 },
 ]
 
-export const FIRST_ERA: EraRules = ERAS[0]!
+export const FIRST_ERA = ERAS[0] as EraRules & { goal: EraGoal }
+
+/** « du Néolithique », « de l’Antiquité » ; « dans le Néolithique », « dans l’Antiquité ». */
+export function eraWith(era: EraRules, word: 'de' | 'dans'): string {
+  const name = era.article === 'le' ? `le ${era.name}` : `l’${era.name}`
+  if (word === 'dans') return `dans ${name}`
+  return era.article === 'le' ? `du ${era.name}` : `de ${name}`
+}
+
+/** Rang d'une ère dans la frise (0 pour la première). */
+export function eraIndex(id: EraId): number {
+  return ERAS.findIndex((e) => e.id === id)
+}
+
+/**
+ * Palier d'ère : pour faire le savoir clé d'une ère, il faut ce nombre de savoirs de l'ère
+ * d'avant. On passe donc d'ère avant d'avoir tout fait : c'est là qu'est le choix. Tant
+ * qu'une ère en compte moins (contenu à venir), il les faut tous.
+ */
+export const ERA_GATE = { previous: 4 } as const
 
 /** Points du score : ce que vaut chaque élément de la partie. */
 export const SCORE_RULES = {

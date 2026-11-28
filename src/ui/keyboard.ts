@@ -5,6 +5,8 @@ export type KeyIntent =
   | { kind: 'togglePause' }
   | { kind: 'speed'; speed: Speed }
   | { kind: 'pan'; dx: number; dy: number }
+  /** Ouvre ou ferme la planche des savoirs. */
+  | { kind: 'tree' }
   | { kind: 'filter' }
 
 const PAN: Record<string, [number, number]> = {
@@ -21,6 +23,8 @@ const PAN: Record<string, [number, number]> = {
 /** `code` est la touche physique : ZQSD en AZERTY = WASD en QWERTY. */
 export function intentOf(code: string): KeyIntent | null {
   if (code === 'Space') return { kind: 'togglePause' }
+  // T est à la même place en AZERTY et en QWERTY.
+  if (code === 'KeyT') return { kind: 'tree' }
   if (code === 'KeyR') return { kind: 'filter' }
   const digit = /^(?:Digit|Numpad)([1-5])$/.exec(code)
   if (digit) return { kind: 'speed', speed: Number(digit[1]) as Speed }

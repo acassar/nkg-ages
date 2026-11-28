@@ -1,10 +1,14 @@
 import type { StatRange } from '../rarity/rarity'
+import type { EraId } from './eras'
 import type { ResourceKind } from './resources'
 
 /**
  * Inventions : données pures. À chaque invention, un rang (E à S) est tiré ; il fixe la
  * statistique de l'objet, une moyenne et un écart tirés à chaque usage. On peut réinventer
  * pour tenter un meilleur rang (on garde le meilleur), à un coût qui grandit.
+ *
+ * Chaque savoir a une ère et une branche : c'est l'arbre des savoirs. Les prérequis à venir
+ * (lots suivants) : métallurgie ← poterie, écriture ← calendrier, routes ← roue.
  */
 export type InventionKind =
   | 'lance'
@@ -23,9 +27,28 @@ export type InventionKind =
   | 'ecriture'
   | 'routes'
 
+/** Branches de l'arbre des savoirs : les grandes familles de gestes de la tribu. */
+export type BranchId = 'feu' | 'chasse' | 'eau' | 'terre' | 'savoir'
+
+export const BRANCHES: readonly { id: BranchId; name: string }[] = [
+  { id: 'feu', name: 'Feu et matière' },
+  { id: 'chasse', name: 'Chasse' },
+  { id: 'eau', name: 'Eau' },
+  { id: 'terre', name: 'Cueillette et terre' },
+  { id: 'savoir', name: 'Société et savoir' },
+]
+
 export interface InventionRules {
   name: string
   description: string
+  /** Ère du savoir : avant d'y être entré (son savoir clé), on ne peut pas le chercher. */
+  era: EraId
+  branch: BranchId
+  /**
+   * Savoir clé : le faire fait entrer dans son ère. Il demande, en plus de ses prérequis,
+   * assez de savoirs de l'ère d'avant (voir `ERA_GATE`). Un seul par ère, sauf la première.
+   */
+  key?: true
   /** Nom de la statistique et son unité d'affichage. */
   stat: string
   unit: '' | '%' | 'mois' | 'cases'
@@ -47,6 +70,8 @@ export interface InventionRules {
 export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = {
   lance: {
     name: 'Lance',
+    era: 'paleolithique',
+    branch: 'chasse',
     description: 'Les chasseurs abattent plus souvent leurs proies, selon les dégâts.',
     stat: 'Dégâts',
     unit: '',
@@ -56,6 +81,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   panier: {
     name: 'Panier',
+    era: 'paleolithique',
+    branch: 'terre',
     description: 'La cueillette rapporte davantage.',
     stat: 'Cueillette',
     unit: '%',
@@ -65,6 +92,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   fumage: {
     name: 'Fumage',
+    era: 'paleolithique',
+    branch: 'feu',
     description: 'La viande et les baies se conservent plus longtemps.',
     stat: 'Conservation',
     unit: 'mois',
@@ -72,11 +101,15 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 2, spread: 0 }, s: { mean: 8, spread: 0 } },
     work: 160,
     cost: {},
+    // On ne fume pas sans foyer.
+    requires: ['feu'],
   },
   // Les effets durables n'ont pas d'écart (seul le rang compte) ; ceux qui jouent à chaque
   // geste (lance, propulseur) varient d'un coup à l'autre.
   feu: {
     name: 'Feu maîtrisé',
+    era: 'paleolithique',
+    branch: 'feu',
     description: 'Foyers et nourriture cuite : la tribu grandit plus vite.',
     stat: 'Natalité',
     unit: '%',
@@ -86,6 +119,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   peaux: {
     name: 'Vêtements de peau',
+    era: 'paleolithique',
+    branch: 'chasse',
     description: 'Mieux protégée, la tribu perd moins des siens en temps de famine.',
     stat: 'Pertes de famine',
     unit: '%',
@@ -96,6 +131,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   pistage: {
     name: 'Pistage',
+    era: 'paleolithique',
+    branch: 'chasse',
     description: 'Les chasseurs lisent les traces : les bandes voient plus loin.',
     stat: 'Vue des bandes',
     unit: 'cases',
@@ -105,6 +142,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   propulseur: {
     name: 'Propulseur',
+    era: 'paleolithique',
+    branch: 'chasse',
     description: 'On frappe de plus loin : la chasse devient moins dangereuse.',
     stat: 'Danger',
     unit: '%',
@@ -115,6 +154,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   taille: {
     name: 'Taille du silex',
+    era: 'paleolithique',
+    branch: 'feu',
     description: 'Des éclats mieux détachés : chaque gisement de silex rend davantage.',
     stat: 'Silex',
     unit: '%',
@@ -124,6 +165,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   harpon: {
     name: 'Harpon',
+    era: 'paleolithique',
+    branch: 'eau',
     description: 'Une pointe barbelée : les pêcheries nourrissent davantage.',
     stat: 'Pêche',
     unit: '%',
@@ -134,6 +177,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   portage: {
     name: 'Portage',
+    era: 'paleolithique',
+    branch: 'terre',
     description: 'Sacs et sangles : les bandes marchent plus vite.',
     stat: 'Vitesse',
     unit: '%',
@@ -144,6 +189,9 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   agriculture: {
     name: 'Agriculture',
+    era: 'neolithique',
+    branch: 'terre',
+    key: true,
     description:
       'Les campements peuvent devenir des villages, dont les champs donnent une récolte à la fin de l’été.',
     stat: 'Récolte',
@@ -155,6 +203,9 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   metallurgie: {
     name: 'Métallurgie du cuivre',
+    era: 'metaux',
+    branch: 'feu',
+    key: true,
     description:
       'On reconnaît le minerai et on le fond : les gisements de cuivre et d’étain apparaissent sur la carte et rendent davantage.',
     stat: 'Métal',
@@ -168,6 +219,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   bronze: {
     name: 'Bronze',
+    era: 'metaux',
+    branch: 'feu',
     description:
       'Cuivre et étain fondus ensemble : haches et faucilles, la cueillette et les champs rendent davantage.',
     stat: 'Rendement',
@@ -179,6 +232,9 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   ecriture: {
     name: 'Écriture',
+    era: 'antiquite',
+    branch: 'savoir',
+    key: true,
     description:
       'Signes gravés et comptes tenus : les inventions avancent plus vite, et les villages peuvent devenir des cités.',
     stat: 'Savoir',
@@ -190,6 +246,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
   },
   routes: {
     name: 'Routes',
+    era: 'metaux',
+    branch: 'terre',
     description: 'Chemins battus : les bandes marchent plus vite sur vos terres.',
     stat: 'Vitesse sur vos terres',
     unit: '%',
@@ -213,6 +271,8 @@ export const INVENTION_WORK = {
   peoplePerPoint: 10,
   /** Chaque réinvention coûte ce facteur de plus (travail et matériaux). */
   retryFactor: 1.5,
+  /** Recherches qu'on peut mettre en file derrière celle en cours. */
+  queue: 3,
   /** Dégâts sans lance (bâtons, pierres) : la référence de la chasse. */
   bareDamage: { mean: 3, spread: 0.5 },
 } as const

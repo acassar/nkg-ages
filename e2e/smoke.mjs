@@ -95,6 +95,23 @@ await scenario('partie', { width: 1280, height: 720 }, async (page) => {
   assert.equal(await page.locator('[data-testid=filter-legend]').count(), 0)
 })
 
+await scenario('savoirs', { width: 1280, height: 720 }, async (page) => {
+  await startGame(page)
+  // T ouvre la planche des savoirs ; on lance le panier, puis le portage se met en file.
+  await page.keyboard.press('KeyT')
+  await page.waitForSelector('[data-testid=tree]')
+  await page.click('[data-testid=tree-panier]')
+  await page.click('[data-testid=tree-action]')
+  await page.waitForSelector('[data-testid=research-current]')
+  await page.click('[data-testid=tree-portage]')
+  assert.equal(await page.locator('[data-testid=tree-action]').textContent(), 'Mettre en file')
+  await page.click('[data-testid=tree-action]')
+  await page.waitForSelector('[data-testid=research-queue]')
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: 'ci-out/planche.png' })
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-testid=tree]', { state: 'detached' })
+})
+
 await scenario('telephone', { width: 390, height: 844 }, async (page) => {
   await startGame(page)
   const bar = await page.locator('.topbar').boundingBox()

@@ -104,6 +104,7 @@ function onKey(event: KeyboardEvent, down: boolean) {
   if (!down || event.repeat) return
   if (intent.kind === 'togglePause') void game.togglePause()
   if (intent.kind === 'speed') void game.setSpeed(intent.speed)
+  if (intent.kind === 'tree') game.toggleTree()
   if (intent.kind === 'filter') game.setMapFilter(nextFilter(game.mapFilter))
 }
 
