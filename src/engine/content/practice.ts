@@ -1,0 +1,75 @@
+/**
+ * Pratiques : ce que fait la tribu, mois après mois, et qui fait naître ses savoirs. Données
+ * pures. Chaque mois, le moteur mesure chaque activité (chasseurs partis, rations cueillies,
+ * silex tiré…) ; rapportée à `full`, elle donne un niveau de 0 à 1, que la tribu retient sur
+ * environ `PRACTICE_PACE.memory` mois. Un savoir lié à une pratique avance seul, jusqu'à
+ * `PRACTICE_PACE.passiveCap` de son travail, et une pratique pleine donne un dé de plus.
+ */
+export type PracticeKind =
+  | 'chasse'
+  | 'cueillette'
+  | 'peche'
+  | 'silex'
+  | 'marche'
+  | 'troupeaux'
+  | 'fertile'
+  | 'relief'
+  | 'metal'
+  | 'villages'
+
+export interface PracticeRules {
+  /** Nom de l'activité, pour l'arbre (« Chasser »). */
+  name: string
+  /** Mesure du mois qui fait une pratique pleine (unité selon l'activité). */
+  full: number
+  /** Mesure sous laquelle la pratique est nulle (0 par défaut). */
+  from?: number
+}
+
+/**
+ * Les mesures sont des parts quand la taille de la tribu les gonflerait (une grande tribu ne
+ * pratique pas tout) : c'est le pays et les gestes qui comptent, pas le nombre.
+ */
+export const PRACTICE_RULES: Readonly<Record<PracticeKind, PracticeRules>> = {
+  // Part des gens partis chasser ce mois-ci (on ne chasse pas tous les mois).
+  chasse: { name: 'Chasser', full: 0.06 },
+  // Rations cueillies par personne.
+  cueillette: { name: 'Cueillir', full: 1 },
+  // Part de la nourriture des terres tenues qui vient de l'eau (pêcheries comprises).
+  peche: { name: 'Pêcher', full: 0.25 },
+  // Silex tiré par mois des gisements tenus.
+  silex: { name: 'Tenir un gisement de silex', full: 1 },
+  // Part des semaines où les bandes marchent.
+  marche: { name: 'Migrer', full: 0.3 },
+  // Troupeaux en vue des campements.
+  troupeaux: { name: 'Suivre des troupeaux', full: 2 },
+  // Fertilité moyenne des terres tenues (les limons des fleuves surtout).
+  fertile: { name: 'Cueillir sur des terres fertiles', from: 0.6, full: 1.1 },
+  // Part des terres tenues en collines ou en montagnes.
+  relief: { name: 'Tenir des collines', full: 0.2 },
+  // Cuivre et étain tirés par mois des gisements tenus.
+  metal: { name: 'Tenir cuivre et étain', full: 0.5 },
+  // Villages tenus.
+  villages: { name: 'Relier des villages', full: 3 },
+}
+
+export const PRACTICE_KINDS = Object.keys(PRACTICE_RULES) as PracticeKind[]
+
+export const PRACTICE_PACE = {
+  /** Mois de mémoire : le niveau suit l'activité à ce rythme (moyenne glissante). */
+  memory: 12,
+  /** Au-delà de ce niveau, la pratique est pleine : un dé de plus au tirage du rang. */
+  fullAt: 0.75,
+  /** Part du travail qu'une pratique pleine fait avancer par mois. */
+  passivePerMonth: 0.02,
+  /** La pratique seule ne mène pas plus loin que cette part du travail. */
+  passiveCap: 0.5,
+} as const
+
+/**
+ * Tirage du rang avec avantage : on lance un dé de plus pour chaque atout et l'on garde le
+ * meilleur. Un gisement de ce rang (ou mieux) d'un matériau du savoir en donne un.
+ */
+export const DICE_RULES = {
+  materialRank: 'B',
+} as const

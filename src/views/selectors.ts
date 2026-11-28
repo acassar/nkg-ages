@@ -17,6 +17,14 @@ import {
   maxCities,
   cityCount,
   inventionBoost,
+  inventionDice,
+  practiceFull,
+  practiceLevel,
+  practicedShare,
+  rankOdds,
+  PRACTICE_RULES,
+  DICE_RULES,
+  RANKS,
   CITY_RULES,
   WONDER_RULES,
   wonderHeld,
@@ -70,6 +78,7 @@ import {
   type GameEvent,
   type Camp,
   type GameState,
+  type InventionKind,
   type Larder,
   type Rect,
   unionRect,
@@ -574,8 +583,32 @@ function inventionViews(state: GameState): InventionView[] {
       key: rules.key === true,
       requires: [...(rules.requires ?? [])],
       queued: inv.queue.includes(kind) ? inv.queue.indexOf(kind) + 1 : null,
+      practice: rules.practice
+        ? {
+            name: PRACTICE_RULES[rules.practice].name,
+            level: practiceLevel(inv, rules.practice),
+            full: practiceFull(inv, kind),
+          }
+        : null,
+      practiced: current || inv.ranks[kind] ? 0 : practicedShare(inv, kind),
+      ...diceOf(state, kind),
     }
   })
+}
+
+/** Dés du prochain tirage du rang, ce qui les donne, et la chance d'un bon rang. */
+function diceOf(
+  state: GameState,
+  kind: InventionKind,
+): Pick<InventionView, 'dice' | 'diceReasons' | 'goodOdds'> {
+  const { dice, material, practice, perfect } = inventionDice(state, kind)
+  const reasons: string[] = []
+  if (material) reasons.push(`un gisement ${DICE_RULES.materialRank} ou mieux tenu`)
+  if (practice) reasons.push('la pratique pleine')
+  if (perfect) reasons.push('perfectionner')
+  const odds = rankOdds(dice)
+  const good = RANKS.slice(RANKS.indexOf(DICE_RULES.materialRank)).reduce((s, r) => s + odds[r], 0)
+  return { dice, diceReasons: reasons, goodOdds: good }
 }
 
 /** Ères et branches de l'arbre des savoirs, avec le palier de chaque ère. */

@@ -247,7 +247,7 @@
         },
         {
           "title": "Savoirs nés de la pratique, rang selon les matériaux",
-          "status": "todo"
+          "status": "done"
         },
         {
           "title": "Poterie, pirogue, irrigation, calendrier",
@@ -287,6 +287,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-28",
+      "text": "É1 : savoirs nés de la pratique (lot B) : chasser, cueillir, pêcher, migrer, tenir silex ou collines… font avancer seuls les savoirs liés, jusqu'à la moitié de leur travail ; le rang se tire avec un dé de plus par atout (gisement B ou mieux du matériau, pratique pleine, perfectionner), on garde le meilleur. « Perfectionner » remplace « Réinventer »"
+    },
     {
       "date": "2026-11-28",
       "text": "É1 : arbre des savoirs (lot A) : chaque savoir a son ère et sa branche, on entre dans une ère par son savoir clé après 4 savoirs de l'ère d'avant, la planche de l'arbre s'ouvre sur T et remplace la liste, file de 3 recherches ; le fumage demande le feu"

@@ -11,6 +11,8 @@ import {
   cannotGift,
   cannotStart,
   INVENTION_KINDS,
+  INVENTION_RULES,
+  practicedShare,
   RELATION_RULES,
   type GameState,
 } from '../src/engine'
@@ -37,12 +39,23 @@ export function createBot(_seed: string): Bot {
   }
 }
 
-/** Toujours une invention en cours : la moins chère de celles qu'on peut lancer. */
+/**
+ * Toujours une invention en cours : d'abord les savoirs jamais faits, du plus vite fini au plus
+ * long (la pratique en a peut-être déjà fait une part ; à égalité, l'ordre du contenu), puis
+ * on perfectionne.
+ */
 function invent(state: GameState): void {
   if (state.inventions.current) return
-  // Les inventions jamais faites d'abord, dans l'ordre du contenu, puis on réinvente.
-  const fresh = INVENTION_KINDS.filter((k) => !state.inventions.ranks[k])
-  const again = INVENTION_KINDS.filter((k) => state.inventions.ranks[k])
+  const inv = state.inventions
+  const fresh = INVENTION_KINDS.map((k, i) => ({
+    k,
+    i,
+    left: INVENTION_RULES[k].work * (1 - practicedShare(inv, k)),
+  }))
+    .filter((e) => !inv.ranks[e.k])
+    .sort((a, b) => a.left - b.left || a.i - b.i)
+    .map((e) => e.k)
+  const again = INVENTION_KINDS.filter((k) => inv.ranks[k])
   for (const invention of [...fresh, ...again]) {
     if (cannotStart(state.inventions, invention, state.tribe.materials) !== null) continue
     applyCommand(state, { type: 'invent', invention })
