@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1255" width="960" height="1255" font-family="Georgia, 'Iowan Old Style', serif" role="img" aria-label="Roadmap de nkg-ages">
-<rect width="960" height="1255" rx="10" fill="#eee2c4" stroke="#c9b283"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1276" width="960" height="1276" font-family="Georgia, 'Iowan Old Style', serif" role="img" aria-label="Roadmap de nkg-ages">
+<rect width="960" height="1276" rx="10" fill="#eee2c4" stroke="#c9b283"/>
 <text x="24" y="50" font-size="28" fill="#3a2c1e">nkg-ages · roadmap</text>
-<text x="936" y="48" font-size="15" text-anchor="end" fill="#6b5843">44 / 59 fonctionnalités livrées · en cours : J5</text>
+<text x="936" y="48" font-size="15" text-anchor="end" fill="#6b5843">45 / 60 fonctionnalités livrées · en cours : J5</text>
 <g><rect x="24" y="72" width="293.3333333333333" height="268" rx="6" fill="#e6d6b0" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="40" y="102" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">J0</tspan> · Fondations</text>
 <circle cx="46" cy="122" r="5" fill="#3a2c1e"/>
@@ -78,7 +78,7 @@
 <circle cx="664.6666666666666" cy="448" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="678.6666666666666" y="452" font-size="14" fill="#6b5843">Jouable sur téléphone</text>
 </g>
-<g><rect x="24" y="493" width="293.3333333333333" height="583" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
+<g><rect x="24" y="493" width="293.3333333333333" height="604" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="40" y="523" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">É1</tspan> · Jouabilité</text>
 <circle cx="46" cy="543" r="5" fill="#3a2c1e"/>
 <text x="60" y="547" font-size="14" fill="#3a2c1e">Tempo plus lent, alertes</text>
@@ -128,10 +128,12 @@
 <text x="60" y="1009" font-size="14" fill="#3a2c1e">Savoirs nés de la pratique, rang selon les matériaux</text>
 <circle cx="46" cy="1026" r="5" fill="#3a2c1e"/>
 <text x="60" y="1030" font-size="14" fill="#3a2c1e">Poterie, pirogue, irrigation, calendrier</text>
-<circle cx="46" cy="1047" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
-<text x="60" y="1051" font-size="14" fill="#6b5843">Diplomatie utile, sons</text>
+<circle cx="46" cy="1047" r="5" fill="#3a2c1e"/>
+<text x="60" y="1051" font-size="14" fill="#3a2c1e">Planche des savoirs lisible : placement selon les prérequis</text>
+<circle cx="46" cy="1068" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
+<text x="60" y="1072" font-size="14" fill="#6b5843">Diplomatie utile, sons</text>
 </g>
-<g><rect x="333.3333333333333" y="493" width="293.3333333333333" height="583" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
+<g><rect x="333.3333333333333" y="493" width="293.3333333333333" height="604" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="349.3333333333333" y="523" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">J6+</tspan> · Ères suivantes</text>
 <circle cx="355.3333333333333" cy="543" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="369.3333333333333" y="547" font-size="14" fill="#6b5843">Moyen Âge</text>
@@ -144,16 +146,16 @@
 <circle cx="355.3333333333333" cy="627" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="369.3333333333333" y="631" font-size="14" fill="#6b5843">Futur imaginé</text>
 </g>
-<text x="24" y="1112" font-size="13" letter-spacing="1.5" fill="#6b5843">JOURNAL</text>
-<text x="24" y="1136" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-28</tspan>  É1 : savoirs nés de la pratique (lot B) : chasser, cueillir, pêcher, migrer, tenir silex ou collines… font avancer seuls les savoirs liés, jusqu'à la moitié de leur travail ; le rang se tire avec un dé de plus par atout (gisement B ou mieux du matériau, pratique pleine, perfectionner), on garde le meilleur. « Perfectionner » remplace « Réinventer »</text>
-<text x="24" y="1157" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-28</tspan>  É1 : arbre des savoirs (lot C) : quatre savoirs du Néolithique. Poterie (greniers, la réserve tient plus et se gâte moins), pirogue (fleuves sans gué, la mer côtière nourrit le rivage), irrigation (limons plus loin, le désert au bord du fleuve se cultive), calendrier (mauvaises années amorties) ; la métallurgie demande la poterie, l'écriture le calendrier</text>
-<text x="24" y="1178" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-28</tspan>  Jeu : chaque départ a, à une saison de marche, un site riche pour la bande et un site fertile pour un futur village ; les départs qui n'en ont pas ne complètent la liste que s'il en manque (petite carte)</text>
-<text x="24" y="1199" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-28</tspan>  É1 : arbre des savoirs (lot A) : chaque savoir a son ère et sa branche, on entre dans une ère par son savoir clé après 4 savoirs de l'ère d'avant, la planche de l'arbre s'ouvre sur T et remplace la liste, file de 3 recherches ; le fumage demande le feu</text>
-<text x="24" y="1220" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-28</tspan>  Jeu : un village n'use plus ses terres et n'a plus de hachures ; il en tire chaque mois une part durable, 45 % de ce qu'offrent les plantes et le gibier, 80 % de ce qu'offre l'eau (pêche, berges). Une bande prend tout, puis s'en va</text>
-<circle cx="700" cy="1229" r="5" fill="#3a2c1e"/>
-<text x="710" y="1233" font-size="12" fill="#6b5843">fait</text>
-<circle cx="760" cy="1229" r="5" fill="none" stroke="#8c2f1c" stroke-width="1.5"/><path d="M760 1224a5 5 0 0 1 0 10z" fill="#8c2f1c"/>
-<text x="770" y="1233" font-size="12" fill="#6b5843">en cours</text>
-<circle cx="840" cy="1229" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
-<text x="850" y="1233" font-size="12" fill="#6b5843">à faire</text>
+<text x="24" y="1133" font-size="13" letter-spacing="1.5" fill="#6b5843">JOURNAL</text>
+<text x="24" y="1157" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-28</tspan>  É1 : planche des savoirs lisible. Le placement suit les prérequis : un savoir n'est jamais aligné derrière un savoir dont il ne dépend pas (l'agriculture ne suit plus le portage), les liens passent à angles droits dans des couloirs entre les savoirs et n'en traversent aucun ; savoirs verrouillés plus lisibles, la lignée choisie passe devant</text>
+<text x="24" y="1178" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-28</tspan>  É1 : savoirs nés de la pratique (lot B) : chasser, cueillir, pêcher, migrer, tenir silex ou collines… font avancer seuls les savoirs liés, jusqu'à la moitié de leur travail ; le rang se tire avec un dé de plus par atout (gisement B ou mieux du matériau, pratique pleine, perfectionner), on garde le meilleur. « Perfectionner » remplace « Réinventer »</text>
+<text x="24" y="1199" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-28</tspan>  É1 : arbre des savoirs (lot C) : quatre savoirs du Néolithique. Poterie (greniers, la réserve tient plus et se gâte moins), pirogue (fleuves sans gué, la mer côtière nourrit le rivage), irrigation (limons plus loin, le désert au bord du fleuve se cultive), calendrier (mauvaises années amorties) ; la métallurgie demande la poterie, l'écriture le calendrier</text>
+<text x="24" y="1220" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-28</tspan>  Jeu : chaque départ a, à une saison de marche, un site riche pour la bande et un site fertile pour un futur village ; les départs qui n'en ont pas ne complètent la liste que s'il en manque (petite carte)</text>
+<text x="24" y="1241" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-28</tspan>  É1 : arbre des savoirs (lot A) : chaque savoir a son ère et sa branche, on entre dans une ère par son savoir clé après 4 savoirs de l'ère d'avant, la planche de l'arbre s'ouvre sur T et remplace la liste, file de 3 recherches ; le fumage demande le feu</text>
+<circle cx="700" cy="1250" r="5" fill="#3a2c1e"/>
+<text x="710" y="1254" font-size="12" fill="#6b5843">fait</text>
+<circle cx="760" cy="1250" r="5" fill="none" stroke="#8c2f1c" stroke-width="1.5"/><path d="M760 1245a5 5 0 0 1 0 10z" fill="#8c2f1c"/>
+<text x="770" y="1254" font-size="12" fill="#6b5843">en cours</text>
+<circle cx="840" cy="1250" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
+<text x="850" y="1254" font-size="12" fill="#6b5843">à faire</text>
 </svg>

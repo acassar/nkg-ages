@@ -24,6 +24,12 @@ const queueFull = computed(
     inventions.value.filter((i) => i.queued !== null).length >= tree.value.queueSize,
 )
 const chosen = computed(() => (selected.value ? (byKind.value.get(selected.value) ?? null) : null))
+/** Les liens, ceux de la lignée choisie en dernier pour passer par-dessus les autres. */
+const links = computed(() => {
+  const all = layout.value?.links ?? []
+  const hot = (l: (typeof all)[number]) => lineage.value.has(l.from) && lineage.value.has(l.to)
+  return [...all.filter((l) => !hot(l)), ...all.filter(hot)]
+})
 /** Le savoir choisi et tous ses prérequis, pour les faire ressortir. */
 const lineage = computed(() => {
   const out = new Set<string>()
@@ -183,10 +189,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             </template>
           </g>
           <path
-            v-for="link in layout.links"
+            v-for="link in links"
             :key="`${link.from}-${link.to}`"
             :d="link.d"
-            :class="['link', { hot: lineage.has(link.to) && lineage.has(link.from) }]"
+            :class="[
+              'link',
+              {
+                hot: lineage.has(link.to) && lineage.has(link.from),
+                faint: selected !== null && !(lineage.has(link.to) && lineage.has(link.from)),
+              },
+            ]"
           />
           <g
             v-for="node in layout.nodes"
@@ -324,6 +336,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   position: absolute;
   inset: 0;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   background: rgba(40, 30, 20, 0.35);
   padding: 16px;
@@ -334,7 +347,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: min(1240px, 100%);
+  max-width: min(1400px, 100%);
   max-height: 100%;
   padding: 12px 16px 14px;
   border-radius: 4px;
@@ -414,8 +427,12 @@ svg {
 .link {
   fill: none;
   stroke: var(--ink);
-  stroke-width: 1.3;
-  opacity: 0.5;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+.link.faint {
+  opacity: 0.18;
 }
 .link.hot {
   stroke: var(--ink-red);
@@ -439,11 +456,11 @@ svg {
   stroke-width: 1.2;
 }
 .node.locked .box {
-  stroke-dasharray: 4 3;
+  stroke-dasharray: 5 3;
   stroke: var(--ink-soft);
 }
-.node.locked text {
-  fill: var(--ink-soft);
+.node.open .box {
+  stroke-width: 2;
 }
 .node.done .box {
   fill: var(--paper-dark);
@@ -457,11 +474,12 @@ svg {
   stroke-width: 3.2;
 }
 .node.dim {
-  opacity: 0.35;
+  opacity: 0.45;
 }
 .node text {
   fill: var(--ink);
   font-size: 14px;
+  font-weight: 500;
 }
 .node .sub {
   fill: var(--ink-soft);

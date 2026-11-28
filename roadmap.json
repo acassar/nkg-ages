@@ -254,6 +254,10 @@
           "status": "done"
         },
         {
+          "title": "Planche des savoirs lisible : placement selon les prérequis",
+          "status": "done"
+        },
+        {
           "title": "Diplomatie utile, sons",
           "status": "todo"
         }
@@ -287,6 +291,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-28",
+      "text": "É1 : planche des savoirs lisible. Le placement suit les prérequis : un savoir n'est jamais aligné derrière un savoir dont il ne dépend pas (l'agriculture ne suit plus le portage), les liens passent à angles droits dans des couloirs entre les savoirs et n'en traversent aucun ; savoirs verrouillés plus lisibles, la lignée choisie passe devant"
+    },
     {
       "date": "2026-11-28",
       "text": "É1 : savoirs nés de la pratique (lot B) : chasser, cueillir, pêcher, migrer, tenir silex ou collines… font avancer seuls les savoirs liés, jusqu'à la moitié de leur travail ; le rang se tire avec un dé de plus par atout (gisement B ou mieux du matériau, pratique pleine, perfectionner), on garde le meilleur. « Perfectionner » remplace « Réinventer »"
