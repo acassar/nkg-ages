@@ -123,6 +123,7 @@ function rowsOf(
   /** Savoir occupant chaque case `bande|ligne|colonne`. */
   const cell = new Map<string, string>()
   const bandIndex = new Map(bandOrder.map((b, i) => [b, i]))
+  const byKind = new Map(inventions.map((i) => [i.kind, i]))
   const columns = [...new Set(columnOf.values())].sort((a, b) => a - b)
 
   for (const column of columns) {
@@ -137,7 +138,7 @@ function rowsOf(
       const targets = inv.requires
         .filter((r) => local.has(r))
         .map((r) => {
-          const req = inventions.find((i) => i.kind === r)!
+          const req = byKind.get(r)!
           const delta = bandIndex.get(req.branch)! - bandIndex.get(band)!
           if (delta === 0) return local.get(r)!
           return delta < 0 ? -0.5 : rowsOfBand.get(band)! - 0.5
