@@ -8,6 +8,7 @@ import { BAND_RULES } from '../content/bands'
 import { PLAYER, recount } from '../territory/territory'
 import {
   createGame,
+  refreshFertility,
   refreshYear,
   larderOf,
   syncMembers,
@@ -199,6 +200,11 @@ export function loadGame(data: SaveData): GameState {
   // Avant la métallurgie, le bronze s'inventait sans elle : on la donne à qui a le bronze.
   const ranks = state.inventions.ranks
   if (ranks.bronze && !ranks.metallurgie) ranks.metallurgie = 'E'
+  // Avant le lot C, la métallurgie et l'écriture se faisaient sans poterie ni calendrier.
+  if (ranks.metallurgie && !ranks.poterie) ranks.poterie = 'E'
+  if (ranks.ecriture && !ranks.calendrier) ranks.calendrier = 'E'
+  // L'irrigation porte les limons plus loin : la fertilité en dépend.
+  refreshFertility(state)
   state.outcome = copy(data.outcome)
   state.nextId = data.nextId
 

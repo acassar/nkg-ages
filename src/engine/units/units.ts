@@ -19,12 +19,18 @@ export interface Mover {
  * Avance sur son chemin de `speed` cellules au plus (en plaine), moins en terrain difficile.
  * Rend false si le prochain pas tombe sur une cellule infranchissable.
  */
-export function moveAlong(unit: Mover, world: World, speed: number): boolean {
+export function moveAlong(
+  unit: Mover,
+  world: World,
+  speed: number,
+  /** Coût en plus d'un fleuve : le gué par défaut, moins en pirogue. */
+  crossCost?: number,
+): boolean {
   if (!unit.target) return true
   if (unit.path.length === 0) unit.path = [{ ...unit.target }]
   const cx = Math.floor(unit.x)
   const cy = Math.floor(unit.y)
-  const cost = inBounds(world, cx, cy) ? moveCostAt(world, cy * world.width + cx) : 1
+  const cost = inBounds(world, cx, cy) ? moveCostAt(world, cy * world.width + cx, crossCost) : 1
   let budget = speed / (Number.isFinite(cost) ? cost : 1)
   while (budget > 0 && unit.path.length > 0) {
     const next = unit.path[0]!

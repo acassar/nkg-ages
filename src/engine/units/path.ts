@@ -47,9 +47,14 @@ const BIOME_COST = Float64Array.from(
  * Coût de traversée d'une cellule selon ce que le joueur en sait.
  * L'inconnu est supposé praticable ; l'eau connue est infranchissable (Infinity).
  */
-export function knownCost(world: World, knowledge: Knowledge, i: number): number {
+export function knownCost(
+  world: World,
+  knowledge: Knowledge,
+  i: number,
+  crossCost: number = RIVER_RULES.crossCost,
+): number {
   if (knowledge.cells[i] === Visibility.Unknown) return UNKNOWN_COST
-  return moveCostAt(world, i)
+  return moveCostAt(world, i, crossCost)
 }
 
 /** Le point est-il franchissable d'après ce que sait le joueur ? */
@@ -67,7 +72,13 @@ export function knownLineClear(world: World, knowledge: Knowledge, a: Point, b: 
  * Parcours exact de la grille : aucune cellule n'est sautée, et au passage par un coin
  * les deux cellules qui le bordent comptent (on ne se faufile pas entre deux cases d'eau).
  */
-function knownLineCost(world: World, knowledge: Knowledge, a: Point, b: Point): number {
+function knownLineCost(
+  world: World,
+  knowledge: Knowledge,
+  a: Point,
+  b: Point,
+  crossCost: number = RIVER_RULES.crossCost,
+): number {
   let x = Math.floor(a.x)
   let y = Math.floor(a.y)
   const endX = Math.floor(b.x)
@@ -80,7 +91,7 @@ function knownLineCost(world: World, knowledge: Knowledge, a: Point, b: Point): 
   const deltaY = stepY === 0 ? Infinity : Math.abs(1 / dy)
   let nextX = stepX > 0 ? (x + 1 - a.x) * deltaX : stepX < 0 ? (a.x - x) * deltaX : Infinity
   let nextY = stepY > 0 ? (y + 1 - a.y) * deltaY : stepY < 0 ? (a.y - y) * deltaY : Infinity
-  let worst = cellCost(world, knowledge, x, y)
+  let worst = cellCost(world, knowledge, x, y, crossCost)
   for (
     let guard = Math.abs(endX - x) + Math.abs(endY - y);
     guard > 0 && (x !== endX || y !== endY) && Number.isFinite(worst);
@@ -89,8 +100,8 @@ function knownLineCost(world: World, knowledge: Knowledge, a: Point, b: Point): 
     if (Math.abs(nextX - nextY) < 1e-9) {
       worst = Math.max(
         worst,
-        cellCost(world, knowledge, x + stepX, y),
-        cellCost(world, knowledge, x, y + stepY),
+        cellCost(world, knowledge, x + stepX, y, crossCost),
+        cellCost(world, knowledge, x, y + stepY, crossCost),
       )
       x += stepX
       y += stepY
@@ -104,24 +115,37 @@ function knownLineCost(world: World, knowledge: Knowledge, a: Point, b: Point): 
       y += stepY
       nextY += deltaY
     }
-    worst = Math.max(worst, cellCost(world, knowledge, x, y))
+    worst = Math.max(worst, cellCost(world, knowledge, x, y, crossCost))
   }
   return worst
 }
 
-function cellCost(world: World, knowledge: Knowledge, x: number, y: number): number {
+function cellCost(
+  world: World,
+  knowledge: Knowledge,
+  x: number,
+  y: number,
+  crossCost: number = RIVER_RULES.crossCost,
+): number {
   if (!inBounds(world, x, y)) return Infinity
-  return knownCost(world, knowledge, y * world.width + x)
+  return knownCost(world, knowledge, y * world.width + x, crossCost)
 }
 
-function pointCost(world: World, knowledge: Knowledge, x: number, y: number): number {
-  return cellCost(world, knowledge, Math.floor(x), Math.floor(y))
+function pointCost(
+  world: World,
+  knowledge: Knowledge,
+  x: number,
+  y: number,
+  crossCost: number = RIVER_RULES.crossCost,
+): number {
+  return cellCost(world, knowledge, Math.floor(x), Math.floor(y), crossCost)
 }
 
 /**
  * Chemin de `from` à `to` (A* sur la grille fine, 8 directions, sans couper les coins),
  * calculé sur la carte connue du joueur, ou null si aucun chemin connu d'au plus `maxCost`
  * n'y mène. Le plafond borne aussi le travail : la recherche s'arrête dès qu'il est dépassé.
+ * `crossCost` : coût en plus d'un fleuve (le gué, moins en pirogue).
  */
 export function findPath(
   world: World,
@@ -129,6 +153,7 @@ export function findPath(
   from: Point,
   to: Point,
   maxCost = Infinity,
+  crossCost: number = RIVER_RULES.crossCost,
 ): Route | null {
   const { width, height } = world
   const sx = Math.floor(from.x)
@@ -138,7 +163,7 @@ export function findPath(
   if (!inBounds(world, sx, sy) || !inBounds(world, tx, ty)) return null
   const start = sy * width + sx
   const goal = ty * width + tx
-  if (!Number.isFinite(knownCost(world, knowledge, goal))) return null
+  if (!Number.isFinite(knownCost(world, knowledge, goal, crossCost))) return null
   if (start === goal) return { points: [{ x: to.x, y: to.y }], cost: 0 }
 
   const { g, came, stamp, mark } = searchBuffers(width * height)
@@ -146,7 +171,7 @@ export function findPath(
   const open = new MinHeap()
   const { biome, river } = world
   const known = knowledge.cells
-  const cross = RIVER_RULES.crossCost
+  const cross = crossCost
   // Le coût (règle de `knownCost`) et l'heuristique sont écrits en ligne dans la boucle :
   // appelés hors ligne, ils rendraient des nombres alloués sur le tas, des dizaines de
   // milliers par chemin, et le ramasse-miettes passerait en plein pas.
@@ -219,14 +244,20 @@ export function findPath(
   }
   cells.reverse()
   cells.push({ x: to.x, y: to.y })
-  return { points: smooth(world, knowledge, from, cells), cost: g[goal]! }
+  return { points: smooth(world, knowledge, from, cells, crossCost), cost: g[goal]! }
 }
 
 /**
  * Retire les points de passage qu'une ligne droite permet de sauter, sans traverser
  * de terrain plus difficile que celui du tronçon qu'elle remplace (le détour reste un détour).
  */
-function smooth(world: World, knowledge: Knowledge, from: Point, points: Point[]): Point[] {
+function smooth(
+  world: World,
+  knowledge: Knowledge,
+  from: Point,
+  points: Point[],
+  crossCost: number,
+): Point[] {
   const out: Point[] = []
   let anchor = from
   let i = 0
@@ -234,14 +265,17 @@ function smooth(world: World, knowledge: Knowledge, from: Point, points: Point[]
     const limit = Math.min(points.length - 1, i + SMOOTH_LOOKAHEAD)
     // Coût le plus élevé du tronçon prévu, de l'ancre jusqu'à chaque point candidat.
     const worst: number[] = []
-    let running = pointCost(world, knowledge, anchor.x, anchor.y)
+    let running = pointCost(world, knowledge, anchor.x, anchor.y, crossCost)
     for (let j = i; j <= limit; j++) {
-      running = Math.max(running, pointCost(world, knowledge, points[j]!.x, points[j]!.y))
+      running = Math.max(
+        running,
+        pointCost(world, knowledge, points[j]!.x, points[j]!.y, crossCost),
+      )
       worst.push(running)
     }
     let farthest = i
     for (let j = limit; j > i; j--) {
-      if (knownLineCost(world, knowledge, anchor, points[j]!) <= worst[j - i]!) {
+      if (knownLineCost(world, knowledge, anchor, points[j]!, crossCost) <= worst[j - i]!) {
         farthest = j
         break
       }

@@ -7,8 +7,8 @@ import type { ResourceKind } from './resources'
  * statistique de l'objet, une moyenne et un écart tirés à chaque usage. On peut réinventer
  * pour tenter un meilleur rang (on garde le meilleur), à un coût qui grandit.
  *
- * Chaque savoir a une ère et une branche : c'est l'arbre des savoirs. Les prérequis à venir
- * (lots suivants) : métallurgie ← poterie, écriture ← calendrier, routes ← roue.
+ * Chaque savoir a une ère et une branche : c'est l'arbre des savoirs. Prérequis à venir
+ * (lot suivant) : routes ← roue.
  */
 export type InventionKind =
   | 'lance'
@@ -22,6 +22,10 @@ export type InventionKind =
   | 'harpon'
   | 'portage'
   | 'agriculture'
+  | 'poterie'
+  | 'pirogue'
+  | 'irrigation'
+  | 'calendrier'
   | 'metallurgie'
   | 'bronze'
   | 'ecriture'
@@ -201,6 +205,60 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     cost: { silex: 10 },
     requires: ['panier', 'taille'],
   },
+  // Néolithique : savoirs qui débloquent plutôt qu'ils n'ajoutent un pourcentage (effets
+  // détaillés dans `INVENTION_EFFECTS`).
+  poterie: {
+    name: 'Poterie',
+    era: 'neolithique',
+    branch: 'feu',
+    description:
+      'Jarres et greniers d’argile cuite : la réserve tient plus de mois et se gâte moins. Ses fours ouvrent la voie au métal.',
+    stat: 'Greniers',
+    unit: 'mois',
+    range: { e: { mean: 1, spread: 0 }, s: { mean: 4, spread: 0 } },
+    work: 200,
+    cost: {},
+    requires: ['feu'],
+  },
+  pirogue: {
+    name: 'Pirogue',
+    era: 'neolithique',
+    branch: 'eau',
+    description:
+      'Un tronc creusé : les bandes passent les fleuves sans chercher de gué, et la mer côtière nourrit les terres du rivage.',
+    stat: 'Pêche en mer',
+    unit: '%',
+    range: { e: { mean: 10, spread: 0 }, s: { mean: 50, spread: 0 } },
+    work: 220,
+    cost: {},
+    requires: ['harpon', 'taille'],
+  },
+  irrigation: {
+    name: 'Irrigation',
+    era: 'neolithique',
+    branch: 'eau',
+    description:
+      'Des rigoles depuis le fleuve : ses limons portent plus loin, et les terres sèches de ses rives deviennent des champs.',
+    stat: 'Portée du fleuve',
+    unit: 'cases',
+    range: { e: { mean: 1, spread: 0 }, s: { mean: 4, spread: 0 } },
+    work: 240,
+    cost: {},
+    requires: ['agriculture'],
+  },
+  calendrier: {
+    name: 'Calendrier',
+    era: 'neolithique',
+    branch: 'savoir',
+    description:
+      'On compte les lunes et l’on sème au bon moment : les mauvaises années frappent moins fort.',
+    stat: 'Mauvaises années',
+    unit: '%',
+    range: { e: { mean: -10, spread: 0 }, s: { mean: -50, spread: 0 } },
+    work: 220,
+    cost: {},
+    requires: ['agriculture'],
+  },
   metallurgie: {
     name: 'Métallurgie du cuivre',
     era: 'metaux',
@@ -213,7 +271,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 0, spread: 0 }, s: { mean: 60, spread: 0 } },
     work: 240,
     cost: { silex: 10 },
-    requires: ['agriculture'],
+    // Les fours de potier montent assez haut pour fondre le cuivre.
+    requires: ['agriculture', 'poterie'],
     // Le cuivre n'est travaillé que vers -7000, bien après le silex et les débuts des champs.
     reveals: ['cuivre', 'etain'],
   },
@@ -242,7 +301,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     range: { e: { mean: 20, spread: 0 }, s: { mean: 80, spread: 0 } },
     work: 400,
     cost: {},
-    requires: ['bronze'],
+    // Les premiers signes sont des comptes et des calendriers.
+    requires: ['bronze', 'calendrier'],
   },
   routes: {
     name: 'Routes',
@@ -264,6 +324,23 @@ export const INVENTION_KINDS = Object.keys(INVENTION_RULES) as InventionKind[]
 export function revealerOf(kind: ResourceKind): InventionKind | undefined {
   return INVENTION_KINDS.find((k) => INVENTION_RULES[k].reveals?.includes(kind))
 }
+
+/** Ce que débloquent les savoirs du Néolithique, au-delà de leur statistique. */
+export const INVENTION_EFFECTS = {
+  pirogue: {
+    /** Coût en plus pour traverser un fleuve en pirogue (au lieu du gué, `RIVER_RULES`). */
+    riverCrossCost: 0.3,
+    /**
+     * Vivres par mois de chaque terre tenue au bord de la mer (pêche côtière), avant la
+     * statistique de la pirogue. Sûrs comme ceux d'un gisement : ni épuisement, ni année.
+     */
+    seaFoodPerShoreCell: 0.25,
+  },
+  irrigation: {
+    /** Fertilité d'une terre sèche (désert) que l'eau du fleuve atteint. */
+    dryFertility: 0.5,
+  },
+} as const
 
 export const INVENTION_WORK = {
   /** Points de travail par mois : une base, plus un par tant de personnes. */
