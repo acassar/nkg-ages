@@ -174,8 +174,12 @@ export function growTerritory(
     const claims = claimsPerSeat * own.length
     const frontier = frontierOf(territory, owner)
     let taken = 0
-    // Garde-fou : chaque tirage prend une cellule ou retire une cellule de la frontière.
-    for (let guard = 0; taken < claims && frontier.length > 0 && guard < claims * 8; guard++) {
+    // Chaque tirage prend une cellule ou retire une cellule de la frontière : la boucle finit
+    // donc toujours. Pas de plafond plus serré : la frontière du joueur garde des cellules
+    // mortes (zones des bandes reprises puis rendues, doublons), et un plafond en nombre de
+    // tirages les laissait voler une partie de la croissance des villages (≈ 28 %).
+    const limit = claims + frontier.length
+    for (let guard = 0; taken < claims && frontier.length > 0 && guard < limit; guard++) {
       const k = rng.int(0, frontier.length - 1)
       const from = frontier[k]!
       // Une cellule passée à un autre (ou libérée) n'est plus de cette frontière.
