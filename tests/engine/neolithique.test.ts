@@ -9,6 +9,7 @@ import {
   createGame,
   playerYearAt,
   refreshFertility,
+  refreshYear,
   riverCrossCost,
   seaFoodOf,
   step,
@@ -242,6 +243,7 @@ describe('calendrier', () => {
         fc.integer({ min: 0, max: options.height - 1 }),
         (yearIndex, x, y) => {
           g.clock.tick = yearIndex * 12
+          refreshYear(g)
           delete g.inventions.ranks.calendrier
           const raw = yearAt(g, x, y)
           expect(playerYearAt(g, x, y)).toBe(raw)

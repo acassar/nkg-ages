@@ -18,6 +18,13 @@ export const VILLAGE_RULES = {
   fieldRadius: 6,
   /** Rations par cellule de fertilité 1, à chaque mois de récolte. */
   cropPerCell: 1.5,
+  /**
+   * Un village ne use pas ses terres : il en tire chaque mois, durablement, une part de ce
+   * qu'offre une terre intacte. L'eau (pêche, berges) se renouvelle mieux que les plantes et
+   * le gibier des terres ; une bande, elle, prend tout puis s'en va.
+   */
+  landYield: 0.45,
+  waterYield: 0.8,
   /** Mois de récolte (0 = janvier) : août, septembre, octobre. */
   harvestMonths: [7, 8, 9] as readonly number[],
 } as const

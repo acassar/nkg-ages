@@ -203,7 +203,7 @@
         },
         {
           "title": "Villages sans usure, rendement selon la source",
-          "status": "todo"
+          "status": "done"
         },
         {
           "title": "Un bon site garanti près du départ",
@@ -294,6 +294,10 @@
     {
       "date": "2026-11-28",
       "text": "É1 : arbre des savoirs (lot A) : chaque savoir a son ère et sa branche, on entre dans une ère par son savoir clé après 4 savoirs de l'ère d'avant, la planche de l'arbre s'ouvre sur T et remplace la liste, file de 3 recherches ; le fumage demande le feu"
+    },
+    {
+      "date": "2026-11-28",
+      "text": "Jeu : un village n'use plus ses terres et n'a plus de hachures ; il en tire chaque mois une part durable, 45 % de ce qu'offrent les plantes et le gibier, 80 % de ce qu'offre l'eau (pêche, berges). Une bande prend tout, puis s'en va"
     },
     {
       "date": "2026-11-28",

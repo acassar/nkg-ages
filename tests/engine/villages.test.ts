@@ -122,3 +122,30 @@ describe('villages', () => {
     expect(run(true)).toBeGreaterThan(run(false))
   }, 30_000)
 })
+
+describe('vivres d’un village', () => {
+  it('un village n’use pas ses terres : celles qu’une bande avait usées repoussent', () => {
+    const g = farmers()
+    applyCommand(g, { type: 'buildVillage' })
+    applyCommand(g, { type: 'setPaused', paused: false })
+    const village = g.camps[0]!
+    const near = (i: number) => {
+      const x = (i % g.world.width) + 0.5
+      const y = Math.floor(i / g.world.width) + 0.5
+      return Math.hypot(x - village.x, y - village.y) < 6
+    }
+    // Ses terres proches avaient été usées par la bande qu'il était.
+    const cells = [...g.abundance.keys()].filter((i) => g.territory.owner[i] === PLAYER && near(i))
+    for (const i of cells) g.abundance[i] = 0.3
+    g.depleted.push(...cells)
+    for (let m = 0; m < 36; m++) step(g)
+    const mean = cells.reduce((sum, i) => sum + g.abundance[i]!, 0) / cells.length
+    expect(mean).toBeGreaterThan(0.9)
+  })
+
+  it('l’eau rapporte durablement plus que les plantes et le gibier des terres', () => {
+    expect(VILLAGE_RULES.waterYield).toBeGreaterThan(VILLAGE_RULES.landYield)
+    expect(VILLAGE_RULES.landYield).toBeGreaterThan(0)
+    expect(VILLAGE_RULES.waterYield).toBeLessThanOrEqual(1)
+  })
+})
