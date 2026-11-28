@@ -98,6 +98,28 @@ export function claim(territory: TerritoryState, x: number, y: number, owner: nu
 }
 
 /** Ajoute à la case d'un tableau par propriétaire, sans y laisser de trou (sauvegarde JSON). */
+/**
+ * Recompte, depuis la grille, les cellules tenues et la somme de leurs poids, pour chaque
+ * propriétaire et pour le joueur. Sert à une partie reprise : ses poids viennent du monde
+ * régénéré, et les sommes d'une ancienne sauvegarde ont pu être faites avec d'autres poids.
+ */
+export function recount(territory: TerritoryState): void {
+  const { owner, weights } = territory
+  territory.ownedCount = 0
+  territory.playerWeight = 0
+  territory.ownerCells = []
+  territory.ownerWeight = []
+  for (let i = 0; i < owner.length; i++) {
+    const o = owner[i]!
+    if (o === NO_OWNER) continue
+    const weight = weights?.[i] ?? 0
+    territory.ownedCount++
+    if (o === PLAYER) territory.playerWeight += weight
+    bump(territory.ownerCells, o, 1)
+    bump(territory.ownerWeight, o, weight)
+  }
+}
+
 function bump(values: number[], owner: number, delta: number): void {
   while (values.length <= owner) values.push(0)
   values[owner]! += delta

@@ -454,7 +454,6 @@ function territoryPatch(state: GameState, rect: Rect | null): GridPatch | null {
   return patch
 }
 
-/** Abondance de la zone modifiée, en octets (255 : intacte). */
 /** Rations que vaut le haut de chaque échelle de rendement (255). */
 export function yieldScale() {
   return {
@@ -480,6 +479,7 @@ function yieldGrids(state: GameState) {
   }
 }
 
+/** Abondance de la zone modifiée, en octets (255 : intacte). */
 export function abundancePatch(state: GameState, rect: Rect | null): GridPatch | null {
   if (!rect || rect.w <= 0 || rect.h <= 0) return null
   const { width } = state.world
