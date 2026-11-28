@@ -5,7 +5,6 @@ import { createClock, isSpeed, STEPS_PER_MONTH, type ClockState } from './core/c
 import { createRng, type Rng } from './core/random'
 import { unionRect, type Rect } from './core/geometry'
 import { createFog, updateFog, Visibility, type FogState } from './fog/fog'
-import { BIOMES, type BiomeId } from './content/biomes'
 import { climateAmplitude, seasonalYield, seasonStarting, spoilage } from './climate/seasons'
 import { TRIBE_RULES } from './content/tribe'
 import {
@@ -40,8 +39,7 @@ import { ACHIEVEMENTS } from './content/achievements'
 import { unlockAchievements, type AchievementFacts } from './achievements/achievements'
 import { WONDER_PLACEMENT, WONDER_RULES } from './content/wonders'
 import { placeWonders, type Wonder } from './wonders/wonders'
-import { FERTILITY, VILLAGE_RULES } from './content/villages'
-import { RIVER_RULES } from './content/rivers'
+import { VILLAGE_RULES } from './content/villages'
 import { ANIMAL_RULES, HUNT_RULES, type AnimalKind } from './content/fauna'
 import {
   INVENTION_KINDS,
@@ -84,6 +82,7 @@ import {
 } from './tribe/tribe'
 import { isPassable, moveAlong, stopMover, type Mover } from './units/units'
 import { generateWorld } from './world/generate'
+import { fertilityOf, foodRichness } from './world/richness'
 import { EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from './content/events'
 import { pickEvent } from './events/events'
 import { bestRank, rollRank } from './rarity/rarity'
@@ -216,6 +215,8 @@ export interface GameState {
   herds: Herd[]
   /** Abondance de chaque cellule (1 : intacte) : les bandes épuisent ce qu'elles cueillent. */
   abundance: Float32Array
+  /** Fertilité de chaque cellule pour les champs, limons compris : déduite du monde. */
+  fertility: Float32Array
   /** Cellules dont l'abondance n'est pas pleine (elles repoussent) : déduit de `abundance`. */
   depleted: number[]
   /** Zone où l'abondance a changé depuis le dernier envoi (le rendu montre la terre usée). */
@@ -252,7 +253,8 @@ export function createGame(options: NewGameOptions): GameState {
     peopleRng: createRng(`peuples:${world.seed}`),
     camps: [],
     fog: createFog(world.width, world.height),
-    territory: createTerritory(world.width, world.height, foodWeights(world)),
+    territory: createTerritory(world.width, world.height, foodRichness(world)),
+    fertility: fertilityOf(world),
     tribe: { population: TRIBE_RULES.startPopulation, materials: {} },
     deposits: placeDeposits(world, createRng(`ressources:${world.seed}`)),
     wonders: placeWonders(world, site, createRng(`merveilles:${world.seed}`)),
@@ -902,16 +904,6 @@ function seatOf(camp: Camp): Seat {
   return { owner: camp.owner, x: camp.x, y: camp.y, reach }
 }
 
-/** Richesse en nourriture de chaque cellule, d'après son biome. */
-function foodWeights(world: World): Float32Array {
-  const weights = new Float32Array(world.biome.length)
-  for (let i = 0; i < weights.length; i++) {
-    const food = BIOMES[world.biome[i] as BiomeId].food
-    weights[i] = world.river[i] ? food + RIVER_RULES.food : food
-  }
-  return weights
-}
-
 /**
  * Un mois de récolte, campement par campement : chacun chasse et cueille sur les terres du
  * joueur les plus proches de lui, répartit seul ses gens entre les deux, et vit de sa propre
@@ -1416,8 +1408,7 @@ function fieldsOf(state: GameState, month: number): Map<Camp, number> {
         if (owner[i] !== PLAYER || counted.has(i)) continue
         if (Math.hypot(x + 0.5 - v.x, y + 0.5 - v.y) > r) continue
         counted.add(i)
-        const base = FERTILITY[world.biome[i] as BiomeId]
-        if (base > 0) fertility += base + (world.river[i] ? VILLAGE_RULES.riverFertility : 0)
+        fertility += state.fertility[i]!
       }
     }
     out.set(v, fertility * VILLAGE_RULES.cropPerCell * (1 + skill) * (1 + tools))

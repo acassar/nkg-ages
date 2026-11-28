@@ -21,6 +21,9 @@ uniform sampler2D uFog;
 uniform sampler2D uTerritory;
 uniform sampler2D uRivals;
 uniform sampler2D uAbundance;
+uniform sampler2D uFood;    // vivres d'une cellule intacte (filtre « vivres »)
+uniform sampler2D uCrops;   // moisson d'un champ (filtre « champs »)
+uniform int uFilter;        // 0 : terrain seul, 1 : vivres, 2 : champs
 uniform vec3 uPalette[10];
 uniform vec3 uPaper;
 uniform vec3 uInk;
@@ -97,6 +100,7 @@ void main() {
   float e = base + (fbm(w * 1.3) - 0.5) * 0.025 * detail;
   vec3 landColor = biomeColor(wp);
   vec3 color;
+  float riverWater = 0.0; // trait d'eau d'un fleuve, que le filtre laisse voir
   if (e < 0.0) {
     float depth = clamp(-e * 6.0, 0.0, 1.0);
     color = mix(uPalette[1], uPalette[0], depth);
@@ -130,6 +134,7 @@ void main() {
     float bank = smoothstep(0.37 - aa, 0.37 + aa, r) - water;
     color = mix(color, uInk * 0.9 + uPalette[1] * 0.1, bank * 0.5 * smoothstep(1.0, 3.0, uZoom));
     color = mix(color, mix(uPalette[1], uPalette[0], 0.35), water);
+    riverWater = water;
   }
   // Lavis d'aquarelle : variations lentes de pigment.
   color *= 0.92 + 0.16 * fbm(w * 0.07 + 3.1);
@@ -142,6 +147,21 @@ void main() {
   vec3 sepia = mix(paper, vec3(grey) * vec3(1.04, 0.97, 0.85), 0.6);
   vec3 c = mix(paper, sepia, seen);
   c = mix(c, color, visible);
+
+  // Filtre de rendement, sur les terres déjà vues : un lavis du papier pâle (rien) au vert
+  // profond (riche), comme les cartes thématiques. Les vivres comptent l'usure des terres.
+  if (uFilter > 0) {
+    float v = uFilter == 1
+      ? texture(uFood, wp / uWorld).r * texture(uAbundance, wp / uWorld).r
+      : texture(uCrops, wp / uWorld).r;
+    vec3 ramp = mix(vec3(0.96, 0.92, 0.80), vec3(0.85, 0.78, 0.35), smoothstep(0.0, 0.35, v));
+    ramp = mix(ramp, vec3(0.42, 0.62, 0.25), smoothstep(0.3, 0.65, v));
+    ramp = mix(ramp, vec3(0.10, 0.36, 0.20), smoothstep(0.6, 1.0, v));
+    // Le relief reste lisible sous le lavis.
+    float shade = 0.85 + 0.15 * clamp(e * 3.0, 0.0, 1.0);
+    float land = smoothstep(-0.002, 0.002, e);
+    c = mix(c, ramp * shade, 0.78 * seen * land * (1.0 - riverWater * 0.8));
+  }
 
   // Trait de côte à l'encre.
   float coast = 1.0 - smoothstep(0.0, max(fwidth(e), 1e-4) * 1.4, abs(e));

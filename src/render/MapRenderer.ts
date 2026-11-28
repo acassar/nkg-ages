@@ -1,5 +1,6 @@
 import type {
   CampView,
+  MapFilter,
   DepositView,
   GameView,
   HerdView,
@@ -26,6 +27,8 @@ export interface MapRenderer {
   setWorld(world: WorldSnapshot): void
   /** Applique les zones modifiées (brouillard, territoire) d'une vue. */
   applyView(view: GameView): void
+  /** Filtre de carte : le terrain seul, ou ses rendements (vivres, moisson). */
+  setFilter(filter: MapFilter): void
   resize(cssWidth: number, cssHeight: number, pixelRatio: number): void
   render(camera: Camera, overlay: OverlayState): void
   dispose(): void

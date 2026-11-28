@@ -80,6 +80,19 @@ await scenario('partie', { width: 1280, height: 720 }, async (page) => {
   await page.mouse.move(box.x + 380, box.y + 340, { steps: 5 })
   await page.mouse.up()
   await page.screenshot({ path: 'ci-out/e2e-partie.png' })
+
+  // R fait défiler les filtres de carte : la légende des rendements apparaît, puis s'en va.
+  await page.keyboard.press('KeyR')
+  await page.waitForSelector('[data-testid=filter-legend]')
+  assert.equal(
+    await page.locator('[data-testid=filter-vivres]').getAttribute('aria-checked'),
+    'true',
+  )
+  await page.screenshot({ path: 'ci-out/e2e-vivres.png' })
+  await page.click('[data-testid=filter-champs]')
+  await page.screenshot({ path: 'ci-out/e2e-champs.png' })
+  await page.click('[data-testid=filter-aucun]')
+  assert.equal(await page.locator('[data-testid=filter-legend]').count(), 0)
 })
 
 await scenario('telephone', { width: 390, height: 844 }, async (page) => {

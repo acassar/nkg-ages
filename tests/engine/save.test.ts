@@ -72,6 +72,35 @@ describe('sauvegarde', () => {
     expect(result.ok).toBe(true)
   })
 
+  it('une sauvegarde aux poids d’une autre version recompte les terres avec les poids du monde', () => {
+    const g = busyGame()
+    run(g, 120)
+    const data = JSON.parse(JSON.stringify(saveGame(g)))
+    // Comme une sauvegarde d'avant la richesse de l'eau : des sommes faites avec d'autres poids.
+    data.territory.playerWeight *= 0.8
+    data.territory.ownerWeight = data.territory.ownerWeight.map((w: number) => w * 0.8)
+    data.territory.ownerCells = data.territory.ownerCells.map((n: number) => n + 3)
+    const back = loadGame(data)
+    const t = back.territory
+    const cells: number[] = []
+    const weight: number[] = []
+    let player = 0
+    t.owner.forEach((o, i) => {
+      if (!o) return
+      cells[o] = (cells[o] ?? 0) + 1
+      weight[o] = (weight[o] ?? 0) + t.weights![i]!
+      if (o === PLAYER) player += t.weights![i]!
+    })
+    expect(t.playerWeight).toBeCloseTo(player)
+    t.ownerWeight.forEach((w, o) => expect(w).toBeCloseTo(weight[o] ?? 0))
+    t.ownerCells.forEach((n, o) => expect(n).toBe(cells[o] ?? 0))
+    expect(t.ownedCount).toBe(cells.reduce((a, b) => a + (b ?? 0), 0))
+    // Et une sauvegarde de cette version retrouve les mêmes sommes que la partie d'origine.
+    const same = loadGame(JSON.parse(JSON.stringify(saveGame(g)))).territory
+    expect(same.playerWeight).toBeCloseTo(g.territory.playerWeight)
+    same.ownerWeight.forEach((w, o) => expect(w).toBeCloseTo(g.territory.ownerWeight[o] ?? 0))
+  })
+
   it('une sauvegarde d’avant les réserves par bande partage les vivres de la tribu selon les gens', () => {
     const g = busyGame()
     run(g, 6)

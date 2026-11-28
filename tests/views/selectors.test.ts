@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { applyCommand, clearDirty, createGame, step, type GameState } from '@/engine/game'
 import { loadGame, saveGame } from '@/engine/save/save'
+import { BAND_RULES } from '@/engine/content/bands'
+import { VILLAGE_RULES } from '@/engine/content/villages'
+import { isWater } from '@/engine/content/biomes'
 import {
   buildGameView,
   buildWorldSnapshot,
@@ -329,6 +332,22 @@ describe('vues de partie', () => {
     expect(snap.biome).not.toBe(g.world.biome)
     expect(snap.river).not.toBe(g.world.river)
     expect([...snap.river]).toEqual([...g.world.river])
+  })
+
+  it('code les rendements de chaque cellule : vivres et moisson, rien sur l’eau', () => {
+    const g = game()
+    const snap = buildWorldSnapshot(g)
+    const { food, crops } = snap.yieldScale
+    for (let i = 0; i < snap.food.length; i++) {
+      const wanted = (g.territory.weights![i]! * BAND_RULES.yieldPerCell) / food
+      expect(Math.abs(snap.food[i]! / 255 - Math.min(1, wanted))).toBeLessThan(1 / 255)
+      expect(
+        Math.abs(snap.crops[i]! / 255 - (g.fertility[i]! * VILLAGE_RULES.cropPerCell) / crops),
+      ).toBeLessThan(1 / 255)
+      if (isWater(g.world.biome[i]!)) expect(snap.food[i]).toBe(0)
+    }
+    // Toute l'échelle sert : les terres les plus riches approchent son haut.
+    expect(Math.max(...snap.food)).toBeGreaterThan(150)
   })
 })
 
