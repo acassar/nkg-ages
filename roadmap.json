@@ -293,6 +293,10 @@
   "log": [
     {
       "date": "2026-11-28",
+      "text": "É1 : les villages du joueur gagnent bien leurs 2 cellules par mois : les cellules mortes des zones des bandes, dans la frontière du joueur, épuisaient le plafond de tirages et volaient ≈ 28 % de leur croissance"
+    },
+    {
+      "date": "2026-11-28",
       "text": "Backlog : historique des informations ; les messages du jeu (savoir trouvé, ère atteinte, famine, raid, année annoncée…) restent dans un journal daté qu'on rouvre et filtre, un clic montre le lieu ; aujourd'hui un message disparaît après 4 s et seul le dernier d'un même instant s'affiche"
     },
     {
