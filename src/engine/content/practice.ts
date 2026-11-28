@@ -9,6 +9,7 @@ export type PracticeKind =
   | 'chasse'
   | 'cueillette'
   | 'peche'
+  | 'fleuve'
   | 'silex'
   | 'marche'
   | 'troupeaux'
@@ -37,6 +38,8 @@ export const PRACTICE_RULES: Readonly<Record<PracticeKind, PracticeRules>> = {
   cueillette: { name: 'Cueillir', full: 1 },
   // Part de la nourriture des terres tenues qui vient de l'eau (pêcheries comprises).
   peche: { name: 'Pêcher', full: 0.25 },
+  // Part des terres tenues au bord d'un fleuve (argile des berges, eau des champs).
+  fleuve: { name: 'Vivre au bord d’un fleuve', full: 0.3 },
   // Silex tiré par mois des gisements tenus.
   silex: { name: 'Tenir un gisement de silex', full: 1 },
   // Part des semaines où les bandes marchent.
@@ -49,8 +52,8 @@ export const PRACTICE_RULES: Readonly<Record<PracticeKind, PracticeRules>> = {
   relief: { name: 'Tenir des collines', full: 0.2 },
   // Cuivre et étain tirés par mois des gisements tenus.
   metal: { name: 'Tenir cuivre et étain', full: 0.5 },
-  // Villages tenus.
-  villages: { name: 'Relier des villages', full: 3 },
+  // Villages tenus : leurs récoltes, leurs comptes, leurs chemins.
+  villages: { name: 'Vivre en villages', full: 3 },
 }
 
 export const PRACTICE_KINDS = Object.keys(PRACTICE_RULES) as PracticeKind[]
