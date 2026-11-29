@@ -17,6 +17,8 @@ export interface OverlayState {
   camps: readonly CampView[]
   /** Campement choisi d'un clic, entouré sur la carte (null : aucun). */
   selectedCamp?: number | null
+  /** Village qui attend son nouveau site : sa portée et les sites trop proches sont tracés. */
+  relocating?: number | null
 }
 
 /**

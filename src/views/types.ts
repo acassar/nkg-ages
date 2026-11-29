@@ -59,6 +59,8 @@ export interface CampView {
    * empêche) ; null pour une bande ou un voisin.
    */
   colonists: { count: number; cost: string; blocked: string | null } | null
+  /** Village ou cité du joueur : son déménagement possible ; null pour une bande ou un voisin. */
+  relocation: RelocationView | null
   /** Réserve du campement du joueur (chacun vit de la sienne) ; null pour un voisin. */
   larder: LarderView | null
 }
@@ -82,6 +84,18 @@ export interface LarderView {
   resting: boolean
 }
 
+/** Déménagement d'un village : son coût, sa portée et les sites trop proches d'un autre. */
+export interface RelocationView {
+  cost: string
+  /** Ce qui empêche de partir maintenant (vivres, cuivre), ou null. */
+  blocked: string | null
+  /** Cases au plus entre l'ancien site et le nouveau. */
+  reach: number
+  /** Distance à garder de tout autre village ou camp voisin connu, et leurs positions. */
+  spacing: number
+  blockers: { x: number; y: number }[]
+}
+
 export interface BandView {
   /** Efficacité de cueillette, de 0 à 1 (1 : au mieux ; moins si la bande est trop grande). */
   efficiency: number
@@ -99,6 +113,8 @@ export interface BandView {
   splitBlocked: string | null
   /** Des colons (l'agriculture est connue) : leur but est de fonder un village. */
   settlers: boolean
+  /** Village (ou cité) qui déménage : il se réinstalle seul à l'arrivée ; null sinon. */
+  convoy: 'village' | 'city' | null
   /** Rayon de la zone qu'elle exploite, en cellules. */
   radius: number
 }
@@ -125,6 +141,8 @@ export interface GameView {
   abundance: GridPatch | null
   /** Messages pour le joueur, nés depuis la vue précédente (déjà rédigés). */
   notices: string[]
+  /** Sons des événements nés depuis la vue précédente (sans doublon). */
+  cues: SoundCue[]
   tribe: TribeView
   /** Gisements découverts par le joueur (hors brouillard inconnu). */
   deposits: DepositView[]
@@ -177,6 +195,24 @@ export interface PeopleView {
   /** Ce qui aigrit la relation en ce moment, ou null (« Campements trop proches des leurs »). */
   tension: string | null
 }
+
+/**
+ * Sons du jeu : ce qui mérite d'être entendu. Le moteur ne joue rien, il dit seulement
+ * ce qui vient d'arriver ; le lecteur de sons choisit quoi faire entendre.
+ */
+export const SOUND_CUES = [
+  'victoire',
+  'defaite',
+  'ere',
+  'invention',
+  'danger',
+  'coupDuSort',
+  'rencontre',
+  'succes',
+  'aubaine',
+  'avertissement',
+] as const
+export type SoundCue = (typeof SOUND_CUES)[number]
 
 export interface AlertView {
   /** Identifiant stable d'une vue à l'autre (« famine », « raids-2 »). */
@@ -238,6 +274,15 @@ export interface InventionView {
   practice: { name: string; level: number; full: boolean } | null
   /** Part du travail déjà faite par la pratique, avant le lancement (0 à 0,5). */
   practiced: number
+  /**
+   * Savoir encore secret : son nom et son effet sont cachés (`name` vaut « Savoir secret »),
+   * seule sa pratique sert d'indice. Une fois découvert, il le reste.
+   */
+  secret: boolean
+  /** Niveau de pratique qui le révélera (0 à 1). */
+  discoverAt: number
+  /** Mois avant que la rumeur l'apporte, ou null s'il n'est pas encore à portée. */
+  rumorMonths: number | null
   /** Dés du prochain tirage du rang (on garde le meilleur), et ce qui les donne. */
   dice: number
   diceReasons: string[]

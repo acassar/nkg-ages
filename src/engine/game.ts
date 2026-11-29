@@ -18,7 +18,14 @@ import {
   type Seat,
   type TerritoryState,
 } from './territory/territory'
-import { findPath, knownPassable, pathBlocked, type Knowledge } from './units/path'
+import {
+  findPath,
+  knownPassable,
+  landRegions,
+  pathBlocked,
+  sameLand,
+  type Knowledge,
+} from './units/path'
 import { frontierTarget } from './units/explore'
 import { CAMP_RULES } from './content/camps'
 import { BAND_RULES } from './content/bands'
@@ -40,7 +47,7 @@ import { ACHIEVEMENTS } from './content/achievements'
 import { unlockAchievements, type AchievementFacts } from './achievements/achievements'
 import { WONDER_PLACEMENT, WONDER_RULES } from './content/wonders'
 import { placeWonders, type Wonder } from './wonders/wonders'
-import { VILLAGE_RULES } from './content/villages'
+import { RELOCATION_RULES, VILLAGE_RULES } from './content/villages'
 import { ANIMAL_RULES, HUNT_RULES, type AnimalKind } from './content/fauna'
 import {
   INVENTION_EFFECTS,
@@ -62,10 +69,13 @@ import {
   startInvention,
   startQueued,
   advanceByPractice,
+  allDiscovered,
   practiceFull,
   tickInventions,
+  tickDiscoveries,
   tickPractice,
   unqueueInvention,
+  type DiscoveryWay,
   type InventionsState,
 } from './inventions/inventions'
 import { rollStat } from './rarity/rarity'
@@ -114,6 +124,11 @@ export interface NewGameOptions {
   height?: number
   /** Faux : pas d'événements rares (scénarios d'essai, partie sans surprise). */
   rareEvents?: boolean
+  /**
+   * Faux : tout l'arbre des savoirs est visible dès le départ. Vrai (par défaut) : un savoir
+   * reste secret tant que la tribu n'a pas pratiqué ce qui le fait naître.
+   */
+  secrets?: boolean
   /** Nombre de peuples voisins au plus (par défaut PEOPLE_RULES.count ; 0 : la tribu est seule). */
   peoples?: number
 }
@@ -152,6 +167,11 @@ export interface Camp extends Partial<Mover> {
   village?: boolean
   /** Devenu cité (c'était un village) : portée, réserves et savoir en plus. */
   city?: boolean
+  /**
+   * Village (ou cité) qui déménage : il marche comme une bande vers son nouveau site, où il se
+   * réinstalle sans rien payer de plus (le coût est réglé au départ).
+   */
+  convoy?: 'village' | 'city'
   /** Gens du joueur qui y vivent : la population de la tribu se partage entre ses campements. */
   members?: number
   /**
@@ -181,6 +201,8 @@ export type GameEvent =
   | { type: 'hunterKilled'; animal: AnimalKind }
   /** Une invention est achevée, avec le rang tiré (le meilleur rang est gardé). */
   | { type: 'invented'; invention: InventionKind; rank: Rank }
+  /** Un savoir secret se révèle, par la pratique de la tribu ou par la rumeur. */
+  | { type: 'discovered'; invention: InventionKind; way: DiscoveryWay }
   /** La tribu entre dans une ère en faisant son savoir clé. */
   | { type: 'eraReached'; era: EraId }
   /** L'objectif de l'ère est atteint. */
@@ -208,6 +230,8 @@ export type GameEvent =
   | { type: 'achievement'; id: string; name: string }
   /** Une bande ne trouve plus de chemin connu vers sa destination : elle s'arrête. */
   | { type: 'bandGaveUp'; campId: number }
+  /** Un village (ou une cité) déménagé s'est réinstallé sur son nouveau site. */
+  | { type: 'relocated'; campId: number; city: boolean }
 
 export interface Outcome {
   type: 'victory' | 'defeat'
@@ -304,7 +328,10 @@ export function createGame(options: NewGameOptions): GameState {
     depleted: [],
     abundanceDirty: null,
     bandCells: [],
-    inventions: createInventions(),
+    inventions: {
+      ...createInventions(),
+      ...(options.secrets === false ? { discovered: allDiscovered() } : {}),
+    },
     outcome: null,
     nextId: 1,
     events: [],
@@ -317,6 +344,8 @@ export function createGame(options: NewGameOptions): GameState {
   ensureNearStart(state.deposits, world, owner, PLAYER, site, createRng(`depart:${world.seed}`))
   ensureWithinReach(state.deposits, world, site, createRng(`metaux:${world.seed}`))
   placePeoples(state, site, options.peoples ?? PEOPLE_RULES.count)
+  // Les peuples en ont besoin pour leurs migrations : calculées avec le monde, pas en plein mois.
+  if (state.peoples.length > 0) landRegions(world)
   updateFog(state.fog, viewersOf(state))
   return state
 }
@@ -466,7 +495,8 @@ function bandOf(state: GameState, campId: number): Camp | undefined {
 
 /** Efficacité de cueillette d'un campement : les villages ne souffrent pas de leur taille. */
 export function campEfficiency(camp: Camp): number {
-  return camp.village ? 1 : bandEfficiency(camp.members ?? 0)
+  // Un convoi est un village organisé en marche : sa taille ne le gêne pas non plus.
+  return camp.village || camp.convoy ? 1 : bandEfficiency(camp.members ?? 0)
 }
 
 /** Efficacité moyenne de la tribu, pondérée par les gens de chaque campement. */
@@ -531,6 +561,7 @@ function refreshBands(state: GameState): void {
 export function cannotSplit(state: GameState, camp: Camp | undefined): string | null {
   if (!camp || camp.owner !== PLAYER) return 'Aucune bande choisie'
   if (camp.village) return 'Un village ne se scinde pas'
+  if (camp.convoy) return 'Un village en route ne se scinde pas'
   if ((camp.members ?? 0) < BAND_RULES.minSplit * 2)
     return `Il faut ${BAND_RULES.minSplit * 2} personnes dans la bande`
   return null
@@ -630,6 +661,9 @@ function restless(state: GameState, band: Camp): 'épuisées' | 'pauvres' | 'ser
 
 /** Envoie une bande vers un point par un chemin connu ; rend false s'il n'y en a pas. */
 function orderBand(state: GameState, band: Camp, x: number, y: number): boolean {
+  // Un peuple connaît toute la carte : une destination sur d'autres terres (une île en
+  // face) n'a aucun chemin, et le chercher parcourrait tout le continent pour rien.
+  if (band.owner !== PLAYER && !sameLand(state.world, band, { x, y })) return false
   const crossing = band.owner === PLAYER ? riverCrossCost(state) : RIVER_RULES.crossCost
   const route = findPath(
     state.world,
@@ -672,6 +706,11 @@ export function villageCount(state: GameState): number {
  * bande devient des colons : il lui faut assez de gens, ses vivres et un site libre.
  */
 function cannotSettle(state: GameState, camp: Camp): string | null {
+  // Un village en route a payé sa réinstallation au départ : il ne lui faut qu'un site libre.
+  if (camp.convoy)
+    return tooCloseToSettlement(state, camp.x, camp.y)
+      ? `Trop près d’un autre village (${VILLAGE_RULES.foundDistance} cases au moins)`
+      : null
   if ((camp.members ?? 0) < VILLAGE_RULES.minSettlers)
     return `Il faut ${VILLAGE_RULES.minSettlers} personnes pour fonder un village`
   if (larderOf(camp).food < VILLAGE_RULES.foodCost)
@@ -681,13 +720,91 @@ function cannotSettle(state: GameState, camp: Camp): string | null {
   return null
 }
 
-/** Un village, une cité ou un camp voisin se trouve trop près de ce point pour en fonder un. */
-function tooCloseToSettlement(state: GameState, x: number, y: number): boolean {
+/**
+ * Un village, une cité ou un camp voisin se trouve trop près de ce point pour en fonder un
+ * (`except` : le village qui déménage, qui ne se gêne pas lui-même).
+ */
+function tooCloseToSettlement(state: GameState, x: number, y: number, except?: Camp): boolean {
   return state.camps.some(
     (c) =>
+      c !== except &&
       (c.owner !== PLAYER || c.village) &&
       Math.hypot(c.x - x, c.y - y) < VILLAGE_RULES.foundDistance,
   )
+}
+
+/** Ce que coûte le déménagement de ce village : rations (et cuivre pour une cité). */
+export function relocationCost(camp: Camp): { food: number; copper: number } {
+  return {
+    food:
+      RELOCATION_RULES.foodBase + Math.ceil((camp.members ?? 0) * RELOCATION_RULES.foodPerPerson),
+    copper: camp.city ? RELOCATION_RULES.cityCopper : 0,
+  }
+}
+
+/**
+ * Pourquoi ce village ne peut pas déménager (vers ce point, s'il est donné), ou null. Sans
+ * destination, on ne regarde que le village et ses ressources : c'est ce qu'affiche le bouton.
+ */
+export function cannotRelocate(
+  state: GameState,
+  camp: Camp | undefined,
+  to?: { x: number; y: number },
+): string | null {
+  if (!camp || camp.owner !== PLAYER || !camp.village) return 'Aucun village choisi'
+  const cost = relocationCost(camp)
+  if (larderOf(camp).food < cost.food)
+    return `Il faut ${cost.food} rations dans la réserve du village`
+  if ((state.tribe.materials.cuivre ?? 0) < cost.copper) return `Il faut ${cost.copper} cuivre`
+  if (!to) return null
+  const { x, y } = to
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !inBounds(state.world, x, y))
+    return 'Destination hors du monde'
+  if (!knownPassable(state.world, state.fog, x, y)) return 'Destination infranchissable'
+  if (Math.hypot(x - camp.x, y - camp.y) > RELOCATION_RULES.reach)
+    return `Trop loin : ${RELOCATION_RULES.reach} cases au plus`
+  if (tooCloseToSettlement(state, x, y, camp))
+    return `Trop près d’un autre village (${VILLAGE_RULES.foundDistance} cases au moins)`
+  return null
+}
+
+/**
+ * Le village lève le camp : il rend les terres qui étaient les siennes (celles plus proches de
+ * lui que de tout autre village du joueur, hors zones des bandes) et devient un convoi.
+ */
+function abandonLands(state: GameState, village: Camp): void {
+  const { width } = state.world
+  const { owner } = state.territory
+  const others = state.camps.filter((c) => c.owner === PLAYER && c.village && c !== village)
+  const zones = new Set(state.bandCells)
+  for (let i = 0; i < owner.length; i++) {
+    if (owner[i] !== PLAYER || zones.has(i)) continue
+    const x = (i % width) + 0.5
+    const y = Math.floor(i / width) + 0.5
+    const mine = Math.hypot(x - village.x, y - village.y)
+    if (others.some((o) => Math.hypot(x - o.x, y - o.y) < mine)) continue
+    claim(state.territory, i % width, Math.floor(i / width), NO_OWNER)
+  }
+}
+
+/**
+ * Un campement s'installe en village là où il est : il ne marche plus, et sa zone de bande
+ * devient la terre du village, d'où il poussera. Un convoi redevient ce qu'il était (cité).
+ */
+function settle(state: GameState, site: Camp): void {
+  site.village = true
+  if (site.convoy === 'city') site.city = true
+  delete site.convoy
+  site.roaming = false
+  stopMover(site as Mover)
+  const { width } = state.world
+  const r = BAND_RULES.radius + 1
+  const near = (i: number) =>
+    Math.hypot((i % width) + 0.5 - site.x, Math.floor(i / width) + 0.5 - site.y) <= r
+  // Ces cellules deviennent terres du village : il pourra pousser depuis elles.
+  frontierOf(state.territory, PLAYER).push(...state.bandCells.filter(near))
+  state.bandCells = state.bandCells.filter((i) => !near(i))
+  refreshBands(state)
 }
 
 /** Pourquoi la tribu ne peut pas bâtir de village (sur ce campement), ou null. */
@@ -738,7 +855,9 @@ export function cannotBuildCity(state: GameState, campId?: number): string | nul
   const camp = citySite(state, campId)
   if (!camp)
     return campId === undefined ? 'Aucun village à changer en cité' : 'Aucun village choisi'
-  if (cityCount(state) >= maxCities(state))
+  // Une cité en route garde sa place : elle redevient cité à l'arrivée.
+  const moving = state.camps.filter((c) => c.owner === PLAYER && c.convoy === 'city').length
+  if (cityCount(state) + moving >= maxCities(state))
     return `Une cité pour ${CITY_RULES.peoplePerCity} habitants`
   if (larderOf(camp).food < CITY_RULES.foodCost)
     return `Il faut ${CITY_RULES.foodCost} rations dans la réserve du village`
@@ -867,6 +986,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     case 'setRoaming': {
       const band = bandOf(state, command.campId)
       if (!band) return { ok: false, reason: 'Aucune bande choisie' }
+      if (band.convoy && command.roaming)
+        return { ok: false, reason: 'Un village en route va où on l’envoie' }
       band.roaming = command.roaming
       return { ok: true }
     }
@@ -896,19 +1017,10 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       const reason = cannotBuildVillage(state, command.campId)
       if (reason) return { ok: false, reason }
       const site = villageSite(state, command.campId)!
-      larderOf(site).food -= VILLAGE_RULES.foodCost
-      // La bande s'installe : elle ne marche plus, et sa zone devient la terre du village.
-      site.village = true
-      site.roaming = false
-      stopMover(site as Mover)
-      const { width } = state.world
-      const r = BAND_RULES.radius + 1
-      const near = (i: number) =>
-        Math.hypot((i % width) + 0.5 - site.x, Math.floor(i / width) + 0.5 - site.y) <= r
-      // Ces cellules deviennent terres du village : il pourra pousser depuis elles.
-      frontierOf(state.territory, PLAYER).push(...state.bandCells.filter(near))
-      state.bandCells = state.bandCells.filter((i) => !near(i))
-      refreshBands(state)
+      // Un village en route a déjà payé sa réinstallation.
+      if (!site.convoy) larderOf(site).food -= VILLAGE_RULES.foodCost
+      else state.events.push({ type: 'relocated', campId: site.id, city: site.convoy === 'city' })
+      settle(state, site)
       return { ok: true }
     }
     case 'raiseColonists': {
@@ -931,6 +1043,28 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       colonists.roaming = false
       colonists.share = VILLAGE_RULES.colonists
       state.camps.push(colonists)
+      refreshBands(state)
+      return { ok: true }
+    }
+    case 'relocateVillage': {
+      const village = state.camps.find((c) => c.id === command.campId)
+      const to = { x: command.x, y: command.y }
+      const reason = cannotRelocate(state, village, to)
+      if (reason || !village) return { ok: false, reason: reason ?? 'Aucun village choisi' }
+      // Le chemin d'abord : rien n'est payé si aucun chemin connu n'y mène.
+      if (!orderBand(state, village, to.x, to.y)) {
+        stopMover(village as Mover)
+        return { ok: false, reason: 'Aucun chemin connu vers ce site' }
+      }
+      const cost = relocationCost(village)
+      larderOf(village).food -= cost.food
+      if (cost.copper > 0)
+        state.tribe.materials.cuivre = (state.tribe.materials.cuivre ?? 0) - cost.copper
+      abandonLands(state, village)
+      village.convoy = village.city ? 'city' : 'village'
+      village.village = false
+      village.city = false
+      village.roaming = false
       refreshBands(state)
       return { ok: true }
     }
@@ -980,6 +1114,7 @@ function marchBands(state: GameState, pace: number): boolean {
   const roads = 1 + inventionMean(state.inventions, 'routes') / 100
   const cross = riverCrossCost(state)
   let moved = false
+  const arrived: Camp[] = []
   for (const band of bandsOf(state)) {
     if (!band.target) continue
     const mover = band as Mover
@@ -987,8 +1122,17 @@ function marchBands(state: GameState, pace: number): boolean {
     const home = state.territory.owner[cellOf(state, band.x, band.y)] === PLAYER
     const speed = BAND_RULES.speed * (home ? pace * roads : pace)
     if (!moveAlong(mover, state.world, speed, cross)) replanBand(state, band)
+    else if (band.convoy && !band.target) arrived.push(band)
     state.inventions.walked++
     moved = true
+  }
+  // Un village en route arrivé à son site s'y réinstalle seul, si le site est encore libre ;
+  // sinon il attend qu'on le mène ailleurs (ou qu'on l'installe là où il est).
+  for (const convoy of arrived) {
+    if (cannotSettle(state, convoy)) continue
+    if (moved) refreshBands(state)
+    state.events.push({ type: 'relocated', campId: convoy.id, city: convoy.convoy === 'city' })
+    settle(state, convoy)
   }
   return moved
 }
@@ -1083,6 +1227,9 @@ function month(state: GameState): void {
   // Ce que la tribu a fait ce mois-ci nourrit ses pratiques, qui font avancer ses savoirs.
   tickPractice(state.inventions, practiceMeasures(state))
   state.inventions.walked = 0
+  // La pratique (ou, à défaut, la rumeur) révèle les savoirs encore secrets.
+  for (const { kind, way } of tickDiscoveries(state.inventions))
+    state.events.push({ type: 'discovered', invention: kind, way })
   advanceByPractice(state.inventions)
   const invented = tickInventions(
     state.inventions,
@@ -1889,8 +2036,9 @@ function storageBonus(state: GameState, camp: Camp): number {
   return (
     inventionMean(state.inventions, 'fumage') +
     inventionMean(state.inventions, 'poterie') +
-    (camp.village ? VILLAGE_RULES.storageMonths : 0) +
-    (camp.city ? CITY_RULES.storageMonths : 0) +
+    // Un village en route emporte ses greniers.
+    (camp.village || camp.convoy ? VILLAGE_RULES.storageMonths : 0) +
+    (camp.city || camp.convoy === 'city' ? CITY_RULES.storageMonths : 0) +
     wonderEffect(state, 'storageMonths')
   )
 }

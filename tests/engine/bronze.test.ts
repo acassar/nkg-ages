@@ -17,6 +17,7 @@ import { generateWorld } from '@/engine/world/generate'
 import { home } from '../home'
 
 const options = {
+  secrets: false,
   seed: 'bronze',
   randomStart: false,
   width: 192,

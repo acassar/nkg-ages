@@ -27,15 +27,23 @@ export {
   eraGate,
   eraReached,
   inventionStat,
+  isSecret,
   keyOf,
   knowledgeEra,
   nextCost,
   practiceFull,
   practiceLevel,
   practicedShare,
+  rumorMonthsLeft,
   workPerMonth,
 } from './inventions/inventions'
-export { DICE_RULES, PRACTICE_KINDS, PRACTICE_PACE, PRACTICE_RULES } from './content/practice'
+export {
+  DICE_RULES,
+  DISCOVERY_RULES,
+  PRACTICE_KINDS,
+  PRACTICE_PACE,
+  PRACTICE_RULES,
+} from './content/practice'
 export type { PracticeKind } from './content/practice'
 export { CAMP_RULES } from './content/camps'
 export { BAND_RULES } from './content/bands'
@@ -93,6 +101,8 @@ export {
   cannotBuildCity,
   maxCities,
   cityCount,
+  cannotRelocate,
+  relocationCost,
   inventionBoost,
   inventionDice,
   practiceMeasures,
@@ -118,7 +128,7 @@ export type { SeasonKind } from './content/seasons'
 export { seasonOf, seasonalYield, climateAmplitude, spoilage } from './climate/seasons'
 export { saveGame, loadGame, SAVE_VERSION } from './save/save'
 export type { SaveData } from './save/save'
-export { VILLAGE_RULES, FERTILITY } from './content/villages'
+export { VILLAGE_RULES, FERTILITY, RELOCATION_RULES } from './content/villages'
 export { RICHNESS_RULES } from './content/richness'
 export { YEAR_RULES } from './content/years'
 export { CITY_RULES } from './content/cities'

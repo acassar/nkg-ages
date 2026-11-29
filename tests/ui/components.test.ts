@@ -216,6 +216,39 @@ describe('écran de jeu', () => {
     expect(game.error).toMatch(/village/)
   })
 
+  it('« Déménager » attend un clic droit sur la carte, qui passe par le client', async () => {
+    const game = useGameStore()
+    await game.newGame({ seed: 'demenager', randomStart: false, width: 128, height: 64 })
+    const wrapper = mount(SelectionBar)
+    const camp = game.view!.camps.find((c) => c.mine)!
+    expect(wrapper.find('[data-testid=relocate]').exists()).toBe(false)
+    const village = {
+      ...camp,
+      village: true,
+      band: null,
+      relocation: { cost: '90 rations', blocked: null, reach: 30, spacing: 16, blockers: [] },
+    }
+    game.view = {
+      ...game.view!,
+      camps: game.view!.camps.map((c) => (c.id === camp.id ? village : c)),
+    }
+    game.selectCamp(camp.id)
+    await flushPromises()
+    await wrapper.find('[data-testid=relocate]').trigger('click')
+    expect(game.relocating).toBe(camp.id)
+    expect(wrapper.find('[data-testid=relocation-hint]').text()).toMatch(/Clic droit/)
+    expect(wrapper.find('[data-testid=relocate]').text()).toBe('Annuler')
+    // Le clic droit donne le site au moteur, qui refuse (ce n'est pas un village pour lui).
+    await game.moveSelectedTo(camp.x + 20, camp.y)
+    await flushPromises()
+    expect(game.relocating).toBeNull()
+    expect(game.error).toMatch(/village/)
+    // Choisir un autre campement annule aussi l'attente.
+    game.startRelocation(camp.id)
+    game.selectCamp(null)
+    expect(game.relocating).toBeNull()
+  })
+
   it('un clic sur un campement le choisit : on voit ce qu’il peut devenir', async () => {
     const game = useGameStore()
     await game.newGame({ seed: 'camp-choisi', randomStart: false, width: 128, height: 64 })
@@ -296,7 +329,13 @@ describe('écran de jeu', () => {
 
   it('la planche des savoirs lance une invention, puis en met en file', async () => {
     const game = useGameStore()
-    await game.newGame({ seed: 'inventer', randomStart: false, width: 128, height: 64 })
+    await game.newGame({
+      seed: 'inventer',
+      randomStart: false,
+      width: 128,
+      height: 64,
+      secrets: false,
+    })
     const panel = mount(InventionsPanel)
     const plate = mount(TreePlate)
     expect(plate.find('[data-testid=tree]').exists()).toBe(false)
