@@ -646,6 +646,7 @@ function inventionViews(state: GameState): InventionView[] {
       practice: rules.practice
         ? {
             name: PRACTICE_RULES[rules.practice].name,
+            short: PRACTICE_RULES[rules.practice].short,
             level: practiceLevel(inv, rules.practice),
             full: practiceFull(inv, kind),
           }

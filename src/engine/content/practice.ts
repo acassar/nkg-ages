@@ -21,6 +21,8 @@ export type PracticeKind =
 export interface PracticeRules {
   /** Nom de l'activité, pour l'arbre (« Chasser »). */
   name: string
+  /** Indice court sous un savoir secret de la planche (« pêcher »). */
+  short: string
   /** Mesure du mois qui fait une pratique pleine (unité selon l'activité). */
   full: number
   /** Mesure sous laquelle la pratique est nulle (0 par défaut). */
@@ -33,27 +35,32 @@ export interface PracticeRules {
  */
 export const PRACTICE_RULES: Readonly<Record<PracticeKind, PracticeRules>> = {
   // Part des gens partis chasser ce mois-ci (on ne chasse pas tous les mois).
-  chasse: { name: 'Chasser', full: 0.06 },
+  chasse: { name: 'Chasser', short: 'chasser', full: 0.06 },
   // Rations cueillies par personne.
-  cueillette: { name: 'Cueillir', full: 1 },
+  cueillette: { name: 'Cueillir', short: 'cueillir', full: 1 },
   // Part de la nourriture des terres tenues qui vient de l'eau (pêcheries comprises).
-  peche: { name: 'Pêcher', full: 0.25 },
+  peche: { name: 'Pêcher', short: 'pêcher', full: 0.25 },
   // Part des terres tenues au bord d'un fleuve (argile des berges, eau des champs).
-  fleuve: { name: 'Vivre au bord d’un fleuve', full: 0.3 },
+  fleuve: { name: 'Vivre au bord d’un fleuve', short: 'bord d’un fleuve', full: 0.3 },
   // Silex tiré par mois des gisements tenus.
-  silex: { name: 'Tenir un gisement de silex', full: 1 },
+  silex: { name: 'Tenir un gisement de silex', short: 'silex', full: 1 },
   // Part des semaines où les bandes marchent.
-  marche: { name: 'Migrer', full: 0.3 },
+  marche: { name: 'Migrer', short: 'migrer', full: 0.3 },
   // Troupeaux en vue des campements.
-  troupeaux: { name: 'Suivre des troupeaux', full: 2 },
+  troupeaux: { name: 'Suivre des troupeaux', short: 'troupeaux', full: 2 },
   // Fertilité moyenne des terres tenues (les limons des fleuves surtout).
-  fertile: { name: 'Cueillir sur des terres fertiles', from: 0.6, full: 1.1 },
+  fertile: {
+    name: 'Cueillir sur des terres fertiles',
+    short: 'terres fertiles',
+    from: 0.6,
+    full: 1.1,
+  },
   // Part des terres tenues en collines ou en montagnes.
-  relief: { name: 'Tenir des collines', full: 0.2 },
+  relief: { name: 'Tenir des collines', short: 'collines', full: 0.2 },
   // Cuivre et étain tirés par mois des gisements tenus.
-  metal: { name: 'Tenir cuivre et étain', full: 0.5 },
+  metal: { name: 'Tenir cuivre et étain', short: 'cuivre et étain', full: 0.5 },
   // Villages tenus : leurs récoltes, leurs comptes, leurs chemins.
-  villages: { name: 'Vivre en villages', full: 3 },
+  villages: { name: 'Vivre en villages', short: 'villages', full: 3 },
 }
 
 export const PRACTICE_KINDS = Object.keys(PRACTICE_RULES) as PracticeKind[]

@@ -267,7 +267,7 @@
         },
         {
           "title": "Savoirs secrets : révélés par la pratique, ou par la rumeur",
-          "status": "doing"
+          "status": "done"
         },
         {
           "title": "Historique des informations : journal daté, clic pour revoir le lieu",
@@ -311,6 +311,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-29",
+      "text": "É1 : savoirs secrets sur la planche. Un savoir pas encore entrevu y garde sa place, hachuré, avec un « ? » et le geste qui le révélera (pêcher, bord d'un fleuve, cuivre et étain…) ; sa fiche cache nom, effet, coût et rang, et dit où en est la pratique et quand la rumeur l'apportera"
+    },
     {
       "date": "2026-11-29",
       "text": "É1 : planche des savoirs plus jolie et plus directe. Un clic montre un savoir, un second le relâche, un double-clic le cherche ; un savoir à prérequis se cherche avec eux (savoir clé et palier d'ère compris), étapes numérotées sur la planche, et si la file de 3 ne suffit pas, seul le début part. Chaque branche a sa couleur (bande, liseré, liens), un savoir possible maintenant ressort, les autres disent combien d'étapes leur manquent ; la fiche du savoir devient une carte (effet, prérequis en pastilles, coût, pratique, rang, action)"

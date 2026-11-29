@@ -445,6 +445,26 @@ describe('écran de jeu', () => {
     expect(plate.find('[data-testid=tree-path] li.later').exists()).toBe(true)
     plate.unmount()
   })
+
+  it('planche : un savoir secret montre « ? » et son indice, sa fiche dit comment le découvrir', async () => {
+    const game = useGameStore()
+    await game.newGame({ seed: 'secrets', randomStart: false, width: 128, height: 64 })
+    game.toggleTree(true)
+    const plate = mount(TreePlate)
+    const harpon = plate.find('[data-testid=tree-harpon]')
+    expect(harpon.attributes('data-state')).toBe('secret')
+    expect(harpon.find('.name').text()).toBe('?')
+    expect(harpon.find('.sub').text()).toBe('pêcher')
+    expect(plate.find('[data-testid=tree-feu]').attributes('data-state')).not.toBe('secret')
+    await harpon.trigger('click')
+    const detail = plate.find('[data-testid=tree-detail]')
+    expect(detail.find('h3').text()).toBe('Savoir secret')
+    expect(plate.find('[data-testid=tree-discover]').text()).toContain('Pêcher')
+    expect(detail.text()).not.toContain('Harpon')
+    expect(plate.find('[data-testid=tree-dice]').exists()).toBe(false)
+    expect(plate.find('[data-testid=tree-action]').attributes('disabled')).toBeDefined()
+    plate.unmount()
+  })
 })
 
 describe('filtres de carte', () => {
