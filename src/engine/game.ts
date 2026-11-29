@@ -18,7 +18,14 @@ import {
   type Seat,
   type TerritoryState,
 } from './territory/territory'
-import { findPath, knownPassable, pathBlocked, type Knowledge } from './units/path'
+import {
+  findPath,
+  knownPassable,
+  landRegions,
+  pathBlocked,
+  sameLand,
+  type Knowledge,
+} from './units/path'
 import { frontierTarget } from './units/explore'
 import { CAMP_RULES } from './content/camps'
 import { BAND_RULES } from './content/bands'
@@ -331,6 +338,8 @@ export function createGame(options: NewGameOptions): GameState {
   ensureNearStart(state.deposits, world, owner, PLAYER, site, createRng(`depart:${world.seed}`))
   ensureWithinReach(state.deposits, world, site, createRng(`metaux:${world.seed}`))
   placePeoples(state, site, options.peoples ?? PEOPLE_RULES.count)
+  // Les peuples en ont besoin pour leurs migrations : calculées avec le monde, pas en plein mois.
+  if (state.peoples.length > 0) landRegions(world)
   updateFog(state.fog, viewersOf(state))
   return state
 }
@@ -644,6 +653,9 @@ function restless(state: GameState, band: Camp): 'épuisées' | 'pauvres' | 'ser
 
 /** Envoie une bande vers un point par un chemin connu ; rend false s'il n'y en a pas. */
 function orderBand(state: GameState, band: Camp, x: number, y: number): boolean {
+  // Un peuple connaît toute la carte : une destination sur d'autres terres (une île en
+  // face) n'a aucun chemin, et le chercher parcourrait tout le continent pour rien.
+  if (band.owner !== PLAYER && !sameLand(state.world, band, { x, y })) return false
   const crossing = band.owner === PLAYER ? riverCrossCost(state) : RIVER_RULES.crossCost
   const route = findPath(
     state.world,

@@ -678,15 +678,9 @@ describe('scénarios', () => {
     expect(play()).toBe(play())
   })
 
-  // Garde-fou contre une régression grossière seulement : ce test tourne sous couverture v8,
-  // en parallèle des autres fichiers. Le budget réel (2 ms) est vérifié par `pnpm bench`.
-  it('un tick reste rapide sur le monde complet', () => {
-    const g = createGame({ seed: 'perf', randomStart: false })
-    const t0 = performance.now()
-    for (let i = 0; i < 500; i++) step(g)
-    const perTick = (performance.now() - t0) / 500
-    expect(perTick).toBeLessThan(10)
-  }, 30_000) // Création du monde complet et 500 pas : sous couverture en CI, plus que les 5 s par défaut.
+  // La rapidité du moteur ne se mesure pas ici : sous couverture v8 et en parallèle des
+  // autres fichiers, un tick coûte dix fois plus et le chiffre dépend de la machine.
+  // `pnpm bench` la vérifie hors couverture (scénario « monde complet, 500 mois »).
 })
 
 /** Première cellule de terre qui satisfait `ok`, en partant du camp. */

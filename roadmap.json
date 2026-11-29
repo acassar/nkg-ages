@@ -266,7 +266,11 @@
           "status": "todo"
         },
         {
-          "title": "Diplomatie utile, sons",
+          "title": "Sons des événements importants, réglage du volume",
+          "status": "done"
+        },
+        {
+          "title": "Diplomatie utile",
           "status": "todo"
         }
       ]
@@ -302,6 +306,14 @@
     {
       "date": "2026-11-29",
       "text": "É1 : savoirs secrets (moteur). Un savoir lié à une pratique reste caché tant que la tribu ne l'a pas un peu exercée (pas de harpon sans avoir pêché, pas de lance sans avoir chassé) ; le feu et les savoirs clés restent visibles. Faute de pratique, la rumeur l'apporte 20 ans après ses prérequis : aucune partie ne reste bloquée sans cuivre ni fleuve. Chaque découverte est annoncée ; option « Savoirs secrets » à l'écran de départ. Sonde 24×60 : écriture à 35,7 ans contre 35,6, ordres de recherche plus variés (10 sur 24 contre 6)"
+    },
+    {
+      "date": "2026-11-29",
+      "text": "Jouabilité : les événements importants se font entendre (invention, ère, victoire, famine, raid, rencontre d'un peuple, bande trop grande, terres épuisées…) ; sons synthétisés sans fichier, un seul à la fois, jamais en rafale ; bouton muet et volume dans la barre du haut, gardés d'une séance à l'autre"
+    },
+    {
+      "date": "2026-11-29",
+      "text": "É1 : moteur plus léger et garde de rapidité fiable. Le test « un tick reste rapide » quittait la couverture v8 (coût ×10, il échouait au hasard en CI) : la mesure passe dans pnpm bench, avec un scénario « partie laissée à elle-même, 500 mois » (budget 3 ms par mois, pire mois 15 ms). Un peuple ne cherche plus de chemin vers d'autres terres (une île en face) : il le sait d'emblée. Les cellules du joueur se lisent quatre à la fois. Mois ordinaire : 0,7 → 0,5 ms"
     },
     {
       "date": "2026-11-29",
