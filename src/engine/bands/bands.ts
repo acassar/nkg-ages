@@ -21,11 +21,26 @@ export function createAbundance(size: number): Float32Array {
   return new Float32Array(size).fill(1)
 }
 
-/** Cellules du joueur, dans l'ordre de la grille. */
+/**
+ * Cellules du joueur, dans l'ordre de la grille. Appelée chaque mois sur toute la carte :
+ * la grille est lue par mots de 4 cellules, et un mot nul (4 cellules sans maître, presque
+ * toute la carte) est sauté d'un coup. Quatre fois moins de lectures, même résultat.
+ */
 export function playerCells(territory: TerritoryState): number[] {
   const { owner } = territory
   const out: number[] = []
-  for (let i = 0; i < owner.length; i++) if (owner[i] === PLAYER) out.push(i)
+  // Une vue décalée dans son tampon ne se lit pas par mots : on la lit case par case.
+  const words = owner.byteOffset % 4 === 0 ? Math.floor(owner.length / 4) : 0
+  const packed = words > 0 ? new Uint32Array(owner.buffer, owner.byteOffset, words) : owner
+  for (let w = 0; w < words; w++) {
+    if (packed[w] === NO_OWNER) continue
+    const i = w * 4
+    if (owner[i] === PLAYER) out.push(i)
+    if (owner[i + 1] === PLAYER) out.push(i + 1)
+    if (owner[i + 2] === PLAYER) out.push(i + 2)
+    if (owner[i + 3] === PLAYER) out.push(i + 3)
+  }
+  for (let i = words * 4; i < owner.length; i++) if (owner[i] === PLAYER) out.push(i)
   return out
 }
 

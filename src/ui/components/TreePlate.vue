@@ -98,6 +98,7 @@ function onDoubleClick(kind: string) {
 function subOf(inv: InventionView): string {
   if (inv.queued !== null) return `en file (${inv.queued})`
   if (inv.rank) return 'fait'
+  if (inv.secret || inv.path.blocked) return inv.key ? 'savoir clé' : ''
   const before = inv.path.steps.length - 1
   if (before > 0) return `${before} avant${inv.key ? ' · clé' : ''}`
   return inv.key ? 'savoir clé' : ''

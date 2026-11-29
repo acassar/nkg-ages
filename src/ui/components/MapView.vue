@@ -70,6 +70,7 @@ function loop(now: number) {
       herds: game.view.herds,
       camps: game.view.camps,
       selectedCamp: game.selectedCamp,
+      relocating: game.relocating,
     })
     benchSample(performance.now() - t0, now)
     dirty = false
@@ -106,6 +107,7 @@ function onKey(event: KeyboardEvent, down: boolean) {
   if (intent.kind === 'speed') void game.setSpeed(intent.speed)
   if (intent.kind === 'tree') game.toggleTree()
   if (intent.kind === 'filter') game.setMapFilter(nextFilter(game.mapFilter))
+  if (intent.kind === 'cancel') game.startRelocation(null)
 }
 
 // Souris : glisser pour déplacer la carte, molette pour zoomer,
@@ -187,7 +189,7 @@ function updateCursor(p: { x: number; y: number }) {
 /** La bande choisie (elle attend une destination), ou null. */
 function selectedBandId(): number | null {
   const camp = game.view?.camps.find((c) => c.id === game.selectedCamp)
-  return camp?.band ? camp.id : null
+  return camp?.band || (camp && camp.id === game.relocating) ? camp.id : null
 }
 
 /** Rendement de la cellule sous le pointeur, si un filtre est choisi et la cellule connue. */
@@ -253,6 +255,12 @@ function onWheel(event: WheelEvent) {
   camera = zoomAt(camera, worldSize(), p.x, p.y, Math.exp(-event.deltaY * 0.0015))
   dirty = true
 }
+
+// Le choix d'un nouveau site se dessine sur la carte (portée, villages trop proches).
+watch(
+  () => game.relocating,
+  () => (dirty = true),
+)
 
 watch(
   () => game.mapFilter,

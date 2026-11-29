@@ -47,6 +47,8 @@ export const useGameStore = defineStore('game', () => {
   const focus = shallowRef<{ x: number; y: number; n: number } | null>(null)
   /** Campement choisi d’un clic (pour le déplacer, le scinder, le faire grandir), ou null. */
   const selectedCamp = ref<number | null>(null)
+  /** Village qui attend son nouveau site (clic droit sur la carte), ou null. */
+  const relocating = ref<number | null>(null)
   /** Planche des savoirs ouverte (affichage seulement). */
   const treeOpen = ref(false)
   /** Filtre de carte choisi (affichage seulement). */
@@ -211,10 +213,24 @@ export const useGameStore = defineStore('game', () => {
   /** Choisit un campement (null : plus aucun). */
   function selectCamp(id: number | null) {
     selectedCamp.value = id
+    if (id !== relocating.value) relocating.value = null
   }
 
-  /** Envoie la bande choisie vers ce point. */
-  function moveSelectedTo(x: number, y: number) {
+  /** Le village choisi attend son nouveau site (ou n'attend plus, avec false). */
+  function startRelocation(campId: number | null) {
+    relocating.value = campId
+  }
+
+  /**
+   * Envoie la bande choisie vers ce point ; si le village choisi attend son nouveau site,
+   * c'est ce point qu'on lui donne (le moteur dit s'il convient).
+   */
+  async function moveSelectedTo(x: number, y: number) {
+    const id = relocating.value
+    if (id !== null && id === selectedCamp.value) {
+      relocating.value = null
+      return send({ type: 'relocateVillage', campId: id, x, y })
+    }
     const band = selectedBand()
     if (band) return send({ type: 'moveCamp', campId: band.id, x, y })
   }
@@ -230,6 +246,7 @@ export const useGameStore = defineStore('game', () => {
     world.value = null
     view.value = null
     selectedCamp.value = null
+    relocating.value = null
     treeOpen.value = false
     report(null)
   }
@@ -248,6 +265,8 @@ export const useGameStore = defineStore('game', () => {
     loading,
     focus,
     selectedCamp,
+    relocating,
+    startRelocation,
     treeOpen,
     mapFilter,
     setMapFilter,

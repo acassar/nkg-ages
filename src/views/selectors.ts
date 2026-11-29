@@ -9,6 +9,9 @@ import {
   RELATION_RULES,
   cannotBuildVillage,
   cannotRaiseColonists,
+  cannotRelocate,
+  relocationCost,
+  RELOCATION_RULES,
   villageCount,
   VILLAGE_RULES,
   RICHNESS_RULES,
@@ -21,9 +24,12 @@ import {
   practiceFull,
   practiceLevel,
   practicedShare,
+  isSecret,
+  rumorMonthsLeft,
   rankOdds,
   PRACTICE_RULES,
   DICE_RULES,
+  DISCOVERY_RULES,
   RANKS,
   CITY_RULES,
   WONDER_RULES,
@@ -85,6 +91,7 @@ import {
   unionRect,
 } from '@/engine'
 import { alertsOf } from './alerts'
+import { cuesOf } from './sounds'
 import {
   BIOME_IDS,
   type BandView,
@@ -148,6 +155,7 @@ function bandView(state: GameState, camp: Camp): BandView | null {
     roaming: camp.roaming === true,
     splitBlocked: cannotSplit(state, camp),
     settlers: state.inventions.ranks.agriculture !== undefined,
+    convoy: camp.convoy ?? null,
     radius: BAND_RULES.radius,
   }
 }
@@ -199,6 +207,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         members: c.owner === PLAYER ? (c.members ?? 0) : null,
         band: bandView(state, c),
         colonists: colonistsOf(state, c),
+        relocation: relocationOf(state, c),
         larder: larderView(state, c),
       })),
     fog: patchOf(state.fog.cells, state.world.width, full ? whole : state.fog.dirty),
@@ -208,6 +217,7 @@ export function buildGameView(state: GameState, full = false): GameView {
     ),
     abundance: abundancePatch(state, full ? whole : state.abundanceDirty),
     notices: state.events.map((e) => noticeOf(state, e)),
+    cues: cuesOf(state.events),
     tribe: tribeView(state),
     deposits: depositViews(state),
     wonders: state.wonders
@@ -298,6 +308,10 @@ function noticeOf(state: GameState, event: GameEvent): string {
   switch (event.type) {
     case 'bandGaveUp':
       return 'La bande s’arrête : aucun chemin connu assez court ne mène à sa destination.'
+    case 'relocated':
+      return event.city
+        ? 'La cité s’est réinstallée sur son nouveau site : ses terres vont repousser.'
+        : 'Le village s’est réinstallé sur son nouveau site : ses terres vont repousser.'
     case 'victory':
       return `Victoire : la tribu a atteint l'objectif du ${FIRST_ERA.name.toLowerCase()}.`
     case 'defeat':
@@ -309,6 +323,14 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'eraReached': {
       const era = ERAS.find((e) => e.id === event.era)!
       return `Nouvelle ère : la tribu entre ${eraWith(era, 'dans')}, de nouveaux savoirs s’ouvrent.`
+    }
+    case 'discovered': {
+      const rules = INVENTION_RULES[event.invention]
+      const why =
+        event.way === 'pratique'
+          ? `à force de ${PRACTICE_RULES[rules.practice!].name.toLowerCase()}, la tribu l’entrevoit`
+          : 'la rumeur finit par l’apporter'
+      return `Savoir découvert : ${rules.name} (${why}). Il peut désormais être cherché.`
     }
     case 'invented': {
       const rules = INVENTION_RULES[event.invention]
@@ -436,9 +458,30 @@ function colonistsOf(state: GameState, camp: Camp): CampView['colonists'] {
   }
 }
 
+/** Déménagement possible de ce village du joueur, ou null pour une bande ou un voisin. */
+function relocationOf(state: GameState, camp: Camp): CampView['relocation'] {
+  if (camp.owner !== PLAYER || !camp.village) return null
+  const cost = relocationCost(camp)
+  return {
+    cost:
+      cost.copper > 0 ? `${cost.food} rations et ${cost.copper} cuivre` : `${cost.food} rations`,
+    blocked: cannotRelocate(state, camp),
+    reach: RELOCATION_RULES.reach,
+    spacing: VILLAGE_RULES.foundDistance,
+    blockers: state.camps
+      .filter(
+        (c) => c !== camp && (c.owner === PLAYER ? c.village === true : known(state, c.x, c.y)),
+      )
+      .map((c) => ({ x: c.x, y: c.y })),
+  }
+}
+
 /** Ce que devient ce campement du joueur s'il grandit : village, puis cité. */
 function upgradeOf(state: GameState, camp: Camp): CampView['upgrade'] {
   if (camp.owner !== PLAYER || camp.city) return null
+  // Un village en route se réinstalle sans payer : il l'a fait au départ.
+  if (camp.convoy)
+    return { to: 'village', cost: 'déjà payé', blocked: cannotBuildVillage(state, camp.id) }
   if (!camp.village)
     return {
       to: 'village',
@@ -573,10 +616,14 @@ function inventionViews(state: GameState): InventionView[] {
     const stat = inventionStat(inv, kind)
     const cost = nextCost(inv, kind)
     const current = inv.current?.kind === kind ? inv.current : null
+    // Un savoir secret ne livre ni son nom ni son effet : seulement le geste qui le révélera.
+    const secret = isSecret(inv, kind)
     return {
       kind,
-      name: rules.name,
-      description: rules.description,
+      name: secret ? 'Savoir secret' : rules.name,
+      description: secret
+        ? 'Votre tribu ne sait pas encore ce qu’elle pourrait inventer ici.'
+        : rules.description,
       rank: inv.ranks[kind] ?? null,
       stat: stat ? `${rules.stat} ${formatStat(stat, rules.unit)}` : null,
       progress: current ? Math.min(1, current.progress / current.work) : null,
@@ -604,6 +651,9 @@ function inventionViews(state: GameState): InventionView[] {
           }
         : null,
       practiced: current || inv.ranks[kind] ? 0 : practicedShare(inv, kind),
+      secret,
+      discoverAt: DISCOVERY_RULES.practiceLevel,
+      rumorMonths: rumorMonthsLeft(inv, kind),
       ...diceOf(state, kind),
       path: planPath(inv, kind, state.tribe.materials),
     }

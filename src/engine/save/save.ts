@@ -19,7 +19,7 @@ import {
   type People,
   type PlayerTribe,
 } from '../game'
-import type { InventionsState } from '../inventions/inventions'
+import { allDiscovered, type InventionsState } from '../inventions/inventions'
 import type { Deposit } from '../resources/deposits'
 import { createLarder, type TribeState } from '../tribe/tribe'
 
@@ -57,8 +57,13 @@ export interface SaveData {
   /** Cellules tenues par les zones des bandes (absentes d'avant les bandes). */
   bandCells?: number[]
   /** La file de recherches et les pratiques sont absentes des sauvegardes d'avant elles. */
-  inventions: Omit<InventionsState, 'queue' | 'practice' | 'practiced' | 'walked'> &
-    Partial<Pick<InventionsState, 'queue' | 'practice' | 'practiced' | 'walked'>>
+  inventions: Omit<
+    InventionsState,
+    'queue' | 'practice' | 'practiced' | 'walked' | 'discovered' | 'rumor'
+  > &
+    Partial<
+      Pick<InventionsState, 'queue' | 'practice' | 'practiced' | 'walked' | 'discovered' | 'rumor'>
+    >
   outcome: Outcome | null
   nextId: number
   fog: { cells: number[]; version: number; pass: number; lastViewed: Rect[] }
@@ -207,6 +212,10 @@ export function loadGame(data: SaveData): GameState {
     practice: copy(data.inventions.practice ?? {}),
     practiced: copy(data.inventions.practiced ?? {}),
     walked: data.inventions.walked ?? 0,
+    // Avant les savoirs secrets, tout l'arbre était visible : on ne cache rien à une partie
+    // déjà commencée.
+    discovered: copy(data.inventions.discovered ?? allDiscovered()),
+    rumor: copy(data.inventions.rumor ?? {}),
   }
   // Avant la métallurgie, le bronze s'inventait sans elle : on la donne à qui a le bronze.
   const ranks = state.inventions.ranks

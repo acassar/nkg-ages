@@ -36,7 +36,9 @@ export function alertsOf(state: GameState): AlertView[] {
   // Chaque campement vit de sa réserve : c'est lui qu'on montre quand elle s'épuise.
   const mine = state.camps.filter((c) => c.owner === PLAYER)
   const nameOf = (c: (typeof mine)[number]) =>
-    mine.length === 1 ? 'La tribu' : `${c.village ? 'Village' : 'Bande'} de ${c.members ?? 0}`
+    mine.length === 1
+      ? 'La tribu'
+      : `${c.village ? 'Village' : c.convoy ? 'Village en route' : 'Bande'} de ${c.members ?? 0}`
   for (const camp of mine) {
     const larder = larderOf(camp)
     if (larder.starvingMonths > 0) {

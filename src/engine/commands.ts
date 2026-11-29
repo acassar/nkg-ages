@@ -36,6 +36,11 @@ export type Command =
   | { type: 'buildVillage'; campId?: number }
   /** Un village (ou une cité) lève des colons, qui partent fonder un village plus loin. */
   | { type: 'raiseColonists'; campId: number }
+  /**
+   * Un village (ou une cité) mal placé déménage vers ce point : il paie au départ, abandonne
+   * ses terres, marche comme une bande et se réinstalle seul à l'arrivée.
+   */
+  | { type: 'relocateVillage'; campId: number; x: number; y: number }
   /** Fait d'un village une cité (le plus ancien, si aucun n'est donné). */
   | { type: 'buildCity'; campId?: number }
 
