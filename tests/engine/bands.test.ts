@@ -7,6 +7,7 @@ import {
   depletedCells,
   exploit,
   forageAround,
+  playerCells,
   refreshZones,
 } from '@/engine/bands/bands'
 import { BAND_RULES } from '@/engine/content/bands'
@@ -150,6 +151,29 @@ describe('épuisement des terres', () => {
     const free = forageAround(world, weights, abundance, 4.5, 4.5, 3, owner)
     expect(free.offered).toBeLessThan(all.offered * 0.7)
     expect(free.mean).toBe(1)
+  })
+})
+
+describe('cellules du joueur', () => {
+  it('trouve les mêmes cellules qu’une lecture case par case, quelle que soit la grille (fast-check)', () => {
+    // La grille est lue par mots de 4 : longueurs non multiples de 4 et vue décalée comprises.
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom(NO_OWNER, NO_OWNER, NO_OWNER, PLAYER, PLAYER + 1), {
+          maxLength: 70,
+        }),
+        fc.integer({ min: 0, max: 3 }),
+        (cells, shift) => {
+          const buffer = new Uint8Array(cells.length + shift)
+          buffer.set(cells, shift)
+          const owner = buffer.subarray(shift)
+          const territory = { ...createTerritory(1, Math.max(1, cells.length)), owner }
+          const expected = cells.flatMap((o, i) => (o === PLAYER ? [i] : []))
+          expect(playerCells(territory)).toEqual(expected)
+        },
+      ),
+      { numRuns: 300 },
+    )
   })
 })
 

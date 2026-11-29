@@ -305,6 +305,10 @@
     },
     {
       "date": "2026-11-29",
+      "text": "É1 : moteur plus léger et garde de rapidité fiable. Le test « un tick reste rapide » quittait la couverture v8 (coût ×10, il échouait au hasard en CI) : la mesure passe dans pnpm bench, avec un scénario « partie laissée à elle-même, 500 mois » (budget 3 ms par mois, pire mois 15 ms). Un peuple ne cherche plus de chemin vers d'autres terres (une île en face) : il le sait d'emblée. Les cellules du joueur se lisent quatre à la fois. Mois ordinaire : 0,7 → 0,5 ms"
+    },
+    {
+      "date": "2026-11-29",
       "text": "É1 : correctif. Un village ne pousse plus depuis la zone d'une bande : des colons en route lui laissaient des taches de territoire tout le long de leur chemin. Les terres d'un village restent d'un seul tenant ; à la fondation, la zone de la bande devient sa terre et il pousse depuis elle"
     },
     {
