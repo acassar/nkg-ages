@@ -11,6 +11,11 @@ import { branchInk, layoutTree, nodeState, TREE_LAYOUT as L } from '../tree'
  * cherche, prérequis compris. Tout passe par le client (commandes `inventPath` et `unqueue`).
  */
 const game = useGameStore()
+/** Mouvement réduit demandé par le système : les bandes de la recherche restent immobiles. */
+const reducedMotion =
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const selected = ref<string | null>(null)
 
 const inventions = computed(() => game.view?.inventions ?? [])
@@ -57,6 +62,7 @@ const action = computed(() => {
   const inv = chosen.value
   if (!inv || inv.progress !== null || inv.rank === 'S') return null
   if (inv.queued !== null) return 'Retirer de la file'
+  if (inv.secret) return 'Encore secret'
   const before = inv.path.steps.length - 1
   if (before > 0) return `Chercher avec ${before} prérequis`
   if (busy.value) return 'Mettre en file'
@@ -86,12 +92,26 @@ function onClick(kind: string, event?: MouseEvent) {
   selected.value = selected.value === kind ? null : kind
 }
 
-/** Double-clic : choisit le savoir et le cherche (jamais de retrait de file par mégarde). */
+/**
+ * Clic ailleurs sur la planche (hors d'un savoir, de la fiche et des boutons) : relâche le
+ * savoir choisi.
+ */
+function onPlateClick(event: MouseEvent) {
+  const target = event.target as Element | null
+  if (target?.closest('.node, .detail, button')) return
+  selected.value = null
+}
+
+/**
+ * Double-clic : choisit le savoir et en fait la nouvelle recherche. La file actuelle est
+ * remplacée par son chemin ; la recherche en cours continue. Rien sur un savoir en cours ou
+ * déjà en file (pas de retrait par mégarde). Le moteur refuse ce qui ne se peut pas.
+ */
 function onDoubleClick(kind: string) {
   selected.value = kind
   const inv = byKind.value.get(kind)
-  if (!inv || inv.queued !== null || inv.progress !== null || inv.path.blocked) return
-  void game.inventPath(kind)
+  if (!inv || inv.queued !== null || inv.progress !== null || inv.secret) return
+  void game.inventPath(kind, true)
 }
 
 /**
@@ -156,12 +176,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       aria-modal="true"
       aria-label="Arbre des savoirs"
       data-testid="tree"
+      @click="onPlateClick"
     >
       <header class="top">
         <h2>Arbre des savoirs</h2>
         <p class="soft">
-          Clic : voir un savoir · second clic : le relâcher · double-clic : le chercher, prérequis
-          compris. File : {{ queued }} / {{ tree.queueSize }}.
+          Clic : voir un savoir · second clic ou clic dans le vide : le relâcher · double-clic : en
+          faire la nouvelle recherche, prérequis compris (la file est remplacée). File :
+          {{ queued }} / {{ tree.queueSize }}.
         </p>
         <ul class="legend" aria-label="Légende">
           <li><span class="swatch s-open" />possible maintenant</li>
@@ -181,6 +203,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           aria-label="Savoirs, par ère et par branche"
         >
           <defs>
+            <!-- Bandes bleues qui défilent sur le savoir en cours (et, plus pâles, sur la file). -->
+            <pattern
+              id="busy-stripes"
+              width="16"
+              height="16"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(-35)"
+            >
+              <rect width="7" height="16" class="busy-band" />
+              <animateTransform
+                v-if="!reducedMotion"
+                attributeName="patternTransform"
+                type="translate"
+                additive="sum"
+                from="0 0"
+                to="16 0"
+                dur="1.1s"
+                repeatCount="indefinite"
+              />
+            </pattern>
             <!-- Hachures des savoirs secrets : un pli scellé sur le parchemin. -->
             <pattern
               id="secret-hatch"
@@ -297,6 +339,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               rx="7"
             />
             <rect class="box" x="0" y="0" :width="L.nodeWidth" :height="L.nodeHeight" rx="5" />
+            <rect
+              v-if="
+                byKind.get(node.kind)!.progress !== null || byKind.get(node.kind)!.queued !== null
+              "
+              class="busy"
+              x="0"
+              y="0"
+              :width="L.nodeWidth"
+              :height="L.nodeHeight"
+              rx="5"
+              :data-testid="`tree-busy-${node.kind}`"
+            />
             <path
               class="stripe"
               :d="`M6,0 V${L.nodeHeight} H5 A5,5 0 0 1 0,${L.nodeHeight - 5} V5 A5,5 0 0 1 5,0 Z`"
@@ -325,7 +379,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             </text>
             <rect
               v-if="
-                byKind.get(node.kind)!.progress === null && byKind.get(node.kind)!.practiced > 0
+                byKind.get(node.kind)!.progress === null &&
+                !byKind.get(node.kind)!.secret &&
+                byKind.get(node.kind)!.practiced > 0
               "
               class="head"
               x="12"
@@ -493,7 +549,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               <p v-else-if="busy" class="soft">
                 Après la recherche en cours (les matériaux sont pris au lancement).
               </p>
-              <p class="hint">ou double-clic sur le savoir</p>
+              <p class="hint">
+                Double-clic sur le savoir : nouvelle recherche, la file actuelle est remplacée.
+              </p>
             </template>
           </div>
         </template>
@@ -745,6 +803,19 @@ svg {
 .node.done .box {
   fill: color-mix(in srgb, currentColor 16%, var(--paper));
 }
+.node .busy {
+  fill: url(#busy-stripes);
+  pointer-events: none;
+}
+.node.current .busy {
+  opacity: 0.32;
+}
+.node.queued .busy {
+  opacity: 0.13;
+}
+.busy-band {
+  fill: #2e6a99;
+}
 .node.current .box,
 .node.queued .box {
   stroke: var(--ink-red);
@@ -789,7 +860,10 @@ svg {
   grid-template-columns: minmax(220px, 1.2fr) minmax(240px, 1.5fr) minmax(200px, 1fr);
   gap: 6px 24px;
   align-items: start;
-  min-height: 112px;
+  /* Hauteur fixe : choisir un savoir ne doit pas faire bouger la planche (le double-clic
+     tomberait à côté). */
+  height: 180px;
+  overflow-y: auto;
   padding: 10px 14px 10px 18px;
   border: 1px solid var(--paper-edge);
   border-left: 5px solid var(--branch);

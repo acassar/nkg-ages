@@ -478,7 +478,10 @@ export function planPath(
   state: InventionsState,
   kind: InventionKind,
   stock: Partial<Record<ResourceKind, number>>,
+  /** Nouvelle recherche : la file actuelle serait vidée d'abord (la recherche en cours reste). */
+  replace = false,
 ): { steps: InventionKind[]; fits: number; blocked: string | null } {
+  if (replace) state = { ...state, queue: [] }
   const steps = pathTo(state, kind)
   if (isSecret(state, kind)) return { steps, fits: 0, blocked: SECRET_BLOCK }
   // Un prérequis encore secret arrête le chemin (la vue ne nomme pas les savoirs secrets).
@@ -506,14 +509,18 @@ export function planPath(
 /**
  * Cherche un savoir avec ses prérequis : lance la première étape s'il n'y a pas de recherche
  * en cours, met les suivantes en file tant qu'il y a de la place. À n'appeler que si
- * `planPath` ne rend pas de blocage. Rend les savoirs lancés ou mis en file.
+ * `planPath` ne rend pas de blocage. Avec `replace`, la file actuelle est d'abord vidée : la
+ * recherche en cours continue (son travail n'est pas perdu), la nouvelle passe juste après.
+ * Rend les savoirs lancés ou mis en file.
  */
 export function followPath(
   state: InventionsState,
   kind: InventionKind,
   stock: Partial<Record<ResourceKind, number>>,
+  replace = false,
 ): InventionKind[] {
-  const { steps, fits } = planPath(state, kind, stock)
+  const { steps, fits } = planPath(state, kind, stock, replace)
+  if (replace) state.queue = []
   const taken = steps.slice(0, fits)
   for (const step of taken) {
     if (!state.current) startInvention(state, step, stock)

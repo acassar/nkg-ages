@@ -19,7 +19,15 @@ export type Command =
    * de son ère) passent d'abord. La première étape est lancée s'il n'y a pas de recherche en
    * cours ; les suivantes vont en file tant qu'il y a de la place.
    */
-  | { type: 'inventPath'; invention: InventionKind }
+  | {
+      type: 'inventPath'
+      invention: InventionKind
+      /**
+       * Nouvelle recherche : la file actuelle est vidée d'abord. La recherche en cours continue
+       * (son travail n'est pas perdu) ; le chemin passe juste après elle.
+       */
+      replace?: boolean
+    }
   /** Retire une invention de la file (et celles qui en dépendaient). */
   | { type: 'unqueue'; invention: InventionKind }
   /** Une bande du joueur part vers ce point, avec ses gens. */
