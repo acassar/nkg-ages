@@ -141,6 +141,8 @@ export interface GameView {
   abundance: GridPatch | null
   /** Messages pour le joueur, nés depuis la vue précédente (déjà rédigés). */
   notices: string[]
+  /** Sons des événements nés depuis la vue précédente (sans doublon). */
+  cues: SoundCue[]
   tribe: TribeView
   /** Gisements découverts par le joueur (hors brouillard inconnu). */
   deposits: DepositView[]
@@ -193,6 +195,24 @@ export interface PeopleView {
   /** Ce qui aigrit la relation en ce moment, ou null (« Campements trop proches des leurs »). */
   tension: string | null
 }
+
+/**
+ * Sons du jeu : ce qui mérite d'être entendu. Le moteur ne joue rien, il dit seulement
+ * ce qui vient d'arriver ; le lecteur de sons choisit quoi faire entendre.
+ */
+export const SOUND_CUES = [
+  'victoire',
+  'defaite',
+  'ere',
+  'invention',
+  'danger',
+  'coupDuSort',
+  'rencontre',
+  'succes',
+  'aubaine',
+  'avertissement',
+] as const
+export type SoundCue = (typeof SOUND_CUES)[number]
 
 export interface AlertView {
   /** Identifiant stable d'une vue à l'autre (« famine », « raids-2 »). */
@@ -254,6 +274,15 @@ export interface InventionView {
   practice: { name: string; level: number; full: boolean } | null
   /** Part du travail déjà faite par la pratique, avant le lancement (0 à 0,5). */
   practiced: number
+  /**
+   * Savoir encore secret : son nom et son effet sont cachés (`name` vaut « Savoir secret »),
+   * seule sa pratique sert d'indice. Une fois découvert, il le reste.
+   */
+  secret: boolean
+  /** Niveau de pratique qui le révélera (0 à 1). */
+  discoverAt: number
+  /** Mois avant que la rumeur l'apporte, ou null s'il n'est pas encore à portée. */
+  rumorMonths: number | null
   /** Dés du prochain tirage du rang (on garde le meilleur), et ce qui les donne. */
   dice: number
   diceReasons: string[]

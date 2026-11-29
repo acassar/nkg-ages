@@ -34,7 +34,12 @@ describe("frontières de l'architecture", () => {
   it('une violation est bien détectée', async () => {
     const { rules } = await violations(fileURLToPath(new URL('./fixtures/archi', import.meta.url)))
     expect(rules).toEqual(
-      expect.arrayContaining(['interface-sans-moteur', 'rendu-sans-moteur', 'moteur-pur']),
+      expect.arrayContaining([
+        'interface-sans-moteur',
+        'rendu-sans-moteur',
+        'son-sans-moteur',
+        'moteur-pur',
+      ]),
     )
   }, 30000)
 })

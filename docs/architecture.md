@@ -8,6 +8,7 @@ jeu et affiche les vues que celui-ci lui renvoie. Seul le moteur applique les r�
  ┌───────────────────────────────────────────────────────────────────┐
  │ ui/        Vue : panneaux, saisie. Aucune règle de jeu.           │
  │ render/    MapRenderer (WebGL2) : dessine des vues.               │
+ │ audio/     Sons synthétisés (WebAudio) : fait entendre des vues.  │
  ├───────────────────────────────────────────────────────────────────┤
  │ client/    GameClient : send(commande), subscribe(vue)            │
  ├───────────────────────────────────────────────────────────────────┤
@@ -24,6 +25,7 @@ jeu et affiche les vues que celui-ci lui renvoie. Seul le moteur applique les r�
 - `views/` ne dépend que du moteur. `views/types.ts` est le contrat public des vues.
 - `host/` et `client/` ignorent l'interface et le rendu.
 - `render/` n'importe que `views/types.ts` : jamais le moteur, l'hôte ni le client.
+- `audio/` de même : il ne connaît que `views/types.ts` (les sons à jouer, les alertes).
 - `ui/` passe par `client/` (et `views/types.ts`) : jamais le moteur, l'hôte ni les sélecteurs.
 - Pas de dépendance circulaire.
 

@@ -302,6 +302,64 @@ export function pathBlocked(
   return false
 }
 
+/**
+ * Terres d'un seul tenant : chaque cellule franchissable reçoit le numéro de son bloc
+ * (voisines droites franchissables, la règle de `findPath`, qui ne coupe pas les coins),
+ * l'eau reçoit -1. Calculé une fois par monde, qui ne change pas. Sert à qui connaît toute
+ * la carte : deux points de blocs différents n'ont aucun chemin, inutile de le chercher.
+ */
+export function landRegions(world: World): Int32Array {
+  let labels = regionsOf.get(world)
+  if (labels) return labels
+  const { width, height, biome } = world
+  labels = new Int32Array(width * height).fill(-1)
+  const stack = new Int32Array(width * height)
+  let next = 0
+  for (let seed = 0; seed < labels.length; seed++) {
+    if (labels[seed] !== -1 || BIOME_COST[biome[seed]!] === Infinity) continue
+    labels[seed] = next
+    let top = 0
+    stack[top++] = seed
+    while (top > 0) {
+      const c = stack[--top]!
+      const cx = c % width
+      for (let k = 0; k < 4; k++) {
+        const nx = cx + DX[k]!
+        const ny = (c - cx) / width + DY[k]!
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+        const n = ny * width + nx
+        if (labels[n] !== -1 || BIOME_COST[biome[n]!] === Infinity) continue
+        labels[n] = next
+        stack[top++] = n
+      }
+    }
+    next++
+  }
+  regionsOf.set(world, labels)
+  return labels
+}
+
+const regionsOf = new WeakMap<World, Int32Array>()
+
+/**
+ * Un chemin peut-il exister de `from` à `to`, sur la carte entière ? Faux seulement si les
+ * deux sont sur des terres séparées par l'eau (ou si la destination est dans l'eau). Un point
+ * de départ dans l'eau (une unité peut s'y trouver) ne permet pas de conclure : vrai.
+ */
+export function sameLand(world: World, from: Point, to: Point): boolean {
+  const sx = Math.floor(from.x)
+  const sy = Math.floor(from.y)
+  const tx = Math.floor(to.x)
+  const ty = Math.floor(to.y)
+  if (!inBounds(world, tx, ty)) return false
+  const labels = landRegions(world)
+  const goal = labels[ty * world.width + tx]!
+  if (goal === -1) return false
+  if (!inBounds(world, sx, sy)) return true
+  const start = labels[sy * world.width + sx]!
+  return start === -1 || start === goal
+}
+
 interface SearchBuffers {
   g: Float64Array
   came: Int32Array

@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { cssColor, inkOn, RANK_COLORS } from '@/render'
 import { useGameStore } from '../stores/game'
+import { useSoundStore } from '../stores/sound'
 import AlertsPanel from './AlertsPanel.vue'
 import GoalsPanel from './GoalsPanel.vue'
 import HintBox from './HintBox.vue'
@@ -22,6 +23,15 @@ function onHidden() {
 }
 onMounted(() => document.addEventListener('visibilitychange', onHidden))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onHidden))
+
+// Les événements importants se font entendre (le son n'écoute que les vues).
+const sound = useSoundStore()
+let stopSound: (() => void) | null = null
+onMounted(() => {
+  sound.restart()
+  stopSound = game.onView((view) => sound.hear(view))
+})
+onBeforeUnmount(() => stopSound?.())
 
 defineProps<{ benchmark?: boolean }>()
 

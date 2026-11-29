@@ -18,7 +18,14 @@ import {
   type Seat,
   type TerritoryState,
 } from './territory/territory'
-import { findPath, knownPassable, pathBlocked, type Knowledge } from './units/path'
+import {
+  findPath,
+  knownPassable,
+  landRegions,
+  pathBlocked,
+  sameLand,
+  type Knowledge,
+} from './units/path'
 import { frontierTarget } from './units/explore'
 import { CAMP_RULES } from './content/camps'
 import { BAND_RULES } from './content/bands'
@@ -62,10 +69,13 @@ import {
   startInvention,
   startQueued,
   advanceByPractice,
+  allDiscovered,
   practiceFull,
   tickInventions,
+  tickDiscoveries,
   tickPractice,
   unqueueInvention,
+  type DiscoveryWay,
   type InventionsState,
 } from './inventions/inventions'
 import { rollStat } from './rarity/rarity'
@@ -115,6 +125,11 @@ export interface NewGameOptions {
   height?: number
   /** Faux : pas d'événements rares (scénarios d'essai, partie sans surprise). */
   rareEvents?: boolean
+  /**
+   * Faux : tout l'arbre des savoirs est visible dès le départ. Vrai (par défaut) : un savoir
+   * reste secret tant que la tribu n'a pas pratiqué ce qui le fait naître.
+   */
+  secrets?: boolean
   /** Nombre de peuples voisins au plus (par défaut PEOPLE_RULES.count ; 0 : la tribu est seule). */
   peoples?: number
 }
@@ -187,6 +202,8 @@ export type GameEvent =
   | { type: 'hunterKilled'; animal: AnimalKind }
   /** Une invention est achevée, avec le rang tiré (le meilleur rang est gardé). */
   | { type: 'invented'; invention: InventionKind; rank: Rank }
+  /** Un savoir secret se révèle, par la pratique de la tribu ou par la rumeur. */
+  | { type: 'discovered'; invention: InventionKind; way: DiscoveryWay }
   /** La tribu entre dans une ère en faisant son savoir clé. */
   | { type: 'eraReached'; era: EraId }
   /** L'objectif de l'ère est atteint. */
@@ -312,7 +329,10 @@ export function createGame(options: NewGameOptions): GameState {
     depleted: [],
     abundanceDirty: null,
     bandCells: [],
-    inventions: createInventions(),
+    inventions: {
+      ...createInventions(),
+      ...(options.secrets === false ? { discovered: allDiscovered() } : {}),
+    },
     outcome: null,
     nextId: 1,
     events: [],
@@ -325,6 +345,8 @@ export function createGame(options: NewGameOptions): GameState {
   ensureNearStart(state.deposits, world, owner, PLAYER, site, createRng(`depart:${world.seed}`))
   ensureWithinReach(state.deposits, world, site, createRng(`metaux:${world.seed}`))
   placePeoples(state, site, options.peoples ?? PEOPLE_RULES.count)
+  // Les peuples en ont besoin pour leurs migrations : calculées avec le monde, pas en plein mois.
+  if (state.peoples.length > 0) landRegions(world)
   updateFog(state.fog, viewersOf(state))
   return state
 }
@@ -640,6 +662,9 @@ function restless(state: GameState, band: Camp): 'épuisées' | 'pauvres' | 'ser
 
 /** Envoie une bande vers un point par un chemin connu ; rend false s'il n'y en a pas. */
 function orderBand(state: GameState, band: Camp, x: number, y: number): boolean {
+  // Un peuple connaît toute la carte : une destination sur d'autres terres (une île en
+  // face) n'a aucun chemin, et le chercher parcourrait tout le continent pour rien.
+  if (band.owner !== PLAYER && !sameLand(state.world, band, { x, y })) return false
   const crossing = band.owner === PLAYER ? riverCrossCost(state) : RIVER_RULES.crossCost
   const route = findPath(
     state.world,
@@ -1199,6 +1224,9 @@ function month(state: GameState): void {
   // Ce que la tribu a fait ce mois-ci nourrit ses pratiques, qui font avancer ses savoirs.
   tickPractice(state.inventions, practiceMeasures(state))
   state.inventions.walked = 0
+  // La pratique (ou, à défaut, la rumeur) révèle les savoirs encore secrets.
+  for (const { kind, way } of tickDiscoveries(state.inventions))
+    state.events.push({ type: 'discovered', invention: kind, way })
   advanceByPractice(state.inventions)
   const invented = tickInventions(
     state.inventions,

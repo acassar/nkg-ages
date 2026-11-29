@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { SPEED_VALUES } from '@/client'
 import { useGameStore } from '../stores/game'
+import { useSoundStore } from '../stores/sound'
 
 const game = useGameStore()
+const sound = useSoundStore()
 </script>
 
 <template>
@@ -102,11 +104,43 @@ const game = useGameStore()
         {{ speed }}
       </button>
     </div>
+    <div class="sound" role="group" aria-label="Son">
+      <button
+        class="ink-button"
+        :class="{ on: sound.muted }"
+        :aria-pressed="sound.muted"
+        data-testid="mute"
+        :title="sound.muted ? 'Rétablir le son' : 'Couper le son'"
+        @click="sound.toggleMute()"
+      >
+        {{ sound.muted || sound.volume === 0 ? '🔇' : '🔊' }}
+      </button>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="5"
+        aria-label="Volume"
+        data-testid="volume"
+        :title="`Volume : ${Math.round(sound.volume * 100)} %`"
+        :value="Math.round(sound.volume * 100)"
+        @input="sound.setVolume(Number(($event.target as HTMLInputElement).value) / 100)"
+      />
+    </div>
     <button class="ink-button quit" @click="game.quit()">Menu</button>
   </header>
 </template>
 
 <style scoped>
+.sound {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sound input {
+  width: 64px;
+  accent-color: var(--ink-soft);
+}
 .topbar {
   position: absolute;
   top: 10px;
