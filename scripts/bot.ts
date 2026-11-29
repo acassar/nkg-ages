@@ -6,6 +6,11 @@ import {
   applyCommand,
   cannotBuildCity,
   cannotBuildVillage,
+  cannotRaiseColonists,
+  FERTILITY,
+  PLAYER,
+  VILLAGE_RULES,
+  Visibility,
   BAND_RULES,
   bandsOf,
   cannotGift,
@@ -16,6 +21,7 @@ import {
   RELATION_RULES,
   type GameState,
 } from '../src/engine'
+import type { BiomeId } from '../src/engine/content/biomes'
 
 /** Réglages du joueur automatique. */
 export const BOT_RULES = {
@@ -63,16 +69,70 @@ function invent(state: GameState): void {
   }
 }
 
-/** Villages et cités dès qu'on le peut. */
+/**
+ * Villages et cités dès qu'on le peut ; un village assez grand lève des colons, que l'on
+ * mène vers la terre connue la plus fertile hors de portée des autres villages.
+ */
 function grow(state: GameState): void {
   if (cannotBuildCity(state) === null) applyCommand(state, { type: 'buildCity' })
-  if (cannotBuildVillage(state) === null) applyCommand(state, { type: 'buildVillage' })
+  // Une bande ne se fixe qu'avec de quoi tenir trois mois après avoir bâti : sinon le
+  // village naissant a faim jusqu'à sa première moisson.
+  for (const band of bandsOf(state)) {
+    const spare = (band.larder?.food ?? 0) - VILLAGE_RULES.foodCost
+    if (spare >= (band.members ?? 0) * 3 && cannotBuildVillage(state, band.id) === null)
+      applyCommand(state, { type: 'buildVillage', campId: band.id })
+  }
+  if (!state.inventions.ranks.agriculture) return
+  // Pas de nouveaux colons tant que d'autres cherchent encore où s'installer.
+  const waiting = bandsOf(state).length > 0
+  for (const village of state.camps.filter((c) => c.owner === PLAYER && c.village))
+    if (
+      !waiting &&
+      cannotRaiseColonists(state, village) === null &&
+      colonySite(state, village.x, village.y)
+    )
+      applyCommand(state, { type: 'raiseColonists', campId: village.id })
+  for (const band of bandsOf(state)) {
+    if (band.target || !/Trop près/.test(cannotBuildVillage(state, band.id) ?? '')) continue
+    const site = colonySite(state, band.x, band.y)
+    if (site) applyCommand(state, { type: 'moveCamp', campId: band.id, ...site })
+  }
+}
+
+/** Terre connue la plus fertile, à quelques jours de marche, assez loin de tout village. */
+function colonySite(state: GameState, x: number, y: number): { x: number; y: number } | null {
+  const { world } = state
+  const fixed = state.camps.filter((c) => c.owner !== PLAYER || c.village)
+  let best: { x: number; y: number } | null = null
+  let bestScore = 0
+  for (let d = 0; d < 5; d++)
+    for (let k = 0; k < 16; k++) {
+      const r = VILLAGE_RULES.foundDistance + 2 + d * 6
+      const a = (k / 16) * Math.PI * 2
+      const px = Math.floor(x + Math.cos(a) * r) + 0.5
+      const py = Math.floor(y + Math.sin(a) * r) + 0.5
+      if (px < 0 || py < 0 || px >= world.width || py >= world.height) continue
+      const i = Math.floor(py) * world.width + Math.floor(px)
+      if (state.fog.cells[i] === Visibility.Unknown) continue
+      const fertility = FERTILITY[world.biome[i] as BiomeId] ?? 0
+      if (fertility <= 0) continue
+      if (fixed.some((c) => Math.hypot(c.x - px, c.y - py) < VILLAGE_RULES.foundDistance + 1))
+        continue
+      const score = fertility - d * 0.1
+      if (score > bestScore) {
+        bestScore = score
+        best = { x: px, y: py }
+      }
+    }
+  return best
 }
 
 /** Les bandes migrent seules ; une bande qui dépasse sa taille idéale se scinde. */
 function bands(state: GameState): void {
   for (const band of bandsOf(state)) {
-    if (!band.roaming) applyCommand(state, { type: 'setRoaming', campId: band.id, roaming: true })
+    // Des colons (l'agriculture connue) vont où le joueur les mène : grow() s'en charge.
+    if (!band.roaming && !state.inventions.ranks.agriculture)
+      applyCommand(state, { type: 'setRoaming', campId: band.id, roaming: true })
     if ((band.members ?? 0) > BAND_RULES.comfortSize)
       applyCommand(state, { type: 'splitBand', campId: band.id })
   }

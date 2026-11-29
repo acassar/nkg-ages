@@ -8,7 +8,7 @@ import {
   moodOf,
   RELATION_RULES,
   cannotBuildVillage,
-  maxVillages,
+  cannotRaiseColonists,
   villageCount,
   VILLAGE_RULES,
   RICHNESS_RULES,
@@ -146,6 +146,7 @@ function bandView(state: GameState, camp: Camp): BandView | null {
     path: (camp.path ?? []).map((p) => ({ x: p.x, y: p.y })),
     roaming: camp.roaming === true,
     splitBlocked: cannotSplit(state, camp),
+    settlers: state.inventions.ranks.agriculture !== undefined,
     radius: BAND_RULES.radius,
   }
 }
@@ -196,6 +197,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         upgrade: upgradeOf(state, c),
         members: c.owner === PLAYER ? (c.members ?? 0) : null,
         band: bandView(state, c),
+        colonists: colonistsOf(state, c),
         larder: larderView(state, c),
       })),
     fog: patchOf(state.fog.cells, state.world.width, full ? whole : state.fog.dirty),
@@ -412,7 +414,7 @@ function tribeView(state: GameState): TribeView {
     bands: bandsOf(state).length,
     efficiency: tribeEfficiency(state),
     villages: villageCount(state),
-    maxVillages: maxVillages(state),
+    farming: state.inventions.ranks.agriculture !== undefined,
     villageCost: VILLAGE_RULES.foodCost,
     villageBlocked: cannotBuildVillage(state),
     cities: cityCount(state),
@@ -420,6 +422,16 @@ function tribeView(state: GameState): TribeView {
     cityCost: `${CITY_RULES.foodCost} rations et ${CITY_RULES.copperCost} cuivre`,
     cityBlocked: cannotBuildCity(state),
     crops: Math.round(larder.lastCrops),
+  }
+}
+
+/** Colons que ce village du joueur peut lever, ou null pour une bande ou un voisin. */
+function colonistsOf(state: GameState, camp: Camp): CampView['colonists'] {
+  if (camp.owner !== PLAYER || !camp.village) return null
+  return {
+    count: VILLAGE_RULES.colonists,
+    cost: `${VILLAGE_RULES.colonists} habitants et ${VILLAGE_RULES.colonistFood} rations`,
+    blocked: cannotRaiseColonists(state, camp),
   }
 }
 

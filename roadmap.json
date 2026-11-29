@@ -226,8 +226,8 @@
           "status": "todo"
         },
         {
-          "title": "Nouveaux villages après la sédentarisation",
-          "status": "todo"
+          "title": "Colons : nouveaux villages après la sédentarisation",
+          "status": "done"
         },
         {
           "title": "Pictogrammes plus grands, une couleur par ressource",
@@ -295,6 +295,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-28",
+      "text": "É1 : colons. Avec l'agriculture, les bandes deviennent des colons : le joueur les mène et chacune fonde un village (10 personnes et 80 rations, à 16 cases au moins d'un autre village). Plus de quota d'un village pour 40 habitants, qui retenait les bandes nomades 20 ans après l'agriculture (sonde). Un village de 60 habitants lève 20 colons avec 100 rations pour fonder plus loin ; il grandit seul autour de lui"
+    },
     {
       "date": "2026-11-28",
       "text": "É1 : les villages du joueur gagnent bien leurs 2 cellules par mois : les cellules mortes des zones des bandes, dans la frontière du joueur, épuisaient le plafond de tirages et volaient ≈ 28 % de leur croissance"

@@ -197,6 +197,7 @@ export const useGameStore = defineStore('game', () => {
   const trade = (people: number) => send({ type: 'trade', people })
 
   const splitBand = (campId: number) => send({ type: 'splitBand', campId })
+  const raiseColonists = (campId: number) => send({ type: 'raiseColonists', campId })
   const setRoaming = (campId: number, roaming: boolean) =>
     send({ type: 'setRoaming', campId, roaming })
 
@@ -266,6 +267,7 @@ export const useGameStore = defineStore('game', () => {
     gift,
     trade,
     splitBand,
+    raiseColonists,
     setRoaming,
     moveSelectedTo,
     focusOn,

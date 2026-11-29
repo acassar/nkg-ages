@@ -9,7 +9,7 @@ const camp = computed(
 )
 const campName = computed(() => {
   const c = camp.value
-  const name = c?.city ? 'Cité' : c?.village ? 'Village' : 'Bande'
+  const name = c?.city ? 'Cité' : c?.village ? 'Village' : c?.band?.settlers ? 'Colons' : 'Bande'
   return c?.members !== null && c?.members !== undefined ? `${name} de ${c.members}` : name
 })
 /** « efficacité 85 % · terres en baisse » : ce qui pèse sur la cueillette de la bande. */
@@ -47,7 +47,7 @@ const workState = computed(() => {
 })
 
 const upgradeLabel = computed(() =>
-  camp.value?.upgrade?.to === 'city' ? 'Faire une cité' : 'Faire un village',
+  camp.value?.upgrade?.to === 'city' ? 'Faire une cité' : 'Fonder un village',
 )
 
 function upgrade() {
@@ -105,6 +105,19 @@ function upgrade() {
         Migrer seule
       </button>
     </template>
+    <button
+      v-if="camp.colonists"
+      class="ink-button"
+      data-testid="raise-colonists"
+      :disabled="camp.colonists.blocked !== null"
+      :title="
+        camp.colonists.blocked ??
+        `Lever des colons (${camp.colonists.cost}) : ils partent fonder un village plus loin`
+      "
+      @click="game.raiseColonists(camp.id)"
+    >
+      Lever des colons
+    </button>
     <button
       v-if="camp.upgrade"
       class="ink-button"
