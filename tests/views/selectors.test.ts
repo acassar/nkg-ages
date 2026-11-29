@@ -13,6 +13,7 @@ import {
   patchOf,
 } from '@/views/selectors'
 import { home } from '../home'
+import { Visibility } from '@/engine/fog/fog'
 
 const game = () =>
   createGame({ seed: 'vues', randomStart: false, width: 128, height: 64, secrets: false })
@@ -392,5 +393,38 @@ describe('campements choisis', () => {
     })
     g.camps[0]!.city = true
     expect(buildGameView(g).camps[0]!.upgrade).toBeNull()
+  })
+})
+
+describe('mode spectateur', () => {
+  const options = { seed: 'spectateur', randomStart: false, width: 320, height: 160 }
+
+  it('montre toute la carte, les camps et les terres des voisins, avec leurs gens', () => {
+    const g = createGame({ ...options, spectator: true })
+    const view = buildGameView(g, true)
+    expect(view.fog!.data.every((v) => v === Visibility.Visible)).toBe(true)
+    const theirs = view.camps.filter((c) => !c.mine)
+    expect(theirs.length).toBe(g.peoples.length)
+    expect(theirs.every((c) => c.members !== null && c.members > 0)).toBe(true)
+    const owners = new Set(view.territory!.data)
+    for (const p of g.peoples) expect(owners.has(p.owner)).toBe(true)
+  })
+
+  it('ne change rien au moteur : même brouillard, même partie qu’un joueur normal', () => {
+    const a = createGame({ ...options, spectator: true })
+    const b = createGame(options)
+    for (let i = 0; i < 24; i++) {
+      buildGameView(a)
+      step(a)
+      step(b)
+    }
+    expect(a.fog.cells).toEqual(b.fog.cells)
+    expect(a.territory.owner).toEqual(b.territory.owner)
+    expect(a.tribe.population).toBe(b.tribe.population)
+  })
+
+  it('sans lui, les voisins restent cachés sous le brouillard', () => {
+    const view = buildGameView(createGame(options), true)
+    expect(view.camps.filter((c) => !c.mine)).toHaveLength(0)
   })
 })

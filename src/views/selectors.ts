@@ -204,13 +204,14 @@ export function buildGameView(state: GameState, full = false): GameView {
         city: c.city === true,
         people: state.peoples.find((p) => p.owner === c.owner)?.name ?? null,
         upgrade: upgradeOf(state, c),
-        members: c.owner === PLAYER ? (c.members ?? 0) : null,
+        // En mode spectateur, on voit aussi combien vivent dans les camps des voisins.
+        members: c.owner === PLAYER || state.options.spectator ? (c.members ?? 0) : null,
         band: bandView(state, c),
         colonists: colonistsOf(state, c),
         relocation: relocationOf(state, c),
         larder: larderView(state, c),
       })),
-    fog: patchOf(state.fog.cells, state.world.width, full ? whole : state.fog.dirty),
+    fog: patchOf(fogOf(state), state.world.width, full ? whole : state.fog.dirty),
     territory: territoryPatch(
       state,
       full ? whole : changed(state.territory.dirty, state.fog.dirty),
@@ -233,7 +234,7 @@ export function buildGameView(state: GameState, full = false): GameView {
     inventions: inventionViews(state),
     tree: treeView(state),
     herds: state.herds
-      .filter((h) => herdVisible(state, h))
+      .filter((h) => state.options.spectator === true || herdVisible(state, h))
       .map((h) => ({
         id: h.id,
         kind: h.kind,
@@ -497,7 +498,7 @@ function upgradeOf(state: GameState, camp: Camp): CampView['upgrade'] {
 
 /** Gisements que le joueur a déjà vus. */
 function depositViews(state: GameState): DepositView[] {
-  const { cells } = state.fog
+  const cells = fogOf(state)
   const { width } = state.world
   return state.deposits
     .filter((d) => cells[d.y * width + d.x] !== Visibility.Unknown && resourceKnown(state, d.kind))
@@ -521,7 +522,23 @@ function changed(a: Rect | null, b: Rect | null): Rect | null {
 /** Cellule déjà découverte par le joueur (vue ou déjà vue). */
 function known(state: GameState, x: number, y: number): boolean {
   const i = Math.floor(y) * state.world.width + Math.floor(x)
-  return state.fog.cells[i] !== Visibility.Unknown
+  return fogOf(state)[i] !== Visibility.Unknown
+}
+
+/**
+ * Brouillard que montre la vue. En mode spectateur (option de partie), toute la carte est en
+ * vue : le joueur voit vivre les peuples voisins. Le moteur, lui, garde le vrai brouillard,
+ * qui règle ce que sait la tribu : la partie se joue de la même façon.
+ */
+const spectatorFog = new WeakMap<GameState, Uint8Array>()
+function fogOf(state: GameState): Uint8Array {
+  if (!state.options.spectator) return state.fog.cells
+  let cells = spectatorFog.get(state)
+  if (!cells) {
+    cells = new Uint8Array(state.fog.cells.length).fill(Visibility.Visible)
+    spectatorFog.set(state, cells)
+  }
+  return cells
 }
 
 /**
@@ -532,7 +549,7 @@ function known(state: GameState, x: number, y: number): boolean {
 function territoryPatch(state: GameState, rect: Rect | null): GridPatch | null {
   const patch = patchOf(state.territory.owner, state.world.width, rect)
   if (!patch) return null
-  const { cells } = state.fog
+  const cells = fogOf(state)
   for (let y = 0; y < patch.h; y++) {
     for (let x = 0; x < patch.w; x++) {
       const k = y * patch.w + x
