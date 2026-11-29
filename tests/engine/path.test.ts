@@ -2,7 +2,14 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { Biome, isWater } from '@/engine/content/biomes'
 import { Visibility } from '@/engine/fog/fog'
-import { findPath, knownLineClear, pathBlocked, type Point } from '@/engine/units/path'
+import {
+  findPath,
+  knownLineClear,
+  landRegions,
+  pathBlocked,
+  sameLand,
+  type Point,
+} from '@/engine/units/path'
 import type { World } from '@/engine/world/world'
 
 /** Petit monde dessiné à la main : P plaine, M montagne, ~ eau. */
@@ -158,6 +165,38 @@ describe('chemins sur la carte connue', () => {
         },
       ),
       { numRuns: 300 },
+    )
+  })
+
+  it('sait sans chercher qu’une île n’a aucun chemin depuis le continent', () => {
+    const w = worldOf(['PPP~~PP', 'PPP~~PP', 'PPP~~PP'])
+    expect(sameLand(w, { x: 0.5, y: 0.5 }, { x: 2.5, y: 2.5 })).toBe(true)
+    expect(sameLand(w, { x: 0.5, y: 0.5 }, { x: 6.5, y: 1.5 })).toBe(false)
+    // Destination dans l'eau ou hors du monde : aucun chemin non plus.
+    expect(sameLand(w, { x: 0.5, y: 0.5 }, { x: 3.5, y: 1.5 })).toBe(false)
+    expect(sameLand(w, { x: 0.5, y: 0.5 }, { x: 9.5, y: 1.5 })).toBe(false)
+    // Une unité dans l'eau peut en sortir de tous côtés : on ne conclut pas.
+    expect(sameLand(w, { x: 3.5, y: 0.5 }, { x: 6.5, y: 1.5 })).toBe(true)
+    // Calculé une fois par monde.
+    expect(landRegions(w)).toBe(landRegions(w))
+  })
+
+  it('dit d’un trajet sur toute la carte connue ce qu’en dirait la recherche (fast-check)', () => {
+    const cell = fc.constantFrom('P', 'P', 'M', '~', '~')
+    fc.assert(
+      fc.property(
+        fc.array(fc.array(cell, { minLength: 8, maxLength: 8 }), { minLength: 6, maxLength: 6 }),
+        fc.integer({ min: 0, max: 47 }),
+        fc.integer({ min: 0, max: 47 }),
+        (rows, a, b) => {
+          const w = worldOf(rows.map((r) => r.join('')))
+          if (isWater(w.biome[a]!)) return
+          const from = { x: (a % 8) + 0.5, y: Math.floor(a / 8) + 0.5 }
+          const to = { x: (b % 8) + 0.5, y: Math.floor(b / 8) + 0.5 }
+          expect(sameLand(w, from, to)).toBe(findPath(w, known(w), from, to) !== null)
+        },
+      ),
+      { numRuns: 500 },
     )
   })
 
