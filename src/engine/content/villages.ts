@@ -8,8 +8,31 @@ import { Biome, type BiomeId } from './biomes'
 export const VILLAGE_RULES = {
   /** Rations dépensées pour bâtir un village (greniers, maisons). */
   foodCost: 80,
-  /** Un village pour tant d'habitants. */
-  peoplePerVillage: 40,
+  /**
+   * Gens qu'il faut au moins dans une bande pour qu'elle se fixe en village. Avec
+   * l'agriculture, chaque bande devient des colons : elle s'installe où le joueur la mène,
+   * sans quota pour toute la tribu (c'est ce quota qui retenait les bandes nomades 20 ans).
+   */
+  minSettlers: 10,
+  /**
+   * Un village se fonde à au moins tant de cellules de tout autre village, cité ou camp voisin :
+   * ses champs et son territoire ont besoin de place. Le village grandit ensuite seul autour de
+   * lui ; pour aller plus loin, il lève des colons.
+   */
+  foundDistance: 16,
+  /**
+   * Colons levés dans un village (diffusion du Néolithique : un village qui grandit envoie une
+   * partie des siens fonder plus loin). Ils emportent leurs vivres, de quoi bâtir et marcher.
+   */
+  colonists: 20,
+  colonistFood: 100,
+  /** Habitants qu'il faut au village pour lever des colons (il en garde au moins 40). */
+  colonistMinVillage: 60,
+  /**
+   * Mois de repas que le village doit garder pour ceux qui restent : sans cela, le départ
+   * des colons vidait sa réserve et le village avait faim jusqu'à la moisson (sonde).
+   */
+  colonistReserveMonths: 2,
   /** Portée du territoire en plus autour d'un village, en cellules. */
   reachBonus: 8,
   /** Mois de réserve en plus par village (greniers). */

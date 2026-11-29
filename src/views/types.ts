@@ -54,6 +54,11 @@ export interface CampView {
   members: number | null
   /** Bande nomade du joueur (pas un village) : sa marche et l'état de ses terres ; null sinon. */
   band: BandView | null
+  /**
+   * Village ou cité du joueur : les colons qu'il peut lever (combien, leur coût, ce qui l'en
+   * empêche) ; null pour une bande ou un voisin.
+   */
+  colonists: { count: number; cost: string; blocked: string | null } | null
   /** Réserve du campement du joueur (chacun vit de la sienne) ; null pour un voisin. */
   larder: LarderView | null
 }
@@ -92,6 +97,8 @@ export interface BandView {
   roaming: boolean
   /** Ce qui empêche de la scinder maintenant, ou null. */
   splitBlocked: string | null
+  /** Des colons (l'agriculture est connue) : leur but est de fonder un village. */
+  settlers: boolean
   /** Rayon de la zone qu'elle exploite, en cellules. */
   radius: number
 }
@@ -307,9 +314,12 @@ export interface TribeView {
   bands: number
   /** Efficacité moyenne de cueillette (1 : au mieux). */
   efficiency: number
-  /** Villages tenus, combien la population en permet, leur coût et ce qui bloque (ou null). */
+  /**
+   * Villages tenus, leur coût et ce qui bloque (ou null). `farming` : l'agriculture est connue,
+   * les bandes sont devenues des colons qui peuvent fonder des villages.
+   */
   villages: number
-  maxVillages: number
+  farming: boolean
   villageCost: number
   villageBlocked: string | null
   /** Cités tenues, combien la population en permet, leur coût (« 150 rations et 6 cuivre »). */

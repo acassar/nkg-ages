@@ -88,7 +88,7 @@ export {
   closeCamps,
   moodOf,
   cannotBuildVillage,
-  maxVillages,
+  cannotRaiseColonists,
   villageCount,
   cannotBuildCity,
   maxCities,

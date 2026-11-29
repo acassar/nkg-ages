@@ -4,15 +4,36 @@ import { VILLAGE_RULES } from '@/engine/content/villages'
 import {
   applyCommand,
   cannotBuildVillage,
+  cannotRaiseColonists,
   createGame,
   cropsOf,
   foodCapacity,
-  maxVillages,
   step,
   type GameState,
 } from '@/engine/game'
 import { PLAYER } from '@/engine/territory/territory'
 import { home } from '../home'
+import { createLarder } from '@/engine/tribe/tribe'
+import type { Camp } from '@/engine/game'
+
+/** Ajoute une bande de 12 colons du joueur, arrêtée là, avec 200 rations. */
+function pushBand(g: GameState, x: number, y: number): Camp {
+  const band: Camp = {
+    id: g.nextId++,
+    owner: PLAYER,
+    x,
+    y,
+    members: 12,
+    larder: createLarder(200),
+    target: null,
+    path: [],
+    plannedFog: 0,
+    patience: 0,
+  }
+  g.camps.push(band)
+  g.tribe.population += 12
+  return band
+}
 
 const options = { seed: 'village', randomStart: false, width: 192, height: 96, rareEvents: false }
 
@@ -20,31 +41,46 @@ const options = { seed: 'village', randomStart: false, width: 192, height: 96, r
 function farmers(): GameState {
   const g = createGame(options)
   g.inventions.ranks.agriculture = 'E'
-  g.tribe.population = VILLAGE_RULES.peoplePerVillage
+  g.tribe.population = 40
   home(g).food = 200
   return g
 }
 
 describe('villages', () => {
-  it('il faut l’agriculture, assez d’habitants et de vivres', () => {
+  it('il faut l’agriculture, assez de colons et de vivres', () => {
     const g = createGame(options)
     expect(cannotBuildVillage(g)).toBe("Il faut d'abord : Agriculture")
     g.inventions.ranks.agriculture = 'E'
-    expect(cannotBuildVillage(g)).toMatch(/habitants/)
-    g.tribe.population = VILLAGE_RULES.peoplePerVillage
+    g.camps[0]!.members = VILLAGE_RULES.minSettlers - 1
+    expect(cannotBuildVillage(g)).toMatch(/personnes/)
+    g.camps[0]!.members = VILLAGE_RULES.minSettlers
     home(g).food = VILLAGE_RULES.foodCost - 1
     expect(cannotBuildVillage(g)).toMatch(/rations/)
     home(g).food = VILLAGE_RULES.foodCost
     expect(cannotBuildVillage(g)).toBeNull()
   })
 
-  it('bâtir un village coûte des vivres, puis on n’en bâtit pas plus que la population ne permet', () => {
+  it('bâtir un village coûte des vivres ; il n’y a plus de bande à fixer ensuite', () => {
     const g = farmers()
     expect(applyCommand(g, { type: 'buildVillage' })).toEqual({ ok: true })
     expect(g.camps[0]!.village).toBe(true)
     expect(home(g).food).toBe(200 - VILLAGE_RULES.foodCost)
     expect(applyCommand(g, { type: 'buildVillage' })).toMatchObject({ ok: false })
-    expect(maxVillages(g)).toBe(1)
+  })
+
+  it('aucun quota pour la tribu : chaque bande de colons assez loin des villages se fixe', () => {
+    // C'est le quota d'un village pour 40 habitants qui retenait les bandes nomades 20 ans.
+    const g = farmers()
+    applyCommand(g, { type: 'buildVillage' })
+    const village = g.camps[0]!
+    const near = pushBand(g, village.x + VILLAGE_RULES.foundDistance - 1, village.y)
+    const far = pushBand(g, village.x, village.y + VILLAGE_RULES.foundDistance)
+    expect(cannotBuildVillage(g, near.id)).toMatch(/Trop près/)
+    expect(cannotBuildVillage(g, far.id)).toBeNull()
+    // Sans bande désignée, c'est la plus ancienne qui le peut qui se fixe.
+    expect(applyCommand(g, { type: 'buildVillage' })).toEqual({ ok: true })
+    expect(far.village).toBe(true)
+    expect(near.village).toBeFalsy()
   })
 
   it('un village agrandit la réserve', () => {
@@ -148,4 +184,81 @@ describe('vivres d’un village', () => {
     expect(VILLAGE_RULES.landYield).toBeGreaterThan(0)
     expect(VILLAGE_RULES.waterYield).toBeLessThanOrEqual(1)
   })
+})
+
+describe('colons', () => {
+  /** Un village de 80 habitants avec de quoi nourrir des colons. */
+  function bigVillage(): { g: GameState; village: Camp } {
+    const g = farmers()
+    applyCommand(g, { type: 'buildVillage' })
+    const village = g.camps[0]!
+    g.tribe.population = 80
+    village.members = 80
+    village.share = 80
+    home(g).food = 300
+    return { g, village }
+  }
+
+  it('il faut un village assez peuplé et assez de vivres', () => {
+    const { g, village } = bigVillage()
+    expect(cannotRaiseColonists(g, undefined)).toMatch(/village/)
+    village.members = VILLAGE_RULES.colonistMinVillage - 1
+    expect(cannotRaiseColonists(g, village)).toMatch(/habitants/)
+    village.members = 80
+    // Les vivres des colons, plus deux mois de repas pour les 60 qui restent.
+    home(g).food = VILLAGE_RULES.colonistFood + 60 * 2 - 1
+    expect(cannotRaiseColonists(g, village)).toMatch(/rations/)
+    home(g).food = 300
+    expect(cannotRaiseColonists(g, village)).toBeNull()
+    // Une bande ne lève pas de colons : elle en est déjà.
+    const band = pushBand(g, village.x, village.y + 30)
+    expect(cannotRaiseColonists(g, band)).toMatch(/village/)
+  })
+
+  it('les colons quittent le village avec leurs vivres, sans changer la population', () => {
+    const { g, village } = bigVillage()
+    expect(applyCommand(g, { type: 'raiseColonists', campId: village.id })).toEqual({ ok: true })
+    const colonists = g.camps.at(-1)!
+    expect(colonists.village).toBeFalsy()
+    expect(colonists.roaming).toBe(false)
+    expect(colonists.members).toBe(VILLAGE_RULES.colonists)
+    expect(village.members).toBe(80 - VILLAGE_RULES.colonists)
+    expect(g.tribe.population).toBe(80)
+    expect(colonists.larder!.food).toBe(VILLAGE_RULES.colonistFood)
+    expect(home(g).food).toBe(300 - VILLAGE_RULES.colonistFood)
+    // Trop près de leur village pour fonder sur place : il faut les mener plus loin.
+    expect(cannotBuildVillage(g, colonists.id)).toMatch(/Trop près/)
+    colonists.x = village.x
+    colonists.y = village.y + VILLAGE_RULES.foundDistance
+    expect(applyCommand(g, { type: 'buildVillage', campId: colonists.id })).toEqual({ ok: true })
+    expect(g.camps.filter((c) => c.owner === PLAYER && c.village)).toHaveLength(2)
+  })
+
+  it('les gens de la tribu ne changent pas, quels que soient les départs de colons', () => {
+    // Un seul monde, remis au village seul à chaque exécution : en générer un est trop lent.
+    const { g, village } = bigVillage()
+    const camps = [...g.camps]
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 200 }),
+        fc.integer({ min: 0, max: 800 }),
+        (extra, food) => {
+          g.camps = [...camps]
+          g.tribe.population = 80 + extra
+          village.members = 80 + extra
+          village.share = village.members
+          home(g).food = food
+          const before = g.tribe.population
+          const ok = applyCommand(g, { type: 'raiseColonists', campId: village.id }).ok
+          const people = g.camps
+            .filter((c) => c.owner === PLAYER)
+            .reduce((a, c) => a + c.members!, 0)
+          expect(people).toBe(before)
+          expect(ok).toBe(food >= VILLAGE_RULES.colonistFood + (60 + extra) * 2)
+          for (const c of g.camps) if (c.larder) expect(c.larder.food).toBeGreaterThanOrEqual(0)
+        },
+      ),
+      { numRuns: 40 },
+    )
+  }, 30_000)
 })

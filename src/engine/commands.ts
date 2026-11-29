@@ -26,8 +26,10 @@ export type Command =
   | { type: 'gift'; people: number }
   /** Échange du silex contre des vivres avec un peuple voisin. */
   | { type: 'trade'; people: number }
-  /** Fait d'un campement un village (le plus ancien qui ne l'est pas, sans `campId`). */
+  /** Fait d'une bande (de colons) un village : la plus ancienne qui le peut, sans `campId`. */
   | { type: 'buildVillage'; campId?: number }
+  /** Un village (ou une cité) lève des colons, qui partent fonder un village plus loin. */
+  | { type: 'raiseColonists'; campId: number }
   /** Fait d'un village une cité (le plus ancien, si aucun n'est donné). */
   | { type: 'buildCity'; campId?: number }
 
