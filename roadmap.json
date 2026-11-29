@@ -313,6 +313,10 @@
   "log": [
     {
       "date": "2026-11-29",
+      "text": "É1 : le mode spectateur est une partie jouée seulement par des IA. La tribu est jouée par le joueur automatique de la sonde (déplacé dans src/bot, partagé avec le bench), par des commandes, avant chaque mois ; option autopilot pour le bench. Une partie jouée par les IA ne s'arrête plus sur la victoire"
+    },
+    {
+      "date": "2026-11-29",
       "text": "É1 : planche des savoirs. Quand un double-clic remplace la file, un court message dit ce qui en est sorti (« File remplacée : Fumage retiré. »)"
     },
     {

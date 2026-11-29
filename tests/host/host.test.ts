@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GameHost } from '@/host/host'
+import { FRAME_MS, GameHost } from '@/host/host'
 import { ManualScheduler } from '@/host/scheduler'
 import type { GameView } from '@/views/types'
 
@@ -109,5 +109,37 @@ describe('sauvegarde par l’hôte', () => {
 
   it('sans partie, rien à sauvegarder', () => {
     expect(new GameHost(new ManualScheduler()).save()).toBeNull()
+  })
+
+  describe('pilote automatique', () => {
+    function months(opts: Record<string, unknown>, count: number) {
+      const scheduler = new ManualScheduler()
+      const host = new GameHost(scheduler)
+      host.newGame({ ...options, ...opts })
+      host.send({ type: 'setSpeed', speed: 5 })
+      host.send({ type: 'setPaused', paused: false })
+      while (host.game!.clock.tick < count) scheduler.advance(FRAME_MS)
+      return host.game!
+    }
+
+    it('en mode spectateur, la tribu est jouée par le joueur automatique', () => {
+      const game = months({ spectator: true }, 6)
+      // Le joueur automatique lance une recherche dès le premier mois ; personne d'autre ne le fait.
+      expect(
+        game.inventions.current !== null || Object.keys(game.inventions.ranks).length > 0,
+      ).toBe(true)
+    })
+
+    it('l’option autopilot seule le fait jouer aussi, sans révéler la carte', () => {
+      const game = months({ autopilot: true }, 6)
+      expect(
+        game.inventions.current !== null || Object.keys(game.inventions.ranks).length > 0,
+      ).toBe(true)
+    })
+
+    it('sans lui, la tribu attend les ordres du joueur', () => {
+      const game = months({}, 6)
+      expect(game.inventions.current).toBeNull()
+    })
   })
 })

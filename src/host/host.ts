@@ -12,6 +12,7 @@ import {
   type NewGameOptions,
   type SaveData,
 } from '@/engine'
+import { createBot, type Bot } from '@/bot/bot'
 import { buildGameView, buildWorldSnapshot } from '@/views/selectors'
 import type { GameView, WorldSnapshot } from '@/views/types'
 import { realScheduler, type Scheduler } from './scheduler'
@@ -25,6 +26,8 @@ export const FRAME_MS = 16
  */
 export class GameHost {
   private state: GameState | null = null
+  /** Joueur automatique de la tribu (pilote automatique, mode spectateur), ou null. */
+  private bot: Bot | null = null
   private carry = 0
   private last = 0
   private stop: (() => void) | null = null
@@ -51,6 +54,8 @@ export class GameHost {
   private start(state: GameState): { world: WorldSnapshot; view: GameView } {
     this.stop?.()
     this.state = state
+    const { autopilot, spectator, seed } = state.options
+    this.bot = autopilot || spectator ? createBot(seed) : null
     this.carry = 0
     const world = buildWorldSnapshot(state)
     const view = buildGameView(state, true)
@@ -81,6 +86,7 @@ export class GameHost {
     this.stop?.()
     this.stop = null
     this.state = null
+    this.bot = null
     this.listeners.clear()
   }
 
@@ -91,7 +97,11 @@ export class GameHost {
     const due = stepsDue(state.clock, now - this.last, this.carry)
     this.last = now
     this.carry = due.carry
-    for (let i = 0; i < due.steps; i++) advance(state)
+    for (let i = 0; i < due.steps; i++) {
+      // Le joueur automatique décide au début de chaque mois, comme dans la sonde.
+      if (this.bot && state.clock.step === 0) this.bot.play(state)
+      advance(state)
+    }
     if (due.steps > 0) this.publish()
   }
 

@@ -14,6 +14,7 @@ jeu et affiche les vues que celui-ci lui renvoie. Seul le moteur applique les r�
  ├───────────────────────────────────────────────────────────────────┤
  │ host/      Worker, horloge temps réel, publication des vues       │
  │ views/     Sélecteurs purs : état → modèles de vue                │
+ │ bot/       Joueur automatique : lit l'état, joue par commandes    │
  ├───────────────────────────────────────────────────────────────────┤
  │ engine/    TypeScript pur : état, systèmes, contenu en données    │
  └───────────────────────────────────────────────────────────────────┘
@@ -23,6 +24,8 @@ jeu et affiche les vues que celui-ci lui renvoie. Seul le moteur applique les r�
 
 - `engine/` n'importe rien hors de lui-même : ni Vue, ni DOM, ni les autres couches.
 - `views/` ne dépend que du moteur. `views/types.ts` est le contrat public des vues.
+- `bot/` ne dépend que du moteur et n'agit que par des commandes (`applyCommand`), comme
+  l'interface. L'hôte le fait jouer en pilote automatique (mode spectateur, bench) ; la sonde aussi.
 - `host/` et `client/` ignorent l'interface et le rendu.
 - `render/` n'importe que `views/types.ts` : jamais le moteur, l'hôte ni le client.
 - `audio/` de même : il ne connaît que `views/types.ts` (les sons à jouer, les alertes).
