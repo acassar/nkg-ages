@@ -190,6 +190,10 @@ export function loadGame(data: SaveData): GameState {
   if (data.peopleRng !== undefined) state.peopleRng = createRng(data.peopleRng)
   state.achievements = copy(data.achievements ?? {})
   state.camps = copy(data.camps)
+  // Une partie d'avant les peuples nomades : leurs camps étaient fixes, ils restent sédentaires.
+  for (const people of state.peoples)
+    if (people.settlesAt === undefined)
+      for (const camp of state.camps) if (camp.owner === people.owner) camp.village = true
   state.tribe = {
     population: data.tribe.population,
     materials: copy(data.tribe.materials ?? {}),

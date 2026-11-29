@@ -190,4 +190,19 @@ describe('sauvegarde', () => {
     expect(() => decodeRuns([0, 5], 4)).toThrow(/abîmée/)
     expect(() => decodeRuns([0, 3], 4)).toThrow(/abîmée/)
   })
+
+  it('une partie d’avant les peuples nomades garde leurs camps fixes, sédentaires', () => {
+    const g = createGame({ seed: 'ancienne', randomStart: false, width: 160, height: 96 })
+    const data = JSON.parse(JSON.stringify(saveGame(g)))
+    for (const p of data.peoples) {
+      delete p.settlesAt
+      delete p.zone
+    }
+    for (const c of data.camps) if (c.owner !== PLAYER) delete c.village
+    const loaded = loadGame(data)
+    expect(loaded.peoples.length).toBeGreaterThan(0)
+    for (const c of loaded.camps.filter((c) => c.owner !== PLAYER)) expect(c.village).toBe(true)
+    step(loaded)
+    for (const p of loaded.peoples) expect(p.settlesAt ?? 0).toBe(0)
+  })
 })

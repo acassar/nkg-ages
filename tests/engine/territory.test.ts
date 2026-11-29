@@ -117,6 +117,10 @@ describe('territoire', () => {
       growTerritory(territory, world, [seat], rng, 2)
       expect(territory.ownedCount - before).toBe(2)
     }
+    // Purgée de ses cellules mortes et doublons, la frontière ne garde que des cellules tenues.
+    const frontier = territory.frontiers[PLAYER]!
+    expect(new Set(frontier).size).toBe(frontier.length)
+    expect(frontier.every((i) => territory.owner[i] === PLAYER)).toBe(true)
   })
 
   it('vide sa frontière une fois la portée remplie', () => {

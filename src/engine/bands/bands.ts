@@ -103,7 +103,7 @@ export function exploit(
 /**
  * Abondance moyenne autour d'un point (cellules de terre dans le rayon), pondérée par la
  * richesse : 1 pour des terres intactes. Rend aussi la richesse offerte (somme pondérée).
- * Avec `owner`, les terres d'un autre peuple ne comptent pas : la bande ne peut y cueillir.
+ * Avec `owner`, les terres d'un autre peuple que `self` ne comptent pas : la bande ne peut y cueillir.
  */
 export function forageAround(
   world: World,
@@ -113,6 +113,8 @@ export function forageAround(
   y: number,
   radius: number,
   owner?: Uint8Array,
+  /** Le peuple qui cueille : ses terres et les terres libres comptent. */
+  self: number = PLAYER,
 ): { mean: number; offered: number } {
   let total = 0
   let offered = 0
@@ -132,7 +134,7 @@ export function forageAround(
       if (dx * dx + dy * dy > r2) continue
       const i = cy * world.width + cx
       if (isWater(world.biome[i]!)) continue
-      if (owner && owner[i] !== NO_OWNER && owner[i] !== PLAYER) continue
+      if (owner && owner[i] !== NO_OWNER && owner[i] !== self) continue
       total += weights[i]!
       offered += weights[i]! * abundance[i]!
     }
@@ -147,8 +149,15 @@ const NEIGHBORS = [
   [0, -1],
 ] as const
 
-/** Cellules de terre reliées au point, dans le rayon, libres ou déjà au joueur. */
-function zoneOf(world: World, territory: TerritoryState, x: number, y: number, radius: number) {
+/** Cellules de terre reliées au point, dans le rayon, libres ou déjà à `self`. */
+function zoneOf(
+  world: World,
+  territory: TerritoryState,
+  x: number,
+  y: number,
+  radius: number,
+  self: number,
+) {
   const { width, height } = world
   const sx = Math.floor(x)
   const sy = Math.floor(y)
@@ -160,7 +169,7 @@ function zoneOf(world: World, territory: TerritoryState, x: number, y: number, r
   for (let k = 0; k < queue.length; k++) {
     const i = queue[k]!
     const o = territory.owner[i]
-    if (o !== NO_OWNER && o !== PLAYER) continue
+    if (o !== NO_OWNER && o !== self) continue
     out.push(i)
     const cx = i % width
     const cy = (i - cx) / width
@@ -189,21 +198,23 @@ export function refreshZones(
   bands: readonly { x: number; y: number }[],
   held: readonly number[],
   radius: number = BAND_RULES.radius,
+  /** Le peuple de ces bandes : le joueur, ou un peuple voisin. */
+  self: number = PLAYER,
 ): number[] {
   const wanted = new Set<number>()
   for (const band of bands)
-    for (const i of zoneOf(world, territory, band.x, band.y, radius)) wanted.add(i)
+    for (const i of zoneOf(world, territory, band.x, band.y, radius, self)) wanted.add(i)
   const before = new Set(held)
   const next: number[] = []
   const { width } = world
   for (const i of held) {
     if (wanted.has(i)) next.push(i)
-    else if (territory.owner[i] === PLAYER)
+    else if (territory.owner[i] === self)
       claim(territory, i % width, Math.floor(i / width), NO_OWNER)
   }
   for (const i of wanted) {
     if (before.has(i) || territory.owner[i] !== NO_OWNER) continue
-    claim(territory, i % width, Math.floor(i / width), PLAYER)
+    claim(territory, i % width, Math.floor(i / width), self)
     next.push(i)
   }
   return next

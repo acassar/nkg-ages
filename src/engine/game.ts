@@ -17,7 +17,7 @@ import {
   type Seat,
   type TerritoryState,
 } from './territory/territory'
-import { findPath, knownPassable, pathBlocked } from './units/path'
+import { findPath, knownPassable, pathBlocked, type Knowledge } from './units/path'
 import { frontierTarget } from './units/explore'
 import { CAMP_RULES } from './content/camps'
 import { BAND_RULES } from './content/bands'
@@ -83,6 +83,7 @@ import {
 import {
   createLarder,
   createTribe,
+  NO_BONUS,
   storageCapacity,
   territoryFood,
   tickTribe,
@@ -128,6 +129,14 @@ export interface People {
   relation: number
   /** Tick du dernier présent ou échange : un par mois, pas de relation achetée en rafale. */
   lastDeal?: number
+  /**
+   * Tick où le peuple se sédentarise : jusque-là, il vit en bandes nomades qui cueillent,
+   * épuisent leurs terres et migrent, comme celles du joueur. Absent : déjà sédentaire
+   * (partie d'avant les peuples nomades).
+   */
+  settlesAt?: number
+  /** Cellules que tiennent les zones de ses bandes (elles les rendent en partant). */
+  zone?: number[]
 }
 
 /**
@@ -324,16 +333,22 @@ function placePeoples(state: GameState, player: StartSite, count: number): void 
     const owner = PLAYER + 1 + state.peoples.length
     const tribe = createTribe()
     tribe.population = PEOPLE_RULES.startPopulation
-    state.peoples.push({
+    // Un tirage à part par peuple : les autres aléas du monde ne bougent pas.
+    const { min, max } = PEOPLE_RULES.settleYears
+    const settleYear = createRng(`sedentarite:${state.world.seed}:${owner}`).range(min, max)
+    const people: People = {
       owner,
       name: PEOPLE_NAMES[state.peoples.length % PEOPLE_NAMES.length]!,
       tribe,
       met: false,
       relation: 0,
-    })
-    const camp: Camp = { id: state.nextId++, owner, x: site.x + 0.5, y: site.y + 0.5 }
-    state.camps.push(camp)
-    claimAround(state.territory, state.world, seatOf(camp), TRIBE_RULES.startTerritoryRadius)
+      settlesAt: Math.round(settleYear * 12),
+      zone: [],
+    }
+    state.peoples.push(people)
+    // Il part en une bande nomade, comme le joueur : sa zone la suit.
+    state.camps.push(peopleBand(state, owner, site.x + 0.5, site.y + 0.5, tribe.population))
+    refreshPeopleZone(state, people)
   }
 }
 
@@ -395,7 +410,53 @@ function newBand(state: GameState, x: number, y: number, members: number, food: 
 
 /** Bandes du joueur : ses campements qui ne sont pas (encore) des villages. */
 export function bandsOf(state: GameState): Camp[] {
-  return state.camps.filter((c) => c.owner === PLAYER && !c.village)
+  return bandsOwnedBy(state, PLAYER)
+}
+
+/** Bandes nomades d'un propriétaire (le joueur ou un peuple voisin). */
+export function bandsOwnedBy(state: GameState, owner: number): Camp[] {
+  return state.camps.filter((c) => c.owner === owner && !c.village)
+}
+
+/** Une bande d'un peuple voisin : ses vivres sont ceux du peuple, elle n'a pas de réserve. */
+function peopleBand(state: GameState, owner: number, x: number, y: number, members: number): Camp {
+  return {
+    id: state.nextId++,
+    owner,
+    x,
+    y,
+    members,
+    target: null,
+    path: [],
+    plannedFog: 0,
+    patience: 0,
+  }
+}
+
+/** Les zones des bandes d'un peuple suivent leurs bandes. */
+function refreshPeopleZone(state: GameState, people: People): void {
+  people.zone = refreshZones(
+    state.territory,
+    state.world,
+    bandsOwnedBy(state, people.owner),
+    people.zone ?? [],
+    BAND_RULES.radius,
+    people.owner,
+  )
+}
+
+/** Un peuple voisin connaît ses terres et les alentours : il ne lève pas de brouillard. */
+const omniscience = new WeakMap<World, Knowledge>()
+function knowledgeOf(state: GameState, owner: number): Knowledge {
+  if (owner === PLAYER) return state.fog
+  let known = omniscience.get(state.world)
+  if (!known) {
+    known = {
+      cells: new Uint8Array(state.world.width * state.world.height).fill(Visibility.Visible),
+    }
+    omniscience.set(state.world, known)
+  }
+  return known
 }
 
 /** La bande du joueur portant cet identifiant, ou undefined. */
@@ -487,24 +548,35 @@ function migrationSite(
 ): { x: number; y: number } | null {
   const weights = state.territory.weights
   if (!weights) return null
-  const others = bandsOf(state).filter((c) => c !== from)
+  const self = from.owner
+  const knowledge = knowledgeOf(state, self)
+  const others = bandsOwnedBy(state, self).filter((c) => c !== from)
   const r = BAND_RULES.radius
   let best: { x: number; y: number } | null = null
   let bestOffer =
     floor ??
-    forageAround(state.world, weights, state.abundance, from.x, from.y, r, state.territory.owner)
-      .offered
+    forageAround(
+      state.world,
+      weights,
+      state.abundance,
+      from.x,
+      from.y,
+      r,
+      state.territory.owner,
+      self,
+    ).offered
   for (const rings of BAND_RULES.migrateDistances) {
     const distance = r * rings
     for (let k = 0; k < BAND_RULES.migrateDirections; k++) {
       const angle = (k / BAND_RULES.migrateDirections) * Math.PI * 2
       const x = Math.floor(from.x + Math.cos(angle) * distance) + 0.5
       const y = Math.floor(from.y + Math.sin(angle) * distance) + 0.5
-      if (!inBounds(state.world, x, y) || !knownCell(state, x, y)) continue
-      if (!knownPassable(state.world, state.fog, x, y)) continue
+      if (!inBounds(state.world, x, y)) continue
+      if (self === PLAYER && !knownCell(state, x, y)) continue
+      if (!knownPassable(state.world, knowledge, x, y)) continue
       if (crowdedBy(others, x, y)) continue
       const held = state.territory.owner[cellOf(state, x, y)]
-      if (held !== NO_OWNER && held !== PLAYER) continue
+      if (held !== NO_OWNER && held !== self) continue
       const { offered } = forageAround(
         state.world,
         weights,
@@ -513,6 +585,7 @@ function migrationSite(
         y,
         r,
         state.territory.owner,
+        self,
       )
       if (offered > bestOffer) {
         best = { x, y }
@@ -544,9 +617,10 @@ function restless(state: GameState, band: Camp): 'épuisées' | 'pauvres' | 'ser
     band.y,
     BAND_RULES.radius,
     state.territory.owner,
+    band.owner,
   )
   if (mean < BAND_RULES.exhausted) return 'épuisées'
-  const others = bandsOf(state).filter((c) => c !== band)
+  const others = bandsOwnedBy(state, band.owner).filter((c) => c !== band)
   if (others.some((o) => Math.hypot(o.x - band.x, o.y - band.y) < BAND_RULES.radius))
     return 'serrées'
   const fed = offered * BAND_RULES.yieldPerCell * bandEfficiency(band.members ?? 0)
@@ -556,7 +630,15 @@ function restless(state: GameState, band: Camp): 'épuisées' | 'pauvres' | 'ser
 
 /** Envoie une bande vers un point par un chemin connu ; rend false s'il n'y en a pas. */
 function orderBand(state: GameState, band: Camp, x: number, y: number): boolean {
-  const route = findPath(state.world, state.fog, band, { x, y }, Infinity, riverCrossCost(state))
+  const crossing = band.owner === PLAYER ? riverCrossCost(state) : RIVER_RULES.crossCost
+  const route = findPath(
+    state.world,
+    knowledgeOf(state, band.owner),
+    band,
+    { x, y },
+    Infinity,
+    crossing,
+  )
   if (!route) return false
   band.target = { x, y }
   band.path = route.points
@@ -816,6 +898,7 @@ export function advance(state: GameState): void {
   if (state.outcome?.type === 'defeat') return
   const pace = 1 + inventionMean(state.inventions, 'portage') / 100
   if (marchBands(state, pace)) refreshBands(state)
+  marchPeoples(state)
   for (const herd of state.herds) wander(herd, state.world, state.faunaRng)
   state.clock.step++
   if (state.clock.step >= STEPS_PER_MONTH) {
@@ -848,6 +931,19 @@ function marchBands(state: GameState, pace: number): boolean {
     moved = true
   }
   return moved
+}
+
+/**
+ * Les bandes des peuples voisins en route avancent, sans savoirs pour les presser. Leurs
+ * zones suivent une fois par mois (roamPeople) : elles vivent sous le brouillard, et les
+ * recalculer à chaque pas doublait le coût d'un tick.
+ */
+function marchPeoples(state: GameState): void {
+  for (const band of state.camps) {
+    if (band.owner === PLAYER || band.village || !band.target) continue
+    if (!moveAlong(band as Mover, state.world, BAND_RULES.speed, RIVER_RULES.crossCost))
+      stopMover(band as Mover)
+  }
 }
 
 /**
@@ -901,7 +997,7 @@ function month(state: GameState): void {
   // joueur étendent ses terres : une bande n'a que sa zone, qui la suit.
   const seats = seatsOf(state)
   const mine = seats.filter((s, i) => s.owner === PLAYER && state.camps[i]!.village)
-  const theirs = seats.filter((s) => s.owner !== PLAYER)
+  const theirs = seats.filter((s, i) => s.owner !== PLAYER && state.camps[i]!.village)
   growTerritory(state.territory, state.world, mine, state.rng, CAMP_RULES.growthPerTick)
   growTerritory(state.territory, state.world, theirs, state.peopleRng, CAMP_RULES.growthPerTick)
   harvest(state)
@@ -1318,7 +1414,10 @@ function livePeople(state: GameState, people: People): void {
   // Avant la rencontre, les campements voisins s'ignorent : pas de rancune accumulée.
   if (people.met) shiftRelation(people, -RELATION_RULES.tensionPerMonth * closeCamps(state, owner))
   if (people.met && people.relation <= RELATION_RULES.raidBelow) raid(state, people)
+  // L'heure venue, ses bandes s'installent : elles deviennent des villages, sur place.
+  if (state.clock.tick >= (people.settlesAt ?? 0)) settlePeople(state, people)
   const camps = state.camps.filter((c) => c.owner === owner)
+  const bands = camps.filter((c) => !c.village)
   const month = state.clock.tick % 12
   const home = camps[0]
   const t = home
@@ -1326,16 +1425,43 @@ function livePeople(state: GameState, people: People): void {
     : 0.5
   const season = seasonalYield(month, climateAmplitude(t))
   const year = home ? yearAt(state, home.x, home.y) : 1
-  const available = territoryFood(state.territory.ownerWeight[owner] ?? 0) * season * year
-  tickTribe(tribe, available)
+  if (bands.length > 0) {
+    // Nomade : il cueille ce qui reste des zones de ses bandes, et les use, comme le joueur.
+    const zone = people.zone ?? []
+    const offered =
+      forageOf(zone, state.territory.weights, state.abundance) * BAND_RULES.yieldPerCell
+    const available = offered * season * year
+    let efficiency = 0
+    for (const b of bands) efficiency += (b.members ?? 0) * bandEfficiency(b.members ?? 0)
+    efficiency = tribe.population > 0 ? efficiency / tribe.population : 1
+    tickTribe(tribe, available, { ...NO_BONUS, efficiency })
+    exploit(
+      zone,
+      state.abundance,
+      state.depleted,
+      available > 0 ? tribe.lastProduction / available : 0,
+      0,
+    )
+    const rect = cellsRect(zone, state.world.width)
+    if (rect) state.abundanceDirty = unionRect(state.abundanceDirty, rect)
+  } else {
+    const available = territoryFood(state.territory.ownerWeight[owner] ?? 0) * season * year
+    tickTribe(tribe, available)
+  }
   if (tribe.population <= 0) {
     state.camps = state.camps.filter((c) => c.owner !== owner)
+    people.zone = []
     // Ses terres redeviennent libres : d'autres pourront s'y étendre.
     const { width } = state.world
     state.territory.owner.forEach((o, i) => {
       if (o === owner) claim(state.territory, i % width, Math.floor(i / width), NO_OWNER)
     })
     if (people.met) state.events.push({ type: 'peopleGone', name: people.name })
+    return
+  }
+  spreadMembers(camps, tribe.population)
+  if (bands.length > 0) {
+    roamPeople(state, people, bands)
     return
   }
   const allowed = Math.min(
@@ -1358,11 +1484,71 @@ function livePeople(state: GameState, people: People): void {
     const y = cy + 0.5
     if (state.camps.some((c) => Math.hypot(c.x - x, c.y - y) < CAMP_RULES.minDistance)) continue
     tribe.food -= PEOPLE_RULES.campCost
-    const camp: Camp = { id: state.nextId++, owner, x, y }
+    const camp: Camp = { id: state.nextId++, owner, x, y, village: true }
     state.camps.push(camp)
     claimAround(state.territory, state.world, seatOf(camp), CAMP_RULES.claimRadius)
+    spreadMembers(
+      state.camps.filter((c) => c.owner === owner),
+      tribe.population,
+    )
     return
   }
+}
+
+/** Les bandes d'un peuple s'installent : chacune devient un village, et sa zone sa terre. */
+function settlePeople(state: GameState, people: People): void {
+  const bands = bandsOwnedBy(state, people.owner)
+  if (bands.length === 0) return
+  for (const band of bands) {
+    band.village = true
+    stopMover(band as Mover)
+  }
+  people.zone = []
+}
+
+/** Répartit les gens d'un peuple entre ses campements, au prorata de ce qu'ils avaient. */
+function spreadMembers(camps: readonly Camp[], total: number): void {
+  if (camps.length === 0) return
+  const before = camps.reduce((sum, c) => sum + (c.members ?? 0), 0)
+  let left = Math.max(0, Math.round(total))
+  camps.forEach((c, k) => {
+    const share =
+      k === camps.length - 1
+        ? left
+        : Math.min(
+            left,
+            Math.round(before > 0 ? ((c.members ?? 0) * total) / before : total / camps.length),
+          )
+    c.members = share
+    left -= share
+  })
+}
+
+/**
+ * Les bandes d'un peuple nomade vivent comme celles du joueur qui migrent seules : elles
+ * partent quand leurs terres s'épuisent, ne les nourrissent pas ou sont trop proches d'une
+ * autre de leurs bandes. Une bande trop nombreuse se scinde, et la jeune part ailleurs.
+ */
+function roamPeople(state: GameState, people: People, bands: readonly Camp[]): void {
+  let count = bands.length
+  for (const band of bands) {
+    const members = band.members ?? 0
+    if (count < PEOPLE_RULES.maxCamps && members > PEOPLE_RULES.splitAbove) {
+      const leaving = Math.floor(members / 2)
+      band.members = members - leaving
+      const young = peopleBand(state, people.owner, band.x, band.y, leaving)
+      state.camps.push(young)
+      count++
+      const site = migrationSite(state, young, 0)
+      if (site) orderBand(state, young, site.x, site.y)
+    }
+    if (band.target) continue
+    const why = restless(state, band)
+    if (!why) continue
+    const site = migrationSite(state, band, why === 'serrées' ? 0 : undefined)
+    if (site) orderBand(state, band, site.x, site.y)
+  }
+  refreshPeopleZone(state, people)
 }
 
 /**
