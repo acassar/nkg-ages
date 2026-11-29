@@ -96,7 +96,6 @@ import {
   createTribe,
   NO_BONUS,
   storageCapacity,
-  territoryFood,
   tickTribe,
   type Group,
   type Larder,
@@ -314,7 +313,7 @@ export function createGame(options: NewGameOptions): GameState {
     peopleRng: createRng(`peuples:${world.seed}`),
     camps: [],
     fog: createFog(world.width, world.height),
-    territory: createTerritory(world.width, world.height, grids.food),
+    territory: createTerritory(world.width, world.height, grids.food, water),
     waterFood: water,
     fertility: grids.fertility,
     exposure: yearExposure(world),
@@ -1217,7 +1216,11 @@ function month(state: GameState): void {
   )
   harvest(state)
   tendHerds(state)
-  for (const people of state.peoples) livePeople(state, people)
+  // L'heure venue, les bandes d'un peuple s'installent : elles deviennent des villages, sur place.
+  for (const people of state.peoples)
+    if (state.clock.tick >= (people.settlesAt ?? 0)) settlePeople(state, people)
+  const forages = peopleForages(state)
+  for (const people of state.peoples) livePeople(state, people, forages[people.owner] ?? 0)
   fortune(state)
   syncMembers(state)
   roam(state)
@@ -1392,6 +1395,22 @@ function harvest(state: GameState): void {
   // Toutes les terres entamées repoussent, au rythme de la saison.
   exploit([], state.abundance, state.depleted, 0, seasonalYield(month, amplitude))
   tribe.population = camps.reduce((sum, c) => sum + (c.members ?? 0), 0)
+}
+
+/**
+ * Pour chaque peuple sédentaire (indice = propriétaire), ce que ses villages tirent
+ * durablement de leurs terres, comme villageForage, d'après les sommes que tient le territoire.
+ */
+function peopleForages(state: GameState): number[] {
+  const out: number[] = []
+  const { ownerWeight, ownerWater } = state.territory
+  for (const p of state.peoples) {
+    if (p.tribe.population <= 0 || bandsOwnedBy(state, p.owner).length > 0) continue
+    const water = ownerWater[p.owner] ?? 0
+    const land = (ownerWeight[p.owner] ?? 0) - water
+    out[p.owner] = land * VILLAGE_RULES.landYield + water * VILLAGE_RULES.waterYield
+  }
+  return out
 }
 
 /**
@@ -1617,10 +1636,11 @@ export function moodOf(relation: number): string {
 }
 
 /**
- * Un mois de vie d'un peuple voisin : il cueille sur ses terres au fil des saisons, puis
- * fonde un campement quand sa population le permet. Disparu, il laisse ses terres vides.
+ * Un mois de vie d'un peuple voisin. Nomade, ses bandes cueillent, migrent et se scindent ;
+ * sédentaire, ses villages vivent de leurs terres et de leurs champs, et un village assez
+ * peuplé lève des colons. Disparu, il laisse ses terres vides.
  */
-function livePeople(state: GameState, people: People): void {
+function livePeople(state: GameState, people: People, forage: number): void {
   const { tribe, owner } = people
   if (tribe.population <= 0) return
   // Négligée, la relation revient vers la neutralité.
@@ -1632,8 +1652,6 @@ function livePeople(state: GameState, people: People): void {
   // Avant la rencontre, les campements voisins s'ignorent : pas de rancune accumulée.
   if (people.met) shiftRelation(people, -RELATION_RULES.tensionPerMonth * closeCamps(state, owner))
   if (people.met && people.relation <= RELATION_RULES.raidBelow) raid(state, people)
-  // L'heure venue, ses bandes s'installent : elles deviennent des villages, sur place.
-  if (state.clock.tick >= (people.settlesAt ?? 0)) settlePeople(state, people)
   const camps = state.camps.filter((c) => c.owner === owner)
   const bands = camps.filter((c) => !c.village)
   const month = state.clock.tick % 12
@@ -1663,8 +1681,19 @@ function livePeople(state: GameState, people: People): void {
     const rect = cellsRect(zone, state.world.width)
     if (rect) state.abundanceDirty = unionRect(state.abundanceDirty, rect)
   } else {
-    const available = territoryFood(state.territory.ownerWeight[owner] ?? 0) * season * year
-    tickTribe(tribe, available)
+    // Sédentaire : ses villages vivent comme ceux du joueur, d'une part durable de leurs terres
+    // et de leurs champs à la moisson, sans les savoirs du joueur pour les améliorer.
+    const available = forage * BAND_RULES.yieldPerCell * season * year
+    let crops = 0
+    for (const c of fieldsOf(state, month, owner).values()) crops += c * year
+    tribe.food += crops
+    tickTribe(
+      tribe,
+      available,
+      { ...NO_BONUS, storageMonths: VILLAGE_RULES.storageMonths },
+      0,
+      crops,
+    )
   }
   if (tribe.population <= 0) {
     state.camps = state.camps.filter((c) => c.owner !== owner)
@@ -1682,33 +1711,38 @@ function livePeople(state: GameState, people: People): void {
     roamPeople(state, people, bands)
     return
   }
-  const allowed = Math.min(
-    PEOPLE_RULES.maxCamps,
-    1 + Math.floor(tribe.population / PEOPLE_RULES.peoplePerCamp),
+  // Comme le joueur, un village assez peuplé lève des colons, qui fondent un village plus loin.
+  if (camps.length >= PEOPLE_RULES.maxCamps) return
+  const source = camps.find(
+    (c) =>
+      (c.members ?? 0) >= VILLAGE_RULES.colonistMinVillage && tribe.food >= colonistFoodNeed(c),
   )
-  if (camps.length === 0 || camps.length >= allowed || tribe.food < PEOPLE_RULES.campCost) return
+  if (!source) return
   const rng = state.peopleRng
   const { min, max } = PEOPLE_RULES.campDistance
   for (let attempt = 0; attempt < PEOPLE_RULES.campAttempts; attempt++) {
-    const from = rng.pick(camps)
     const angle = rng.range(0, Math.PI * 2)
     const dist = rng.range(min, max)
-    const cx = Math.floor(from.x + Math.cos(angle) * dist)
-    const cy = Math.floor(from.y + Math.sin(angle) * dist)
+    const cx = Math.floor(source.x + Math.cos(angle) * dist)
+    const cy = Math.floor(source.y + Math.sin(angle) * dist)
     if (!inBounds(state.world, cx, cy) || !isPassable(state.world, cx + 0.5, cy + 0.5)) continue
     const held = state.territory.owner[cy * state.world.width + cx]!
     if (held !== NO_OWNER && held !== owner) continue
     const x = cx + 0.5
     const y = cy + 0.5
     if (state.camps.some((c) => Math.hypot(c.x - x, c.y - y) < CAMP_RULES.minDistance)) continue
-    tribe.food -= PEOPLE_RULES.campCost
-    const camp: Camp = { id: state.nextId++, owner, x, y, village: true }
+    tribe.food -= VILLAGE_RULES.colonistFood
+    source.members = (source.members ?? 0) - VILLAGE_RULES.colonists
+    const camp: Camp = {
+      id: state.nextId++,
+      owner,
+      x,
+      y,
+      village: true,
+      members: VILLAGE_RULES.colonists,
+    }
     state.camps.push(camp)
     claimAround(state.territory, state.world, seatOf(camp), CAMP_RULES.claimRadius)
-    spreadMembers(
-      state.camps.filter((c) => c.owner === owner),
-      tribe.population,
-    )
     return
   }
 }
@@ -2050,23 +2084,24 @@ export function cropsOf(state: GameState, month: number): number {
 }
 
 /** Moisson du mois de chaque village : une terre entre deux villages va au premier. */
-function fieldsOf(state: GameState, month: number): Map<Camp, number> {
+function fieldsOf(state: GameState, month: number, self: number = PLAYER): Map<Camp, number> {
   const out = new Map<Camp, number>()
   if (!VILLAGE_RULES.harvestMonths.includes(month)) return out
-  const villages = state.camps.filter((c) => c.owner === PLAYER && c.village)
+  const villages = state.camps.filter((c) => c.owner === self && c.village)
   if (villages.length === 0) return out
   const { world } = state
   const { owner } = state.territory
   const r = VILLAGE_RULES.fieldRadius
   const counted = new Set<number>()
-  const skill = inventionMean(state.inventions, 'agriculture') / 100
-  const tools = inventionMean(state.inventions, 'bronze') / 100
+  // Les savoirs sont ceux du joueur : les peuples voisins cultivent sans eux.
+  const skill = self === PLAYER ? inventionMean(state.inventions, 'agriculture') / 100 : 0
+  const tools = self === PLAYER ? inventionMean(state.inventions, 'bronze') / 100 : 0
   for (const v of villages) {
     let fertility = 0
     for (let y = Math.max(0, Math.floor(v.y - r)); y <= Math.min(world.height - 1, v.y + r); y++) {
       for (let x = Math.max(0, Math.floor(v.x - r)); x <= Math.min(world.width - 1, v.x + r); x++) {
         const i = y * world.width + x
-        if (owner[i] !== PLAYER || counted.has(i)) continue
+        if (owner[i] !== self || counted.has(i)) continue
         if (Math.hypot(x + 0.5 - v.x, y + 0.5 - v.y) > r) continue
         counted.add(i)
         fertility += state.fertility[i]!

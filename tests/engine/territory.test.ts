@@ -9,6 +9,7 @@ import {
   growTerritory,
   NO_OWNER,
   PLAYER,
+  recount,
 } from '@/engine/territory/territory'
 import { generateWorld } from '@/engine/world/generate'
 import { findStarts } from '@/engine/world/starts'
@@ -135,6 +136,27 @@ describe('territoire', () => {
     expect(t.ownedCount).toBe(1)
     claim(t, 1, 1, NO_OWNER)
     expect(t.ownedCount).toBe(0)
+  })
+
+  it('tient la part d’eau de chaque propriétaire, au fil des prises, et la refait au recompte', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.nat(15), fc.integer({ min: 0, max: 3 })), { maxLength: 60 }),
+        (moves) => {
+          const weights = new Float32Array(16).map((_, i) => 1 + (i % 5))
+          const water = new Float32Array(16).map((_, i) => (i % 3) * 0.5)
+          const t = createTerritory(4, 4, weights, water)
+          for (const [i, o] of moves) claim(t, i % 4, Math.floor(i / 4), o)
+          const sums = [0, 0, 0, 0]
+          t.owner.forEach((o, i) => (sums[o]! += water[i]!))
+          for (let o = 1; o <= 3; o++) expect(t.ownerWater[o] ?? 0).toBeCloseTo(sums[o]!, 4)
+          const kept = [...t.ownerWater]
+          recount(t)
+          for (let o = 1; o <= 3; o++) expect(t.ownerWater[o] ?? 0).toBeCloseTo(kept[o] ?? 0, 4)
+        },
+      ),
+      { numRuns: 50 },
+    )
   })
 
   it('remet dans la frontière les voisines d’une cellule libérée', () => {

@@ -309,6 +309,10 @@
   "log": [
     {
       "date": "2026-11-29",
+      "text": "É1 : villages des peuples voisins alignés sur ceux du joueur. Sédentaires, ils tirent une part durable de leurs terres (plus de l'eau), moissonnent leurs champs (sans les savoirs du joueur) et ont des greniers ; un village de 60 habitants lève 20 colons qui fondent un village plus loin, au lieu d'un camp tous les 40 habitants"
+    },
+    {
+      "date": "2026-11-29",
       "text": "É1 : déménager un village. Un village ou une cité mal placé lève le camp (60 rations plus 1 par habitant, 3 cuivres pour une cité) vers un site connu à 30 cases au plus et à 16 d'un autre village. Il abandonne ses terres, marche en convoi sans moisson ni croissance, et se réinstalle seul à l'arrivée ; la carte trace la portée et les sites trop proches"
     },
     {
