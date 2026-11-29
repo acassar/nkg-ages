@@ -1489,8 +1489,9 @@ export function moodOf(relation: number): string {
 }
 
 /**
- * Un mois de vie d'un peuple voisin : il cueille sur ses terres au fil des saisons, puis
- * fonde un campement quand sa population le permet. Disparu, il laisse ses terres vides.
+ * Un mois de vie d'un peuple voisin. Nomade, ses bandes cueillent, migrent et se scindent ;
+ * sédentaire, ses villages vivent de leurs terres et de leurs champs, et un village assez
+ * peuplé lève des colons. Disparu, il laisse ses terres vides.
  */
 function livePeople(state: GameState, people: People, forage: number): void {
   const { tribe, owner } = people
@@ -1573,11 +1574,10 @@ function livePeople(state: GameState, people: People, forage: number): void {
   const rng = state.peopleRng
   const { min, max } = PEOPLE_RULES.campDistance
   for (let attempt = 0; attempt < PEOPLE_RULES.campAttempts; attempt++) {
-    const from = source
     const angle = rng.range(0, Math.PI * 2)
     const dist = rng.range(min, max)
-    const cx = Math.floor(from.x + Math.cos(angle) * dist)
-    const cy = Math.floor(from.y + Math.sin(angle) * dist)
+    const cx = Math.floor(source.x + Math.cos(angle) * dist)
+    const cy = Math.floor(source.y + Math.sin(angle) * dist)
     if (!inBounds(state.world, cx, cy) || !isPassable(state.world, cx + 0.5, cy + 0.5)) continue
     const held = state.territory.owner[cy * state.world.width + cx]!
     if (held !== NO_OWNER && held !== owner) continue
