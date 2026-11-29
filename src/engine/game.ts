@@ -131,6 +131,11 @@ export interface NewGameOptions {
    * reste secret tant que la tribu n'a pas pratiqué ce qui le fait naître.
    */
   secrets?: boolean
+  /**
+   * Mode spectateur : la vue montre toute la carte, peuples voisins compris, pour les regarder
+   * vivre. Le brouillard du moteur ne change pas : la tribu n'en sait pas plus.
+   */
+  spectator?: boolean
   /** Nombre de peuples voisins au plus (par défaut PEOPLE_RULES.count ; 0 : la tribu est seule). */
   peoples?: number
 }

@@ -10,6 +10,7 @@ const size = ref<WorldSize>(GAME_SETUP.defaultSize)
 const peoples = ref<number>(GAME_SETUP.defaultPeoples)
 const rareEvents = ref(true)
 const secrets = ref(true)
+const spectator = ref(false)
 const sizes = Object.entries(WORLD_SIZES) as [WorldSize, (typeof WORLD_SIZES)[WorldSize]][]
 const peopleChoices = Array.from(
   { length: GAME_SETUP.maxPeoples - GAME_SETUP.minPeoples + 1 },
@@ -30,6 +31,7 @@ function start() {
     peoples: Number(peoples.value),
     rareEvents: rareEvents.value,
     secrets: secrets.value,
+    spectator: spectator.value,
   })
 }
 </script>
@@ -75,6 +77,10 @@ function start() {
       <label class="check">
         <input v-model="secrets" type="checkbox" name="secrets" />
         <span>Savoirs secrets (révélés par ce que fait la tribu)</span>
+      </label>
+      <label class="check">
+        <input v-model="spectator" type="checkbox" name="spectator" />
+        <span>Mode spectateur (toute la carte et les peuples voisins en vue)</span>
       </label>
       <button type="submit" class="ink-button primary" :disabled="game.loading">
         {{ game.loading ? 'Le monde se dessine…' : 'Nouvelle partie' }}
