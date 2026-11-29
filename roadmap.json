@@ -313,6 +313,10 @@
   "log": [
     {
       "date": "2026-11-29",
+      "text": "É1 : le banc de la carte (?bench) joue lui aussi une partie normale menée uniquement par des IA : mode spectateur et pilote automatique, peuples voisins visibles"
+    },
+    {
+      "date": "2026-11-29",
       "text": "É1 : le mode spectateur est une partie jouée seulement par des IA. La tribu est jouée par le joueur automatique de la sonde (déplacé dans src/bot, partagé avec le bench), par des commandes, avant chaque mois ; option autopilot pour le bench. Une partie jouée par les IA ne s'arrête plus sur la victoire"
     },
     {
