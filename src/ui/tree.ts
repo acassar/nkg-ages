@@ -38,6 +38,37 @@ export const TREE_LAYOUT = {
   corner: 6,
 } as const
 
+/**
+ * Encre de chaque branche (bande, liens qui en partent, liseré des savoirs). Des encres
+ * d'atlas, sourdes, lisibles sur le papier. Une branche inconnue prend l'encre par défaut.
+ */
+export const BRANCH_INKS: Readonly<Record<string, string>> = {
+  feu: '#b5651d',
+  chasse: '#a3352b',
+  eau: '#2e6a99',
+  terre: '#557a2a',
+  savoir: '#6c4a8e',
+}
+export const DEFAULT_INK = '#6b5843'
+
+export function branchInk(branch: string): string {
+  return BRANCH_INKS[branch] ?? DEFAULT_INK
+}
+
+/**
+ * État d'un savoir sur la planche, du plus avancé au plus lointain. `open` : on peut le lancer
+ * ou le mettre en file tout de suite ; `locked` : il manque quelque chose (prérequis, ère,
+ * matériaux). Chaque état a sa classe CSS : un état à venir (savoir secret) s'ajoute ici.
+ */
+export type NodeState = 'current' | 'queued' | 'done' | 'open' | 'locked'
+
+export function nodeState(inv: InventionView): NodeState {
+  if (inv.progress !== null) return 'current'
+  if (inv.queued !== null) return 'queued'
+  if (inv.rank) return 'done'
+  return inv.blocked === null ? 'open' : 'locked'
+}
+
 export interface Point {
   x: number
   y: number

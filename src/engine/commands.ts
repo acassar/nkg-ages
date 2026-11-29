@@ -14,6 +14,12 @@ export type Command =
    * déjà en cours, elle se met en file derrière (3 au plus).
    */
   | { type: 'invent'; invention: InventionKind }
+  /**
+   * Cherche une invention avec ce qui lui manque : ses prérequis (et le savoir clé ou le palier
+   * de son ère) passent d'abord. La première étape est lancée s'il n'y a pas de recherche en
+   * cours ; les suivantes vont en file tant qu'il y a de la place.
+   */
+  | { type: 'inventPath'; invention: InventionKind }
   /** Retire une invention de la file (et celles qui en dépendaient). */
   | { type: 'unqueue'; invention: InventionKind }
   /** Une bande du joueur part vers ce point, avec ses gens. */

@@ -262,6 +262,10 @@
           "status": "done"
         },
         {
+          "title": "Planche des savoirs : double-clic avec prérequis, couleurs par branche",
+          "status": "done"
+        },
+        {
           "title": "Savoirs secrets : révélés par la pratique, ou par la rumeur",
           "status": "doing"
         },
@@ -307,6 +311,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-29",
+      "text": "É1 : planche des savoirs plus jolie et plus directe. Un clic montre un savoir, un second le relâche, un double-clic le cherche ; un savoir à prérequis se cherche avec eux (savoir clé et palier d'ère compris), étapes numérotées sur la planche, et si la file de 3 ne suffit pas, seul le début part. Chaque branche a sa couleur (bande, liseré, liens), un savoir possible maintenant ressort, les autres disent combien d'étapes leur manquent ; la fiche du savoir devient une carte (effet, prérequis en pastilles, coût, pratique, rang, action)"
+    },
     {
       "date": "2026-11-29",
       "text": "É1 : villages des peuples voisins alignés sur ceux du joueur. Sédentaires, ils tirent une part durable de leurs terres (plus de l'eau), moissonnent leurs champs (sans les savoirs du joueur) et ont des greniers ; un village de 60 habitants lève 20 colons qui fondent un village plus loin, au lieu d'un camp tous les 40 habitants"

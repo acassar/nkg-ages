@@ -188,6 +188,8 @@ export const useGameStore = defineStore('game', () => {
   const setPaused = (paused: boolean) => send({ type: 'setPaused', paused })
   const invent = (invention: string) =>
     send({ type: 'invent', invention: invention as InventionKind })
+  const inventPath = (invention: string) =>
+    send({ type: 'inventPath', invention: invention as InventionKind })
   const unqueue = (invention: string) =>
     send({ type: 'unqueue', invention: invention as InventionKind })
   const toggleTree = (open = !treeOpen.value) => {
@@ -279,6 +281,7 @@ export const useGameStore = defineStore('game', () => {
     setPaused,
     selectCamp,
     invent,
+    inventPath,
     unqueue,
     toggleTree,
     buildVillage,

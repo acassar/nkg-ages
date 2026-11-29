@@ -158,3 +158,24 @@ describe('planche des savoirs', () => {
     )
   })
 })
+
+describe('états et encres des savoirs', () => {
+  it('chaque branche du contenu a son encre, distincte des autres', async () => {
+    const { BRANCHES } = await import('@/engine/content/inventions')
+    const { BRANCH_INKS, branchInk, DEFAULT_INK } = await import('@/ui/tree')
+    const inks = BRANCHES.map((b) => branchInk(b.id))
+    for (const b of BRANCHES) expect(BRANCH_INKS[b.id]).toBeDefined()
+    expect(new Set(inks).size).toBe(inks.length)
+    expect(branchInk('inconnue')).toBe(DEFAULT_INK)
+  })
+
+  it('l’état suit la vue : en cours, en file, fait, possible ou non', async () => {
+    const { nodeState } = await import('@/ui/tree')
+    const base = view.inventions.find((i) => i.kind === 'panier')!
+    expect(nodeState({ ...base, blocked: null })).toBe('open')
+    expect(nodeState({ ...base, blocked: 'Il faut 5 silex' })).toBe('locked')
+    expect(nodeState({ ...base, rank: 'C' })).toBe('done')
+    expect(nodeState({ ...base, queued: 2 })).toBe('queued')
+    expect(nodeState({ ...base, progress: 0.4, queued: null })).toBe('current')
+  })
+})

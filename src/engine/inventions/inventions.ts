@@ -208,6 +208,8 @@ export function nextCost(
 
 /** Raison donnée pour un savoir encore secret. */
 export const SECRET_BLOCK = 'Savoir encore secret'
+/** Raison donnée quand le chemin vers un savoir passe par un savoir encore secret. */
+export const SECRET_PATH_BLOCK = 'Il faut d’abord découvrir un savoir secret'
 
 /** Pourquoi l'invention ne peut pas être lancée, ou null si elle le peut. */
 export function cannotStart(
@@ -401,4 +403,121 @@ export function advanceByPractice(state: InventionsState): void {
 /** Part du travail d'un savoir déjà faite par la pratique (0 à `passiveCap`). */
 export function practicedShare(state: InventionsState, kind: InventionKind): number {
   return (state.practiced[kind] ?? 0) / INVENTION_RULES[kind].work
+}
+
+/**
+ * Chemin vers un savoir : les savoirs à chercher d'abord (prérequis manquants, savoir clé de
+ * son ère, savoirs du palier), dans un ordre où chacun est possible après les précédents, puis
+ * le savoir lui-même. Ce qui est fait, en cours ou en file compte comme acquis. Pour un palier
+ * incomplet, on prend les savoirs de l'ère d'avant les plus rapides à obtenir. Rend une liste
+ * vide si le savoir est déjà prévu ou au rang S.
+ */
+export function pathTo(state: InventionsState, kind: InventionKind): InventionKind[] {
+  const planned = plannedOf(state)
+  if (planned.includes(kind) || state.ranks[kind] === 'S') return []
+  const acquired = doneWith(state, planned)
+  const steps: InventionKind[] = []
+  /** Savoirs à faire pour obtenir `k` (sans les ajouter), pour comparer des candidats. */
+  const missingFor = (k: InventionKind, seen = new Set<InventionKind>()): number => {
+    if (acquired.has(k) || steps.includes(k) || seen.has(k)) return 0
+    seen.add(k)
+    let n = 1
+    for (const r of INVENTION_RULES[k].requires ?? []) n += missingFor(r, seen)
+    const key = INVENTION_RULES[k].key ? undefined : keyOf(INVENTION_RULES[k].era)
+    if (key) n += missingFor(key, seen)
+    return n
+  }
+  const visiting = new Set<InventionKind>()
+  const need = (k: InventionKind, target = false): void => {
+    if (!target && (acquired.has(k) || steps.includes(k))) return
+    // Un cycle (contenu erroné) ne doit pas boucler : on le coupe.
+    if (visiting.has(k)) return
+    visiting.add(k)
+    const rules = INVENTION_RULES[k]
+    for (const r of rules.requires ?? []) need(r)
+    if (rules.key) {
+      const index = eraIndex(rules.era)
+      if (index > 0) {
+        const previous = ERAS[index - 1]!.id
+        const kinds = INVENTION_KINDS.filter((p) => INVENTION_RULES[p].era === previous)
+        const gateNeed = Math.min(ERA_GATE.previous, kinds.length)
+        const count = () => kinds.filter((p) => acquired.has(p) || steps.includes(p)).length
+        while (count() < gateNeed) {
+          // Un savoir encore secret ne peut pas servir au palier : on ne le connaît pas.
+          const options = kinds.filter(
+            (p) => !acquired.has(p) && !steps.includes(p) && p !== k && !isSecret(state, p),
+          )
+          if (options.length === 0) break
+          const before = steps.length
+          // Le moins de savoirs à faire, puis le moins de travail, puis l'ordre des données.
+          options.sort(
+            (a, b) =>
+              missingFor(a) - missingFor(b) || INVENTION_RULES[a].work - INVENTION_RULES[b].work,
+          )
+          need(options[0]!)
+          if (steps.length === before) break
+        }
+      }
+    } else {
+      const key = keyOf(rules.era)
+      if (key) need(key)
+    }
+    visiting.delete(k)
+    steps.push(k)
+  }
+  need(kind, true)
+  return steps
+}
+
+/**
+ * Ce que ferait la recherche d'un savoir avec ses prérequis : les étapes du chemin
+ * (`pathTo`), combien entrent maintenant (la recherche en cours, s'il n'y en a pas, puis les
+ * places libres de la file) et, si rien ne peut se faire, pourquoi.
+ */
+export function planPath(
+  state: InventionsState,
+  kind: InventionKind,
+  stock: Partial<Record<ResourceKind, number>>,
+): { steps: InventionKind[]; fits: number; blocked: string | null } {
+  const steps = pathTo(state, kind)
+  if (isSecret(state, kind)) return { steps, fits: 0, blocked: SECRET_BLOCK }
+  // Un prérequis encore secret arrête le chemin (la vue ne nomme pas les savoirs secrets).
+  if (steps.some((k) => isSecret(state, k))) return { steps, fits: 0, blocked: SECRET_PATH_BLOCK }
+  if (steps.length === 0) {
+    const blocked = state.ranks[kind] === 'S' ? 'Déjà au meilleur rang' : 'Déjà prévue'
+    return { steps, fits: 0, blocked }
+  }
+  // Le chemin doit être possible pas à pas (ce qui le bloquerait : contenu incohérent).
+  const planned = plannedOf(state)
+  for (const [i, step] of steps.entries()) {
+    const reason = knowledgeBlock(state, step, [...planned, ...steps.slice(0, i)])
+    if (reason) return { steps, fits: 0, blocked: reason }
+  }
+  const free = INVENTION_WORK.queue - state.queue.length + (state.current ? 0 : 1)
+  if (free <= 0)
+    return { steps, fits: 0, blocked: `La file est pleine (${INVENTION_WORK.queue} recherches)` }
+  if (!state.current) {
+    const reason = materialsBlock(state, steps[0]!, stock)
+    if (reason) return { steps, fits: 0, blocked: reason }
+  }
+  return { steps, fits: Math.min(free, steps.length), blocked: null }
+}
+
+/**
+ * Cherche un savoir avec ses prérequis : lance la première étape s'il n'y a pas de recherche
+ * en cours, met les suivantes en file tant qu'il y a de la place. À n'appeler que si
+ * `planPath` ne rend pas de blocage. Rend les savoirs lancés ou mis en file.
+ */
+export function followPath(
+  state: InventionsState,
+  kind: InventionKind,
+  stock: Partial<Record<ResourceKind, number>>,
+): InventionKind[] {
+  const { steps, fits } = planPath(state, kind, stock)
+  const taken = steps.slice(0, fits)
+  for (const step of taken) {
+    if (!state.current) startInvention(state, step, stock)
+    else queueInvention(state, step)
+  }
+  return taken
 }

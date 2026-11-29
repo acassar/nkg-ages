@@ -44,6 +44,7 @@ import {
   ANIMAL_RULES,
   cannotStart,
   cannotQueue,
+  planPath,
   BRANCHES,
   ERAS,
   eraGate,
@@ -654,6 +655,7 @@ function inventionViews(state: GameState): InventionView[] {
       discoverAt: DISCOVERY_RULES.practiceLevel,
       rumorMonths: rumorMonthsLeft(inv, kind),
       ...diceOf(state, kind),
+      path: planPath(inv, kind, state.tribe.materials),
     }
   })
 }
