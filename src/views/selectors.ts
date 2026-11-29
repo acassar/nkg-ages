@@ -84,6 +84,7 @@ import {
   unionRect,
 } from '@/engine'
 import { alertsOf } from './alerts'
+import { cuesOf } from './sounds'
 import {
   BIOME_IDS,
   type BandView,
@@ -207,6 +208,7 @@ export function buildGameView(state: GameState, full = false): GameView {
     ),
     abundance: abundancePatch(state, full ? whole : state.abundanceDirty),
     notices: state.events.map((e) => noticeOf(state, e)),
+    cues: cuesOf(state.events),
     tribe: tribeView(state),
     deposits: depositViews(state),
     wonders: state.wonders

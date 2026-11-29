@@ -125,6 +125,8 @@ export interface GameView {
   abundance: GridPatch | null
   /** Messages pour le joueur, nés depuis la vue précédente (déjà rédigés). */
   notices: string[]
+  /** Sons des événements nés depuis la vue précédente (sans doublon). */
+  cues: SoundCue[]
   tribe: TribeView
   /** Gisements découverts par le joueur (hors brouillard inconnu). */
   deposits: DepositView[]
@@ -177,6 +179,24 @@ export interface PeopleView {
   /** Ce qui aigrit la relation en ce moment, ou null (« Campements trop proches des leurs »). */
   tension: string | null
 }
+
+/**
+ * Sons du jeu : ce qui mérite d'être entendu. Le moteur ne joue rien, il dit seulement
+ * ce qui vient d'arriver ; le lecteur de sons choisit quoi faire entendre.
+ */
+export const SOUND_CUES = [
+  'victoire',
+  'defaite',
+  'ere',
+  'invention',
+  'danger',
+  'coupDuSort',
+  'rencontre',
+  'succes',
+  'aubaine',
+  'avertissement',
+] as const
+export type SoundCue = (typeof SOUND_CUES)[number]
 
 export interface AlertView {
   /** Identifiant stable d'une vue à l'autre (« famine », « raids-2 »). */

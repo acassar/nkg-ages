@@ -1,0 +1,47 @@
+import { EVENT_RULES, type GameEvent } from '@/engine'
+import type { SoundCue } from './types'
+
+/**
+ * Le son qui signale un événement du moteur, ou null s'il passe sans bruit.
+ * Les alertes qui apparaissent (bande trop grande, terres épuisées) sonnent aussi : c'est le
+ * lecteur de sons qui les repère, d'une vue à l'autre.
+ */
+export function cueOf(event: GameEvent): SoundCue | null {
+  switch (event.type) {
+    case 'invented':
+      return 'invention'
+    case 'eraReached':
+      return 'ere'
+    case 'victory':
+      return 'victoire'
+    case 'defeat':
+      return 'defaite'
+    case 'achievement':
+      return 'succes'
+    case 'peopleMet':
+      return 'rencontre'
+    case 'famine':
+    case 'raid':
+    case 'hunterKilled':
+      return 'danger'
+    case 'bandGaveUp':
+      return 'avertissement'
+    case 'rare':
+      return EVENT_RULES[event.event].harmful ? 'coupDuSort' : 'aubaine'
+    case 'winter':
+    case 'year':
+    case 'peopleGone':
+    case 'meatLost':
+      return null
+  }
+}
+
+/** Les sons des événements nés depuis la vue précédente, sans doublon, dans l'ordre. */
+export function cuesOf(events: readonly GameEvent[]): SoundCue[] {
+  const cues = new Set<SoundCue>()
+  for (const event of events) {
+    const cue = cueOf(event)
+    if (cue) cues.add(cue)
+  }
+  return [...cues]
+}

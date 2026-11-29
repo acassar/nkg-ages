@@ -41,6 +41,15 @@ module.exports = {
       to: { path: '^src/(engine|host|ui|client)|^src/views/(?!types)|node_modules/(vue|pinia)' },
     },
     {
+      name: 'son-sans-moteur',
+      comment: 'Le son fait entendre des vues ; comme le rendu, il ne touche jamais le moteur.',
+      severity: 'error',
+      from: { path: '^src/audio' },
+      to: {
+        path: '^src/(engine|host|ui|client|render)|^src/views/(?!types)|node_modules/(vue|pinia)',
+      },
+    },
+    {
       name: 'interface-sans-moteur',
       comment:
         "L'interface passe par le client de jeu : jamais d'import du moteur, de l'hôte ni des sélecteurs.",
