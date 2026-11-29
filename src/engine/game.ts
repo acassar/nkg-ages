@@ -66,6 +66,8 @@ import {
   tickInventions,
   tickPractice,
   unqueueInvention,
+  planPath,
+  followPath,
   type InventionsState,
 } from './inventions/inventions'
 import { rollStat } from './rarity/rarity'
@@ -822,6 +824,14 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       const reason = cannotStart(state.inventions, command.invention, state.tribe.materials)
       if (reason) return { ok: false, reason }
       startInvention(state.inventions, command.invention, state.tribe.materials)
+      return { ok: true }
+    }
+    case 'inventPath': {
+      if (!INVENTION_KINDS.includes(command.invention))
+        return { ok: false, reason: 'Invention inconnue' }
+      const { blocked } = planPath(state.inventions, command.invention, state.tribe.materials)
+      if (blocked) return { ok: false, reason: blocked }
+      followPath(state.inventions, command.invention, state.tribe.materials)
       return { ok: true }
     }
     case 'unqueue': {

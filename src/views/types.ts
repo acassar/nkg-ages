@@ -243,6 +243,12 @@ export interface InventionView {
   diceReasons: string[]
   /** Chance d'un rang B ou mieux au prochain tirage. */
   goodOdds: number
+  /**
+   * Recherche avec ses prérequis (commande `inventPath`) : les savoirs à faire d'abord, dans
+   * l'ordre, puis celui-ci ; combien entrent maintenant (lancée + file) ; et ce qui empêche de
+   * la faire, ou null.
+   */
+  path: { steps: string[]; fits: number; blocked: string | null }
 }
 
 export interface TreeView {

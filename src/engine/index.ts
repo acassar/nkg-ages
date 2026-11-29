@@ -30,6 +30,8 @@ export {
   keyOf,
   knowledgeEra,
   nextCost,
+  pathTo,
+  planPath,
   practiceFull,
   practiceLevel,
   practicedShare,

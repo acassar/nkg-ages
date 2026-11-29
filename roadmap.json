@@ -258,6 +258,10 @@
           "status": "done"
         },
         {
+          "title": "Planche des savoirs : double-clic avec prérequis, couleurs par branche",
+          "status": "done"
+        },
+        {
           "title": "Historique des informations : journal daté, clic pour revoir le lieu",
           "status": "todo"
         },
@@ -295,6 +299,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-29",
+      "text": "É1 : planche des savoirs plus jolie et plus directe. Un clic montre un savoir, un second le relâche, un double-clic le cherche ; un savoir à prérequis se cherche avec eux (savoir clé et palier d'ère compris), étapes numérotées sur la planche, et si la file de 3 ne suffit pas, seul le début part. Chaque branche a sa couleur (bande, liseré, liens), un savoir possible maintenant ressort, les autres disent combien d'étapes leur manquent ; la fiche du savoir devient une carte (effet, prérequis en pastilles, coût, pratique, rang, action)"
+    },
     {
       "date": "2026-11-29",
       "text": "É1 : correctif. Un village ne pousse plus depuis la zone d'une bande : des colons en route lui laissaient des taches de territoire tout le long de leur chemin. Les terres d'un village restent d'un seul tenant ; à la fondation, la zone de la bande devient sa terre et il pousse depuis elle"

@@ -38,6 +38,7 @@ import {
   ANIMAL_RULES,
   cannotStart,
   cannotQueue,
+  planPath,
   BRANCHES,
   ERAS,
   eraGate,
@@ -604,6 +605,7 @@ function inventionViews(state: GameState): InventionView[] {
         : null,
       practiced: current || inv.ranks[kind] ? 0 : practicedShare(inv, kind),
       ...diceOf(state, kind),
+      path: planPath(inv, kind, state.tribe.materials),
     }
   })
 }
