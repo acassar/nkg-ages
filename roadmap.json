@@ -313,6 +313,10 @@
   "log": [
     {
       "date": "2026-11-29",
+      "text": "É1 : planche des savoirs. Quand un double-clic remplace la file, un court message dit ce qui en est sorti (« File remplacée : Fumage retiré. »)"
+    },
+    {
+      "date": "2026-11-29",
       "text": "É1 : planche des savoirs, retouches. Un double-clic est une nouvelle recherche : la file est remplacée par le chemin du savoir, la recherche en cours continue sans rien perdre. Des bandes bleues défilent sur le savoir en cours, plus pâles sur ceux de la file. Un clic dans le vide de la planche relâche le savoir choisi (un clic dans sa fiche le garde). La fiche a une hauteur fixe : la planche ne bouge plus au premier clic, ce qui faisait tomber le double-clic à côté. Un savoir secret ne montre plus le ruban de ce que la pratique a déjà fait, et son bouton dit « Encore secret »"
     },
     {
