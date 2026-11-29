@@ -262,3 +262,97 @@ describe('colons', () => {
     )
   }, 30_000)
 })
+
+/**
+ * Terres du joueur hors des zones des bandes qu'aucun village ne relie à son siège par ses
+ * propres terres. Un village grandit de proche en proche : il n'en laisse jamais.
+ */
+function strayLand(g: GameState): number[] {
+  const { width, height } = g.world
+  const zones = new Set(g.bandCells)
+  const land = (i: number) => g.territory.owner[i] === PLAYER && !zones.has(i)
+  const seen = new Set<number>()
+  const queue: number[] = []
+  for (const c of g.camps)
+    if (c.owner === PLAYER && c.village) {
+      const i = Math.floor(c.y) * width + Math.floor(c.x)
+      if (land(i) && !seen.has(i)) {
+        seen.add(i)
+        queue.push(i)
+      }
+    }
+  while (queue.length > 0) {
+    const i = queue.pop()!
+    const x = i % width
+    const y = (i - x) / width
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const nx = x + dx
+      const ny = y + dy
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+      const n = ny * width + nx
+      if (!seen.has(n) && land(n)) {
+        seen.add(n)
+        queue.push(n)
+      }
+    }
+  }
+  const out: number[] = []
+  for (let i = 0; i < g.territory.owner.length; i++) if (land(i) && !seen.has(i)) out.push(i)
+  return out
+}
+
+describe('territoire et colons en route', () => {
+  it('le village ne s’étend pas sur le chemin des colons', () => {
+    const g = farmers()
+    applyCommand(g, { type: 'buildVillage' })
+    const village = g.camps[0]!
+    g.tribe.population = 80
+    village.members = 80
+    village.share = 80
+    home(g).food = 300
+    expect(applyCommand(g, { type: 'raiseColonists', campId: village.id })).toEqual({ ok: true })
+    const colonists = g.camps.at(-1)!
+    // Les colons partent loin du village, et l'on laisse passer quelques années.
+    const to = { x: village.x + VILLAGE_RULES.foundDistance * 2, y: village.y }
+    expect(applyCommand(g, { type: 'moveCamp', campId: colonists.id, ...to })).toEqual({ ok: true })
+    for (let m = 0; m < 36; m++) {
+      // On les nourrit : ce scénario regarde le territoire, pas la faim.
+      colonists.larder!.food = 300
+      step(g)
+      expect(strayLand(g)).toEqual([])
+    }
+    // Les colons sont bien partis loin, à travers les terres que le village pouvait prendre.
+    expect(Math.hypot(colonists.x - village.x, colonists.y - village.y)).toBeGreaterThan(
+      VILLAGE_RULES.foundDistance,
+    )
+    // Ils campent là un an (le village ne pousse pas depuis leur zone) puis fondent : leur
+    // village pousse depuis la zone qu'ils tenaient, devenue sa terre.
+    for (let m = 0; m < 12; m++) {
+      colonists.larder!.food = 300
+      step(g)
+    }
+    expect(cannotBuildVillage(g, colonists.id)).toBeNull()
+    expect(applyCommand(g, { type: 'buildVillage', campId: colonists.id })).toEqual({ ok: true })
+    const at = (c: Camp) => Math.floor(c.y) * g.world.width + Math.floor(c.x)
+    // Terres du joueur plus près du nouveau village que de l'ancien.
+    const theirs = () =>
+      g.territory.owner.filter((o, i) => {
+        if (o !== PLAYER) return false
+        const x = (i % g.world.width) + 0.5
+        const y = Math.floor(i / g.world.width) + 0.5
+        return (
+          Math.hypot(x - colonists.x, y - colonists.y) < Math.hypot(x - village.x, y - village.y)
+        )
+      }).length
+    const before = theirs()
+    for (let m = 0; m < 6; m++) step(g)
+    expect(theirs()).toBeGreaterThan(before + 6)
+    expect(g.territory.owner[at(colonists)]).toBe(PLAYER)
+    expect(strayLand(g)).toEqual([])
+  }, 30_000)
+})

@@ -11,6 +11,7 @@ import {
   claim,
   claimAround,
   createTerritory,
+  frontierOf,
   growTerritory,
   NO_OWNER,
   PLAYER,
@@ -903,9 +904,11 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       stopMover(site as Mover)
       const { width } = state.world
       const r = BAND_RULES.radius + 1
-      state.bandCells = state.bandCells.filter(
-        (i) => Math.hypot((i % width) + 0.5 - site.x, Math.floor(i / width) + 0.5 - site.y) > r,
-      )
+      const near = (i: number) =>
+        Math.hypot((i % width) + 0.5 - site.x, Math.floor(i / width) + 0.5 - site.y) <= r
+      // Ces cellules deviennent terres du village : il pourra pousser depuis elles.
+      frontierOf(state.territory, PLAYER).push(...state.bandCells.filter(near))
+      state.bandCells = state.bandCells.filter((i) => !near(i))
       refreshBands(state)
       return { ok: true }
     }
@@ -1056,8 +1059,18 @@ function month(state: GameState): void {
   const seats = seatsOf(state)
   const mine = seats.filter((s, i) => s.owner === PLAYER && state.camps[i]!.village)
   const theirs = seats.filter((s, i) => s.owner !== PLAYER && state.camps[i]!.village)
-  growTerritory(state.territory, state.world, mine, state.rng, CAMP_RULES.growthPerTick)
-  growTerritory(state.territory, state.world, theirs, state.peopleRng, CAMP_RULES.growthPerTick)
+  // Les villages ne poussent pas depuis les zones des bandes, qui les suivent.
+  const zones = new Set(state.bandCells)
+  for (const people of state.peoples) for (const i of people.zone ?? []) zones.add(i)
+  growTerritory(state.territory, state.world, mine, state.rng, CAMP_RULES.growthPerTick, zones)
+  growTerritory(
+    state.territory,
+    state.world,
+    theirs,
+    state.peopleRng,
+    CAMP_RULES.growthPerTick,
+    zones,
+  )
   harvest(state)
   tendHerds(state)
   for (const people of state.peoples) livePeople(state, people)
@@ -1561,6 +1574,10 @@ function settlePeople(state: GameState, people: People): void {
     band.village = true
     stopMover(band as Mover)
   }
+  // Les zones deviennent terres des villages : ils pourront pousser depuis elles.
+  frontierOf(state.territory, people.owner).push(
+    ...(people.zone ?? []).filter((i) => state.territory.owner[i] === people.owner),
+  )
   people.zone = []
 }
 

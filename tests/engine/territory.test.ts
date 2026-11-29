@@ -208,4 +208,62 @@ describe('territoire', () => {
       { numRuns: 25 },
     )
   })
+
+  it('ne pousse jamais depuis les zones des bandes (des colons en route ne laissent rien)', () => {
+    const world = generateWorld({ seed: 'zones', width: 256, height: 128 })
+    const [site] = findStarts(world, createRng('zones'), 1)
+    const land = (i: number) => !isWater(world.biome[i]!)
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 3, max: 18 }),
+        fc.integer({ min: -18, max: 18 }),
+        fc.string(),
+        (dx, dy, seed) => {
+          const territory = createTerritory(world.width, world.height)
+          const seat = { owner: PLAYER, x: site!.x + 0.5, y: site!.y + 0.5, reach: 24 }
+          claimAround(territory, world, seat, 2)
+          const village = new Set(territory.frontiers[PLAYER])
+          // Une « bande » collée au village (ou non) : un disque de rayon 3 pris autour d'elle.
+          const zones = new Set<number>()
+          for (let y = -3; y <= 3; y++)
+            for (let x = -3; x <= 3; x++) {
+              const cx = site!.x + dx + x
+              const cy = site!.y + dy + y
+              if (x * x + y * y > 9 || cx < 0 || cy < 0) continue
+              if (cx >= world.width || cy >= world.height) continue
+              const i = cy * world.width + cx
+              if (!land(i) || territory.owner[i] !== NO_OWNER) continue
+              claim(territory, cx, cy, PLAYER)
+              zones.add(i)
+            }
+          growTerritory(territory, world, [seat], createRng(seed), 30, zones)
+          // La bande s'en va : ce que le village a pris doit tenir à lui, pas à la zone.
+          for (const i of zones)
+            claim(territory, i % world.width, Math.floor(i / world.width), NO_OWNER)
+          const start = [...village][0]!
+          const seen = new Set([start])
+          const queue = [start]
+          while (queue.length > 0) {
+            const i = queue.pop()!
+            const x = i % world.width
+            const y = Math.floor(i / world.width)
+            for (const [ox, oy] of [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ] as const) {
+              const n = (y + oy) * world.width + x + ox
+              if (!seen.has(n) && territory.owner[n] === PLAYER) {
+                seen.add(n)
+                queue.push(n)
+              }
+            }
+          }
+          expect(seen.size).toBe(territory.ownerCells[PLAYER] ?? 0)
+        },
+      ),
+      { numRuns: 60 },
+    )
+  })
 })
