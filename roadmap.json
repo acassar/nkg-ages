@@ -230,6 +230,10 @@
           "status": "done"
         },
         {
+          "title": "Déménager un village ou une cité mal placé",
+          "status": "done"
+        },
+        {
           "title": "Pictogrammes plus grands, une couleur par ressource",
           "status": "todo"
         },
@@ -303,6 +307,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-29",
+      "text": "É1 : déménager un village. Un village ou une cité mal placé lève le camp (60 rations plus 1 par habitant, 3 cuivres pour une cité) vers un site connu à 30 cases au plus et à 16 d'un autre village. Il abandonne ses terres, marche en convoi sans moisson ni croissance, et se réinstalle seul à l'arrivée ; la carte trace la portée et les sites trop proches"
+    },
     {
       "date": "2026-11-29",
       "text": "É1 : savoirs secrets (moteur). Un savoir lié à une pratique reste caché tant que la tribu ne l'a pas un peu exercée (pas de harpon sans avoir pêché, pas de lance sans avoir chassé) ; le feu et les savoirs clés restent visibles. Faute de pratique, la rumeur l'apporte 20 ans après ses prérequis : aucune partie ne reste bloquée sans cuivre ni fleuve. Chaque découverte est annoncée ; option « Savoirs secrets » à l'écran de départ. Sonde 24×60 : écriture à 35,7 ans contre 35,6, ordres de recherche plus variés (10 sur 24 contre 6)"

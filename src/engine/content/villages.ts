@@ -52,6 +52,21 @@ export const VILLAGE_RULES = {
   harvestMonths: [7, 8, 9] as readonly number[],
 } as const
 
+/**
+ * Déménagement d'un village (ou d'une cité) mal placé : il lève le camp et devient un convoi
+ * qui marche comme une bande, puis se réinstalle seul à l'arrivée. Le coût est payé au départ ;
+ * en route, ni moisson ni croissance, et les anciennes terres sont abandonnées.
+ */
+export const RELOCATION_RULES = {
+  /** Rations pour rebâtir greniers et maisons, plus tant par habitant. */
+  foodBase: 60,
+  foodPerPerson: 1,
+  /** Cuivre en plus pour une cité (murs et archives à refaire). */
+  cityCopper: 3,
+  /** Cases au plus entre l'ancien site et le nouveau (environ 5 mois de marche). */
+  reach: 30,
+} as const
+
 /** Fertilité des terres selon le biome : les plaines d'abord, rien en montagne. */
 export const FERTILITY: Readonly<Record<BiomeId, number>> = {
   [Biome.DeepOcean]: 0,

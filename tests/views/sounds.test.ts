@@ -11,6 +11,7 @@ describe('sons des événements', () => {
   it('les événements que le joueur doit remarquer ont chacun leur son', () => {
     expect(cueOf({ type: 'invented', invention: 'panier', rank: 'C' })).toBe('invention')
     expect(cueOf({ type: 'discovered', invention: 'harpon', way: 'pratique' })).toBe('aubaine')
+    expect(cueOf({ type: 'relocated', campId: 1, city: false })).toBe('succes')
     expect(cueOf({ type: 'peopleMet', name: 'Peuple du Cerf' })).toBe('rencontre')
     expect(cueOf({ type: 'famine', campId: 1 })).toBe('danger')
     expect(cueOf({ type: 'raid', name: 'x', stolen: 3, saved: 0, killed: 0 })).toBe('danger')

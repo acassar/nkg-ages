@@ -21,6 +21,9 @@ export function cueOf(event: GameEvent): SoundCue | null {
       return 'defaite'
     case 'achievement':
       return 'succes'
+    // Un village déménagé s'est réinstallé : un travail achevé, comme un succès.
+    case 'relocated':
+      return 'succes'
     case 'peopleMet':
       return 'rencontre'
     case 'famine':

@@ -8,6 +8,8 @@ export type KeyIntent =
   /** Ouvre ou ferme la planche des savoirs. */
   | { kind: 'tree' }
   | { kind: 'filter' }
+  /** Annule ce qui attend un clic sur la carte (choix d'un nouveau site). */
+  | { kind: 'cancel' }
 
 const PAN: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
@@ -26,6 +28,7 @@ export function intentOf(code: string): KeyIntent | null {
   // T est à la même place en AZERTY et en QWERTY.
   if (code === 'KeyT') return { kind: 'tree' }
   if (code === 'KeyR') return { kind: 'filter' }
+  if (code === 'Escape') return { kind: 'cancel' }
   const digit = /^(?:Digit|Numpad)([1-5])$/.exec(code)
   if (digit) return { kind: 'speed', speed: Number(digit[1]) as Speed }
   const pan = PAN[code]

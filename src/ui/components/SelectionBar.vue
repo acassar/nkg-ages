@@ -9,6 +9,8 @@ const camp = computed(
 )
 const campName = computed(() => {
   const c = camp.value
+  if (c?.band?.convoy)
+    return `${c.band.convoy === 'city' ? 'Cité' : 'Village'} en route (${c.members ?? 0})`
   const name = c?.city ? 'Cité' : c?.village ? 'Village' : c?.band?.settlers ? 'Colons' : 'Bande'
   return c?.members !== null && c?.members !== undefined ? `${name} de ${c.members}` : name
 })
@@ -46,9 +48,21 @@ const workState = computed(() => {
   return l.resting ? `${work} · réserve pleine` : work
 })
 
-const upgradeLabel = computed(() =>
-  camp.value?.upgrade?.to === 'city' ? 'Faire une cité' : 'Fonder un village',
-)
+const upgradeLabel = computed(() => {
+  if (camp.value?.band?.convoy) return 'S’installer ici'
+  return camp.value?.upgrade?.to === 'city' ? 'Faire une cité' : 'Fonder un village'
+})
+
+/** Le village choisi attend son nouveau site : un clic droit sur la carte le donne. */
+const choosingSite = computed(() => camp.value !== null && game.relocating === camp.value.id)
+const relocationTitle = computed(() => {
+  const r = camp.value?.relocation
+  if (!r) return ''
+  return (
+    r.blocked ??
+    `Déménager (${r.cost}) : le village lève le camp, abandonne ses terres et ne récolte plus jusqu’à sa réinstallation, à ${r.reach} cases au plus et à ${r.spacing} cases de tout autre village. Il se réinstalle seul à l’arrivée.`
+  )
+})
 
 function upgrade() {
   const c = camp.value
@@ -118,6 +132,22 @@ function upgrade() {
     >
       Lever des colons
     </button>
+    <template v-if="camp.relocation">
+      <span v-if="choosingSite" class="why alarm" data-testid="relocation-hint"
+        >Clic droit : nouveau site · Échap : annuler</span
+      >
+      <button
+        class="ink-button"
+        data-testid="relocate"
+        :class="{ on: choosingSite }"
+        :aria-pressed="choosingSite"
+        :disabled="!choosingSite && camp.relocation.blocked !== null"
+        :title="relocationTitle"
+        @click="game.startRelocation(choosingSite ? null : camp.id)"
+      >
+        {{ choosingSite ? 'Annuler' : 'Déménager' }}
+      </button>
+    </template>
     <button
       v-if="camp.upgrade"
       class="ink-button"
