@@ -198,3 +198,50 @@ describe('chemin et savoirs secrets', () => {
     expect(lance.name).not.toBe('Lance')
   })
 })
+
+describe('nouvelle recherche (double-clic) : la file est remplacée', () => {
+  it('vide la file, garde la recherche en cours et son travail', () => {
+    const inv = known()
+    startInvention(inv, 'panier', PLENTY)
+    inv.current!.progress = 7
+    queueInvention(inv, 'portage')
+    queueInvention(inv, 'feu')
+    queueInvention(inv, 'lance')
+    // File pleine : sans remplacer, rien n'entre ; en remplaçant, le chemin prend sa place.
+    expect(planPath(inv, 'propulseur', PLENTY).blocked).toBe('La file est pleine (3 recherches)')
+    expect(planPath(inv, 'propulseur', PLENTY, true)).toEqual({
+      steps: ['lance', 'propulseur'],
+      fits: 2,
+      blocked: null,
+    })
+    expect(followPath(inv, 'propulseur', PLENTY, true)).toEqual(['lance', 'propulseur'])
+    expect(inv.current).toMatchObject({ kind: 'panier', progress: 7 })
+    expect(inv.queue).toEqual(['lance', 'propulseur'])
+  })
+
+  it('un refus ne touche pas à la file', () => {
+    const g = createGame({ seed: 'chemin', randomStart: false, width: 128, height: 64 })
+    g.tribe.materials.silex = 200
+    g.inventions.discovered = { portage: true, panier: true }
+    applyCommand(g, { type: 'invent', invention: 'panier' })
+    applyCommand(g, { type: 'invent', invention: 'portage' })
+    const result = applyCommand(g, { type: 'inventPath', invention: 'lance', replace: true })
+    expect(result).toEqual({ ok: false, reason: SECRET_BLOCK })
+    expect(g.inventions.queue).toEqual(['portage'])
+  })
+
+  it('la commande remplace la file et rien d’autre', () => {
+    const g = createGame({
+      ...{ seed: 'chemin', randomStart: false, width: 128, height: 64 },
+      secrets: false,
+    })
+    g.tribe.materials.silex = 200
+    applyCommand(g, { type: 'invent', invention: 'panier' })
+    applyCommand(g, { type: 'invent', invention: 'portage' })
+    expect(applyCommand(g, { type: 'inventPath', invention: 'propulseur', replace: true })).toEqual(
+      { ok: true },
+    )
+    expect(g.inventions.current?.kind).toBe('panier')
+    expect(g.inventions.queue).toEqual(['lance', 'propulseur'])
+  })
+})

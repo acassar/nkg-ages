@@ -109,6 +109,18 @@ await scenario('savoirs', { width: 1280, height: 720 }, async (page) => {
   assert.equal(await page.locator('[data-testid=tree-action]').textContent(), 'Mettre en file')
   await page.click('[data-testid=tree-action]')
   await page.waitForSelector('[data-testid=research-queue]')
+  // Un double-clic dans un vrai navigateur (la planche ne doit pas bouger au premier clic) :
+  // nouvelle recherche, la file est remplacée par le chemin du savoir.
+  await page.dblclick('[data-testid=tree-propulseur]')
+  await page.waitForSelector('[data-testid=tree-propulseur][data-state=queued]')
+  assert.notEqual(
+    await page.locator('[data-testid=tree-portage]').getAttribute('data-state'),
+    'queued',
+  )
+  assert.equal(await page.locator('[data-testid=tree-busy-panier]').count(), 1)
+  // Un clic dans le vide relâche le savoir.
+  await page.click('[data-testid=tree] .top h2')
+  assert.equal(await page.locator('[data-testid=tree-action]').count(), 0)
   if (process.env.E2E_SHOTS) await page.screenshot({ path: 'ci-out/planche.png' })
   await page.keyboard.press('Escape')
   await page.waitForSelector('[data-testid=tree]', { state: 'detached' })

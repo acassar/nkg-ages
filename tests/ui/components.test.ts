@@ -426,6 +426,18 @@ describe('écran de jeu', () => {
     await node().trigger('dblclick')
     await flushPromises()
     expect(game.view!.inventions.find((i) => i.kind === 'fumage')!.queued).toBe(1)
+    // En cours et en file : des bandes défilent sur le savoir.
+    expect(plate.find('[data-testid=tree-busy-feu]').exists()).toBe(true)
+    expect(plate.find('[data-testid=tree-busy-fumage]').exists()).toBe(true)
+    expect(plate.find('[data-testid=tree-busy-panier]').exists()).toBe(false)
+    // Un double-clic sur un autre savoir est une nouvelle recherche : la file est remplacée,
+    // la recherche en cours continue.
+    await plate.find('[data-testid=tree-propulseur]').trigger('dblclick')
+    await flushPromises()
+    const queue = game.view!.inventions.filter((i) => i.queued !== null).map((i) => i.kind)
+    expect(queue.sort()).toEqual(['lance', 'propulseur'])
+    expect(game.view!.inventions.find((i) => i.kind === 'feu')!.progress).not.toBeNull()
+    expect(plate.find('[data-testid=tree-busy-fumage]').exists()).toBe(false)
     plate.unmount()
   })
 
@@ -446,6 +458,34 @@ describe('écran de jeu', () => {
     plate.unmount()
   })
 
+  it('planche : un clic dans le vide relâche le savoir, pas un clic dans sa fiche', async () => {
+    const game = useGameStore()
+    await game.newGame({
+      seed: 'inventer',
+      randomStart: false,
+      width: 128,
+      height: 64,
+      secrets: false,
+    })
+    game.toggleTree(true)
+    const plate = mount(TreePlate)
+    const node = () => plate.find('[data-testid=tree-fumage]')
+    await node().trigger('click')
+    // Un clic dans la fiche (texte, étapes) garde le savoir choisi.
+    await plate.find('[data-testid=tree-path]').trigger('click')
+    expect(node().classes()).toContain('sel')
+    // Un clic dans le vide de la planche (fond, bandes) le relâche.
+    await plate.find('.band').trigger('click')
+    expect(node().classes()).not.toContain('sel')
+    expect(plate.find('[data-testid=tree-action]').exists()).toBe(false)
+    await node().trigger('click')
+    await plate.find('.top').trigger('click')
+    expect(node().classes()).not.toContain('sel')
+    // La planche reste ouverte.
+    expect(plate.find('[data-testid=tree]').exists()).toBe(true)
+    plate.unmount()
+  })
+
   it('planche : un savoir secret montre « ? » et son indice, sa fiche dit comment le découvrir', async () => {
     const game = useGameStore()
     await game.newGame({ seed: 'secrets', randomStart: false, width: 128, height: 64 })
@@ -463,6 +503,20 @@ describe('écran de jeu', () => {
     expect(detail.text()).not.toContain('Harpon')
     expect(plate.find('[data-testid=tree-dice]').exists()).toBe(false)
     expect(plate.find('[data-testid=tree-action]').attributes('disabled')).toBeDefined()
+    expect(plate.find('[data-testid=tree-action]').text()).toBe('Encore secret')
+    // Le ruban de pratique ne trahit pas un savoir secret.
+    Object.assign(
+      game.view!.inventions.find((i) => i.kind === 'harpon')!,
+      { practiced: 0.3 },
+    )
+    Object.assign(
+      game.view!.inventions.find((i) => i.kind === 'feu')!,
+      { practiced: 0.3 },
+    )
+    // Choisir un autre savoir redessine la planche.
+    await plate.find('[data-testid=tree-feu]').trigger('click')
+    expect(plate.find('[data-testid=tree-head-harpon]').exists()).toBe(false)
+    expect(plate.find('[data-testid=tree-head-feu]').exists()).toBe(true)
     plate.unmount()
   })
 })

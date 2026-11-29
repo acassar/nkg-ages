@@ -947,9 +947,15 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     case 'inventPath': {
       if (!INVENTION_KINDS.includes(command.invention))
         return { ok: false, reason: 'Invention inconnue' }
-      const { blocked } = planPath(state.inventions, command.invention, state.tribe.materials)
+      const replace = command.replace === true
+      const { blocked } = planPath(
+        state.inventions,
+        command.invention,
+        state.tribe.materials,
+        replace,
+      )
       if (blocked) return { ok: false, reason: blocked }
-      followPath(state.inventions, command.invention, state.tribe.materials)
+      followPath(state.inventions, command.invention, state.tribe.materials, replace)
       return { ok: true }
     }
     case 'unqueue': {
