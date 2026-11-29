@@ -58,14 +58,16 @@ export function branchInk(branch: string): string {
 /**
  * État d'un savoir sur la planche, du plus avancé au plus lointain. `open` : on peut le lancer
  * ou le mettre en file tout de suite ; `locked` : il manque quelque chose (prérequis, ère,
- * matériaux). Chaque état a sa classe CSS : un état à venir (savoir secret) s'ajoute ici.
+ * matériaux) ; `secret` : la tribu ne l'a pas encore entrevu (son nom est caché, seul le geste
+ * qui le révélera est donné). Chaque état a sa classe CSS.
  */
-export type NodeState = 'current' | 'queued' | 'done' | 'open' | 'locked'
+export type NodeState = 'current' | 'queued' | 'done' | 'open' | 'locked' | 'secret'
 
 export function nodeState(inv: InventionView): NodeState {
   if (inv.progress !== null) return 'current'
   if (inv.queued !== null) return 'queued'
   if (inv.rank) return 'done'
+  if (inv.secret) return 'secret'
   return inv.blocked === null ? 'open' : 'locked'
 }
 

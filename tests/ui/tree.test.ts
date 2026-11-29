@@ -169,12 +169,13 @@ describe('états et encres des savoirs', () => {
     expect(branchInk('inconnue')).toBe(DEFAULT_INK)
   })
 
-  it('l’état suit la vue : en cours, en file, fait, possible ou non', async () => {
+  it('l’état suit la vue : en cours, en file, fait, secret, possible ou non', async () => {
     const { nodeState } = await import('@/ui/tree')
-    const base = view.inventions.find((i) => i.kind === 'panier')!
+    const base = { ...view.inventions.find((i) => i.kind === 'panier')!, secret: false }
     expect(nodeState({ ...base, blocked: null })).toBe('open')
     expect(nodeState({ ...base, blocked: 'Il faut 5 silex' })).toBe('locked')
     expect(nodeState({ ...base, rank: 'C' })).toBe('done')
+    expect(nodeState({ ...base, secret: true, blocked: 'Savoir encore secret' })).toBe('secret')
     expect(nodeState({ ...base, queued: 2 })).toBe('queued')
     expect(nodeState({ ...base, progress: 0.4, queued: null })).toBe('current')
   })

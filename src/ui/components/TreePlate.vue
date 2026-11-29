@@ -94,14 +94,25 @@ function onDoubleClick(kind: string) {
   void game.inventPath(kind)
 }
 
-/** Sous le nom d'un savoir : sa place dans la file, fait, étapes manquantes ou savoir clé. */
+/**
+ * Sous le nom d'un savoir : sa place dans la file, fait, l'indice d'un savoir secret, étapes
+ * manquantes ou savoir clé.
+ */
 function subOf(inv: InventionView): string {
   if (inv.queued !== null) return `en file (${inv.queued})`
   if (inv.rank) return 'fait'
-  if (inv.secret || inv.path.blocked) return inv.key ? 'savoir clé' : ''
+  if (inv.secret) return inv.practice?.short ?? ''
+  if (inv.path.blocked) return inv.key ? 'savoir clé' : ''
   const before = inv.path.steps.length - 1
   if (before > 0) return `${before} avant${inv.key ? ' · clé' : ''}`
   return inv.key ? 'savoir clé' : ''
+}
+
+/** Durée de rumeur lisible : « 3 ans », « 8 mois ». */
+function yearsOf(months: number): string {
+  if (months < 12) return `${months} mois`
+  const years = Math.ceil(months / 12)
+  return `${years} an${years > 1 ? 's' : ''}`
 }
 
 /** État d'un prérequis dans la fiche : fait, prévu (en cours ou en file) ou à faire. */
@@ -157,6 +168,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <li><span class="swatch s-locked" />il manque quelque chose</li>
           <li><span class="swatch s-done" />fait</li>
           <li><span class="swatch s-current" />en cours ou en file</li>
+          <li><span class="swatch s-secret" />secret : pas encore entrevu</li>
         </ul>
         <button class="close" aria-label="Fermer" data-testid="close-tree" @click="close">×</button>
       </header>
@@ -168,6 +180,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           role="img"
           aria-label="Savoirs, par ère et par branche"
         >
+          <defs>
+            <!-- Hachures des savoirs secrets : un pli scellé sur le parchemin. -->
+            <pattern
+              id="secret-hatch"
+              width="8"
+              height="8"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(45)"
+            >
+              <rect width="8" height="8" class="hatch-bg" />
+              <rect width="4" height="8" class="hatch-line" />
+            </pattern>
+          </defs>
           <g
             v-for="(band, i) in layout.bands"
             :key="band.id"
@@ -284,7 +309,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               text-anchor="middle"
               class="name"
             >
-              {{ byKind.get(node.kind)!.name }}
+              {{ byKind.get(node.kind)!.secret ? '?' : byKind.get(node.kind)!.name }}
             </text>
             <rect
               v-if="byKind.get(node.kind)!.progress !== null"
@@ -378,13 +403,31 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                 >{{ reqState(r) === 'done' ? '✓ ' : '' }}{{ nameOf(r) }}</span
               >
             </dd>
-            <template v-if="chosen.cost.length">
+            <template v-if="chosen.cost.length && !chosen.secret">
               <dt>Coût</dt>
               <dd>
                 <span v-for="c in chosen.cost" :key="c" class="cost">{{ c }}</span>
               </dd>
             </template>
-            <template v-if="chosen.practice">
+            <template v-if="chosen.secret && chosen.practice">
+              <dt>Le découvrir</dt>
+              <dd data-testid="tree-discover">
+                <span class="meter" :title="percent.format(chosen.practice.level)">
+                  <span
+                    :style="{
+                      width: `${Math.min(1, chosen.practice.level / chosen.discoverAt) * 100}%`,
+                    }"
+                  />
+                </span>
+                {{ chosen.practice.name }} : il se révélera quand la tribu s’y sera essayée ({{
+                  percent.format(Math.min(1, chosen.practice.level / chosen.discoverAt))
+                }}).
+                <template v-if="chosen.rumorMonths !== null">
+                  Sinon, la rumeur l’apportera dans {{ yearsOf(chosen.rumorMonths) }}.
+                </template>
+              </dd>
+            </template>
+            <template v-else-if="chosen.practice">
               <dt>Pratique</dt>
               <dd data-testid="tree-practice">
                 <span class="meter" :title="percent.format(chosen.practice.level)">
@@ -398,7 +441,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                 </template>
               </dd>
             </template>
-            <template v-if="chosen.rank !== 'S'">
+            <template v-if="chosen.rank !== 'S' && !chosen.secret">
               <dt>Rang</dt>
               <dd data-testid="tree-dice">
                 Tiré avec {{ diceLabel(chosen) }} :
@@ -531,6 +574,11 @@ h2 {
 }
 .s-done {
   background: #d9c8a0;
+}
+.s-secret {
+  border-style: dotted;
+  border-color: var(--ink-soft);
+  background: repeating-linear-gradient(45deg, #ddcba3 0 3px, #d4c096 3px 6px);
 }
 .s-current {
   border-color: var(--ink-red);
@@ -670,6 +718,28 @@ svg {
 }
 .node.locked:hover .box {
   fill: rgba(246, 237, 214, 0.8);
+}
+/* Secret : pli scellé, hachuré, liseré pointillé ; seul un « ? » et l'indice se lisent. */
+.node.secret .box {
+  fill: url(#secret-hatch);
+  stroke: var(--ink-soft);
+  stroke-dasharray: 1.5 2.5;
+}
+.node.secret .stripe {
+  opacity: 0.25;
+}
+.node.secret .name {
+  fill: var(--ink-soft);
+  font-size: 17px;
+}
+.node.secret .sub {
+  font-style: italic;
+}
+.hatch-bg {
+  fill: #ddcba3;
+}
+.hatch-line {
+  fill: #d4c096;
 }
 /* Fait : lavis de la couleur de la branche. */
 .node.done .box {
