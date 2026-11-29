@@ -27,15 +27,23 @@ export {
   eraGate,
   eraReached,
   inventionStat,
+  isSecret,
   keyOf,
   knowledgeEra,
   nextCost,
   practiceFull,
   practiceLevel,
   practicedShare,
+  rumorMonthsLeft,
   workPerMonth,
 } from './inventions/inventions'
-export { DICE_RULES, PRACTICE_KINDS, PRACTICE_PACE, PRACTICE_RULES } from './content/practice'
+export {
+  DICE_RULES,
+  DISCOVERY_RULES,
+  PRACTICE_KINDS,
+  PRACTICE_PACE,
+  PRACTICE_RULES,
+} from './content/practice'
 export type { PracticeKind } from './content/practice'
 export { CAMP_RULES } from './content/camps'
 export { BAND_RULES } from './content/bands'

@@ -33,9 +33,10 @@ async function scenario(name, viewport, run) {
 
 const date = (page) => page.locator('[data-testid=date]').textContent()
 
-async function startGame(page) {
+async function startGame(page, { secrets = true } = {}) {
   await page.goto(url)
   await page.fill('input[name=seed]', 'fumee')
+  if (!secrets) await page.uncheck('input[name=secrets]')
   await page.click('button[type=submit]')
   await page.waitForSelector('[data-testid=date]')
 }
@@ -96,7 +97,8 @@ await scenario('partie', { width: 1280, height: 720 }, async (page) => {
 })
 
 await scenario('savoirs', { width: 1280, height: 720 }, async (page) => {
-  await startGame(page)
+  // Arbre entièrement découvert : on éprouve le lancement et la file.
+  await startGame(page, { secrets: false })
   // T ouvre la planche des savoirs ; on lance le panier, puis le portage se met en file.
   await page.keyboard.press('KeyT')
   await page.waitForSelector('[data-testid=tree]')
@@ -110,6 +112,20 @@ await scenario('savoirs', { width: 1280, height: 720 }, async (page) => {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: 'ci-out/planche.png' })
   await page.keyboard.press('Escape')
   await page.waitForSelector('[data-testid=tree]', { state: 'detached' })
+})
+
+await scenario('savoirs secrets', { width: 1280, height: 720 }, async (page) => {
+  await startGame(page)
+  // Au départ, le panier est encore secret (la tribu n'a pas cueilli) ; le feu se lance.
+  await page.keyboard.press('KeyT')
+  await page.waitForSelector('[data-testid=tree]')
+  await page.click('[data-testid=tree-panier]')
+  const action = page.locator('[data-testid=tree-action]')
+  assert.ok(await action.isDisabled(), 'un savoir secret ne se lance pas')
+  assert.equal(await action.getAttribute('title'), 'Savoir encore secret')
+  await page.click('[data-testid=tree-feu]')
+  await page.click('[data-testid=tree-action]')
+  await page.waitForSelector('[data-testid=research-current]')
 })
 
 await scenario('telephone', { width: 390, height: 844 }, async (page) => {

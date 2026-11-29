@@ -20,6 +20,7 @@ import {
   createInventions,
   eraGate,
   type InventionsState,
+  allDiscovered,
 } from '@/engine/inventions/inventions'
 import { loadGame, saveGame } from '@/engine/save/save'
 import { findPath } from '@/engine/units/path'
@@ -28,7 +29,11 @@ import { fertilityOf } from '@/engine/world/richness'
 import type { World } from '@/engine/world/world'
 import type { InventionKind } from '@/engine/content/inventions'
 
+/** Inventions de départ, arbre entièrement découvert (les secrets ont leurs propres tests). */
+const known = () => ({ ...createInventions(), discovered: allDiscovered() })
+
 const options = {
+  secrets: false,
   seed: 'néolithique',
   randomStart: false,
   width: 192,
@@ -41,7 +46,7 @@ const NEW: InventionKind[] = ['poterie', 'pirogue', 'irrigation', 'calendrier']
 const ALL_MATERIALS = { silex: 99, cuivre: 99, etain: 99 }
 
 function knowing(...kinds: InventionKind[]): InventionsState {
-  const inv = createInventions()
+  const inv = known()
   for (const k of kinds) inv.ranks[k] = 'E'
   return inv
 }

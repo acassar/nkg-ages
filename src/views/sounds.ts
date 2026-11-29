@@ -12,6 +12,9 @@ export function cueOf(event: GameEvent): SoundCue | null {
       return 'invention'
     case 'eraReached':
       return 'ere'
+    // Un savoir secret se révèle : une bonne surprise, plus légère qu'une invention achevée.
+    case 'discovered':
+      return 'aubaine'
     case 'victory':
       return 'victoire'
     case 'defeat':

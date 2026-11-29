@@ -9,7 +9,7 @@ import { PLAYER } from '@/engine/territory/territory'
 import { loadGame, saveGame } from '@/engine/save/save'
 import { home } from '../home'
 
-const options = { seed: 'sort', randomStart: false, width: 192, height: 96 }
+const options = { seed: 'sort', randomStart: false, width: 192, height: 96, secrets: false }
 const context = { month: 6, years: 10, researching: true }
 
 /** Partie où l'on force l'événement du mois en remplaçant son aléa. */

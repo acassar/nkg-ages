@@ -296,7 +296,13 @@ describe('écran de jeu', () => {
 
   it('la planche des savoirs lance une invention, puis en met en file', async () => {
     const game = useGameStore()
-    await game.newGame({ seed: 'inventer', randomStart: false, width: 128, height: 64 })
+    await game.newGame({
+      seed: 'inventer',
+      randomStart: false,
+      width: 128,
+      height: 64,
+      secrets: false,
+    })
     const panel = mount(InventionsPanel)
     const plate = mount(TreePlate)
     expect(plate.find('[data-testid=tree]').exists()).toBe(false)
