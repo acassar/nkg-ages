@@ -166,6 +166,12 @@ export function growTerritory(
   seats: readonly Seat[],
   rng: Rng,
   claimsPerSeat: number,
+  /**
+   * Cellules des zones des bandes. Elles suivent leurs bandes et ne sont pas des terres de
+   * village : un village n'y pousse pas, sinon il gardait les terres autour du chemin d'une
+   * bande (des colons en route laissaient une traînée de taches).
+   */
+  zones?: ReadonlySet<number>,
 ): void {
   const owners = [...new Set(seats.map((s) => s.owner))].sort((a, b) => a - b)
   for (const owner of owners) {
@@ -191,7 +197,9 @@ export function growTerritory(
       const from = frontier[k]!
       // Une cellule passée à un autre (ou libérée) n'est plus de cette frontière.
       const options =
-        territory.owner[from] === owner ? freeNeighbors(territory, world, own, from) : []
+        territory.owner[from] === owner && !zones?.has(from)
+          ? freeNeighbors(territory, world, own, from)
+          : []
       if (options.length === 0) {
         frontier[k] = frontier[frontier.length - 1]!
         frontier.pop()
