@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { PEOPLE_RULES } from '@/engine/content/peoples'
 import { Visibility } from '@/engine/fog/fog'
-import { bandsOf, createGame, step, type GameState } from '@/engine/game'
+import { bandsOf, bandsOwnedBy, createGame, step, type GameState } from '@/engine/game'
+import { BAND_RULES } from '@/engine/content/bands'
 import { isWater } from '@/engine/content/biomes'
 import { NO_OWNER, PLAYER } from '@/engine/territory/territory'
 import { buildGameView } from '@/views/selectors'
@@ -53,6 +54,58 @@ describe('peuples voisins', () => {
     }
   })
 
+  it('nomades au départ, comme le joueur : une bande qui cueille, migre et se scinde', () => {
+    const g = createGame(options)
+    const { min, max } = PEOPLE_RULES.settleYears
+    for (const p of g.peoples) {
+      expect(p.settlesAt).toBeGreaterThanOrEqual(min * 12)
+      expect(p.settlesAt).toBeLessThanOrEqual(max * 12)
+      const camps = g.camps.filter((c) => c.owner === p.owner)
+      expect(camps).toHaveLength(1)
+      expect(camps[0]!.village).toBeFalsy()
+    }
+    const starts = new Map(g.camps.map((c) => [c.id, { x: c.x, y: c.y }]))
+    run(g, min * 12 - 1)
+    const { width } = g.world
+    for (const p of g.peoples) {
+      const bands = bandsOwnedBy(g, p.owner)
+      expect(bands.length).toBeGreaterThan(0)
+      // Chaque cellule d'un peuple nomade appartient à la zone d'une de ses bandes.
+      g.territory.owner.forEach((o, i) => {
+        if (o !== p.owner) return
+        const x = (i % width) + 0.5
+        const y = Math.floor(i / width) + 0.5
+        const near = Math.min(...bands.map((b) => Math.hypot(b.x - x, b.y - y)))
+        // La zone suit sa bande une fois par mois : une bande en route a pu s'en écarter.
+        expect(near).toBeLessThanOrEqual(BAND_RULES.radius + BAND_RULES.speed * 8 + 1)
+      })
+      // Elles ont bougé (terres épuisées) ou se sont scindées.
+      const moved = bands.some((b) => {
+        const s0 = starts.get(b.id)
+        return !s0 || Math.hypot(s0.x - b.x, s0.y - b.y) > 1
+      })
+      expect(moved).toBe(true)
+      // Leurs gens sont ceux du peuple.
+      expect(bands.reduce((sum, b) => sum + (b.members ?? 0), 0)).toBe(
+        Math.round(p.tribe.population),
+      )
+    }
+  }, 60_000)
+
+  it('sédentarisés, leurs bandes deviennent des villages dont les terres s’étendent', () => {
+    const g = createGame(options)
+    const { max } = PEOPLE_RULES.settleYears
+    run(g, max * 12 + 1)
+    for (const p of g.peoples.filter((q) => q.tribe.population > 0)) {
+      expect(bandsOwnedBy(g, p.owner)).toHaveLength(0)
+      expect(p.zone).toEqual([])
+    }
+    const before = new Map(g.peoples.map((p) => [p.owner, g.territory.ownerCells[p.owner] ?? 0]))
+    run(g, 24)
+    for (const p of g.peoples.filter((q) => q.tribe.population > 0))
+      expect(g.territory.ownerCells[p.owner] ?? 0).toBeGreaterThan(before.get(p.owner)!)
+  }, 60_000)
+
   it('ils grandissent, s’étendent et fondent des campements', () => {
     const g = createGame(options)
     const start = recount(g)
@@ -72,6 +125,9 @@ describe('peuples voisins', () => {
         fc.array(fc.tuple(fc.nat(191), fc.nat(95)), { maxLength: 6 }),
         (seed, ticks, spots) => {
           const g = createGame({ ...options, seed, width: 192, height: 96 })
+          // Peuples sédentaires : leurs terres ne bougent plus (celles des nomades suivent
+          // leurs bandes, voir le test des bandes des peuples).
+          for (const p of g.peoples) p.settlesAt = 0
           g.tribe.population = 200
           const before = new Uint8Array(g.territory.owner)
           // La bande se pose n'importe où, terres voisines comprises, et y cueille.
@@ -168,6 +224,7 @@ describe('peuples voisins', () => {
     people.met = true
     people.tribe.population = 1
     people.tribe.food = 0
+    people.settlesAt = 0
     g.territory.ownerWeight[people.owner] = 0
     step(g)
     expect(people.tribe.population).toBe(0)

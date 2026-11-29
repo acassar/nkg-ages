@@ -17,6 +17,7 @@ import {
 } from '@/engine/game'
 import { loadGame, saveGame } from '@/engine/save/save'
 import { createRng } from '@/engine/core/random'
+import { PLAYER } from '@/engine/territory/territory'
 import { buildGameView } from '@/views/selectors'
 import { home } from '../home'
 
@@ -29,6 +30,10 @@ const options = { seed: 'voisins', randomStart: false, width: 320, height: 160, 
 /** Partie où le joueur a rencontré le premier peuple, avec de quoi donner et échanger. */
 function neighbours(): GameState {
   const g = createGame(options)
+  // Peuples sédentaires : leurs camps restent où on les pose (les bandes nomades, elles,
+  // migreraient et changeraient les distances que ces tests mesurent).
+  for (const p of g.peoples) p.settlesAt = 0
+  for (const c of g.camps) if (c.owner !== PLAYER) c.village = true
   g.peoples[0]!.met = true
   g.peoples[0]!.tribe.food = 200
   home(g).food = 40

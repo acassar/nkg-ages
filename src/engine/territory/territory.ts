@@ -172,7 +172,14 @@ export function growTerritory(
     // Un propriétaire peut avoir plusieurs campements : chacun porte sa portée.
     const own = seats.filter((s) => s.owner === owner)
     const claims = claimsPerSeat * own.length
-    const frontier = frontierOf(territory, owner)
+    let frontier = frontierOf(territory, owner)
+    // Les zones des bandes, prises et rendues sans cesse, y laissent cellules mortes et
+    // doublons : on la purge quand elle dépasse de loin les cellules tenues, pour que la
+    // boucle ci-dessous ne la parcoure pas en entier d'un coup (pic de temps sur un tick).
+    if (frontier.length > 256 && frontier.length > 4 * (territory.ownerCells[owner] ?? 0)) {
+      frontier = [...new Set(frontier)].filter((i) => territory.owner[i] === owner)
+      territory.frontiers[owner] = frontier
+    }
     let taken = 0
     // Chaque tirage prend une cellule ou retire une cellule de la frontière : la boucle finit
     // donc toujours. Pas de plafond plus serré : la frontière du joueur garde des cellules
