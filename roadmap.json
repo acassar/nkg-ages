@@ -297,6 +297,10 @@
   "log": [
     {
       "date": "2026-11-29",
+      "text": "É1 : villages des peuples voisins alignés sur ceux du joueur. Sédentaires, ils tirent une part durable de leurs terres (plus de l'eau), moissonnent leurs champs (sans les savoirs du joueur) et ont des greniers ; un village de 60 habitants lève 20 colons qui fondent un village plus loin, au lieu d'un camp tous les 40 habitants"
+    },
+    {
+      "date": "2026-11-29",
       "text": "É1 : correctif. Un village ne pousse plus depuis la zone d'une bande : des colons en route lui laissaient des taches de territoire tout le long de leur chemin. Les terres d'un village restent d'un seul tenant ; à la fondation, la zone de la bande devient sa terre et il pousse depuis elle"
     },
     {

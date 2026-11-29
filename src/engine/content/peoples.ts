@@ -9,12 +9,12 @@ export const PEOPLE_RULES = {
   spacing: 40,
   /** Population au départ. */
   startPopulation: 12,
-  /** Un campement de plus pour tant d'habitants (le premier est offert), sans dépasser `maxCamps`. */
-  peoplePerCamp: 40,
+  /**
+   * Campements au plus : bandes tant qu'il est nomade, villages ensuite (ses villages lèvent
+   * des colons comme ceux du joueur, content/villages).
+   */
   maxCamps: 4,
-  /** Rations dépensées pour fonder un campement. */
-  campCost: 40,
-  /** Un nouveau campement s'installe à cette distance d'un des leurs. */
+  /** Des colons fondent leur village à cette distance du leur. */
   campDistance: { min: 16, max: 24 },
   /** Essais pour trouver un emplacement de campement, chaque mois. */
   campAttempts: 8,

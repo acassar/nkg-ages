@@ -4,6 +4,7 @@ import { PEOPLE_RULES } from '@/engine/content/peoples'
 import { Visibility } from '@/engine/fog/fog'
 import { bandsOf, bandsOwnedBy, createGame, step, type GameState } from '@/engine/game'
 import { BAND_RULES } from '@/engine/content/bands'
+import { VILLAGE_RULES } from '@/engine/content/villages'
 import { isWater } from '@/engine/content/biomes'
 import { NO_OWNER, PLAYER } from '@/engine/territory/territory'
 import { buildGameView } from '@/views/selectors'
@@ -105,6 +106,42 @@ describe('peuples voisins', () => {
     for (const p of g.peoples.filter((q) => q.tribe.population > 0))
       expect(g.territory.ownerCells[p.owner] ?? 0).toBeGreaterThan(before.get(p.owner)!)
   }, 60_000)
+
+  it('sédentarisés, leurs villages moissonnent leurs champs, comme ceux du joueur', () => {
+    const g = createGame(options)
+    for (const p of g.peoples) p.settlesAt = 0
+    // Jusqu'en juillet : les bandes s'installent, puis vivent de leurs terres.
+    run(g, 5)
+    const p = g.peoples[0]!
+    expect(bandsOwnedBy(g, p.owner)).toHaveLength(0)
+    // Réserve vide en juillet puis en août : seul août, mois de moisson, rentre les champs.
+    p.tribe.food = 0
+    run(g, 1)
+    const july = p.tribe.food
+    p.tribe.food = 0
+    run(g, 1)
+    expect(p.tribe.food - july).toBeGreaterThan(10)
+  })
+
+  it('un village assez peuplé lève des colons, qui fondent un village plus loin', () => {
+    const g = createGame(options)
+    for (const p of g.peoples) p.settlesAt = 0
+    run(g, 1)
+    const p = g.peoples[0]!
+    const home = g.camps.find((c) => c.owner === p.owner)!
+    p.tribe.population = VILLAGE_RULES.colonistMinVillage + 10
+    home.members = p.tribe.population
+    p.tribe.food = 1000
+    run(g, 3)
+    const camps = g.camps.filter((c) => c.owner === p.owner)
+    expect(camps.length).toBe(2)
+    const young = camps.find((c) => c !== home)!
+    expect(young.village).toBe(true)
+    expect(Math.hypot(young.x - home.x, young.y - home.y)).toBeGreaterThanOrEqual(
+      PEOPLE_RULES.campDistance.min - 1,
+    )
+    expect(camps.reduce((sum, c) => sum + (c.members ?? 0), 0)).toBe(Math.round(p.tribe.population))
+  })
 
   it('ils grandissent, s’étendent et fondent des campements', () => {
     const g = createGame(options)
@@ -225,7 +262,10 @@ describe('peuples voisins', () => {
     people.tribe.population = 1
     people.tribe.food = 0
     people.settlesAt = 0
+    // Des terres qui n'offrent plus rien (hors des mois de moisson).
+    g.territory.weights!.fill(0)
     g.territory.ownerWeight[people.owner] = 0
+    g.territory.ownerWater[people.owner] = 0
     step(g)
     expect(people.tribe.population).toBe(0)
     expect(g.camps.some((c) => c.owner === people.owner)).toBe(false)

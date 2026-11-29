@@ -27,6 +27,12 @@ export interface TerritoryState {
   /** Par propriétaire (indice = numéro) : cellules tenues et somme de leurs poids. */
   ownerCells: number[]
   ownerWeight: number[]
+  /**
+   * Part de chaque poids qui vient de l'eau (pêche, berges), et sa somme par propriétaire :
+   * un village en tire plus que de ses terres, sans parcourir la carte chaque mois.
+   */
+  water: Float32Array | null
+  ownerWater: number[]
 }
 
 export interface Seat {
@@ -41,6 +47,7 @@ export function createTerritory(
   width: number,
   height: number,
   weights: Float32Array | null = null,
+  water: Float32Array | null = null,
 ): TerritoryState {
   return {
     width,
@@ -54,6 +61,8 @@ export function createTerritory(
     playerWeight: 0,
     ownerCells: [],
     ownerWeight: [],
+    water,
+    ownerWater: [],
   }
 }
 
@@ -71,15 +80,18 @@ export function claim(territory: TerritoryState, x: number, y: number, owner: nu
   territory.owner[i] = owner
   if (previous === NO_OWNER) territory.ownedCount++
   const weight = territory.weights?.[i] ?? 0
+  const water = territory.water?.[i] ?? 0
   if (previous === PLAYER) territory.playerWeight -= weight
   if (owner === PLAYER) territory.playerWeight += weight
   if (previous !== NO_OWNER) {
     bump(territory.ownerCells, previous!, -1)
     bump(territory.ownerWeight, previous!, -weight)
+    bump(territory.ownerWater, previous!, -water)
   }
   if (owner !== NO_OWNER) {
     bump(territory.ownerCells, owner, 1)
     bump(territory.ownerWeight, owner, weight)
+    bump(territory.ownerWater, owner, water)
   }
   if (owner === NO_OWNER) {
     territory.ownedCount--
@@ -108,6 +120,7 @@ export function recount(territory: TerritoryState): void {
   territory.playerWeight = 0
   territory.ownerCells = []
   territory.ownerWeight = []
+  territory.ownerWater = []
   for (let i = 0; i < owner.length; i++) {
     const o = owner[i]!
     if (o === NO_OWNER) continue
@@ -116,6 +129,7 @@ export function recount(territory: TerritoryState): void {
     if (o === PLAYER) territory.playerWeight += weight
     bump(territory.ownerCells, o, 1)
     bump(territory.ownerWeight, o, weight)
+    bump(territory.ownerWater, o, territory.water?.[i] ?? 0)
   }
 }
 
