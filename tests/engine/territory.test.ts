@@ -89,6 +89,36 @@ describe('territoire', () => {
     expect(gains.slice(100).every((g) => g === 2)).toBe(true)
   })
 
+  it('garde son rythme quand la frontière traîne des cellules hors de portée (zones des bandes)', () => {
+    // Les zones des bandes du joueur se prennent et se rendent sans cesse, loin des villages :
+    // leurs cellules s'empilent dans la frontière du joueur. Un plafond de tirages trop serré
+    // les laissait voler près d'un tiers de la croissance des villages.
+    const world = generateWorld({ seed: 'souffle', width: 256, height: 128 })
+    const [site] = findStarts(world, createRng('souffle'), 1)
+    const territory = createTerritory(world.width, world.height)
+    claim(territory, site!.x, site!.y, PLAYER)
+    const seat = { owner: PLAYER, x: site!.x + 0.5, y: site!.y + 0.5, reach: 20 }
+    // Une « bande » loin du village : des cellules prises, rendues, reprises.
+    const far = Array.from({ length: territory.owner.length }, (_, i) => i).filter((i) => {
+      const x = (i % world.width) + 0.5
+      const y = Math.floor(i / world.width) + 0.5
+      return Math.hypot(x - seat.x, y - seat.y) > 40 && !isWater(world.biome[i]!)
+    })
+    const zone = far.slice(0, 400)
+    for (let round = 0; round < 3; round++) {
+      for (const i of zone) claim(territory, i % world.width, Math.floor(i / world.width), PLAYER)
+      if (round < 2)
+        for (const i of zone)
+          claim(territory, i % world.width, Math.floor(i / world.width), NO_OWNER)
+    }
+    const rng = createRng('souffle')
+    for (let tick = 0; tick < 20; tick++) {
+      const before = territory.ownedCount
+      growTerritory(territory, world, [seat], rng, 2)
+      expect(territory.ownedCount - before).toBe(2)
+    }
+  })
+
   it('vide sa frontière une fois la portée remplie', () => {
     const { territory } = grown('rempli', 50000)
     expect(territory.frontiers.every((f) => f.length === 0)).toBe(true)
