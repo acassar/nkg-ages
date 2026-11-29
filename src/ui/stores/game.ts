@@ -163,17 +163,20 @@ export const useGameStore = defineStore('game', () => {
     }
   }
 
-  async function send(command: Command) {
+  /** Envoie une commande ; rend vrai si le jeu l'a acceptée. */
+  async function send(command: Command): Promise<boolean> {
     const current = client
-    if (!current) return
+    if (!current) return false
     try {
       const result = await current.send(command)
       // Réponse d'une partie quittée ou remplacée entre-temps : on l'ignore.
-      if (client !== current) return
+      if (client !== current) return false
       if (!result.ok) report(result.reason, true)
+      return result.ok
     } catch (e) {
-      if (client !== current) return
+      if (client !== current) return false
       report(e instanceof Error ? e.message : String(e))
+      return false
     }
   }
 

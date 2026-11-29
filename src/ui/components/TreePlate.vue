@@ -107,11 +107,31 @@ function onPlateClick(event: MouseEvent) {
  * remplacée par son chemin ; la recherche en cours continue. Rien sur un savoir en cours ou
  * déjà en file (pas de retrait par mégarde). Le moteur refuse ce qui ne se peut pas.
  */
-function onDoubleClick(kind: string) {
+async function onDoubleClick(kind: string) {
   selected.value = kind
   const inv = byKind.value.get(kind)
   if (!inv || inv.queued !== null || inv.progress !== null || inv.secret) return
-  void game.inventPath(kind, true)
+  const before = inventions.value
+    .filter((i) => i.queued !== null)
+    .sort((a, b) => a.queued! - b.queued!)
+    .map((i) => i.kind)
+  if (!(await game.inventPath(kind, true))) return
+  // La file d'avant est remplacée : on le dit, avec ce qui en est sorti.
+  const kept = new Set(inventions.value.filter((i) => i.queued !== null).map((i) => i.kind))
+  const dropped = before.filter((k) => !kept.has(k))
+  if (dropped.length > 0)
+    flash(
+      `File remplacée : ${dropped.map(nameOf).join(', ')} retiré${dropped.length > 1 ? 's' : ''}.`,
+    )
+}
+
+/** Court message en bas de la planche (file remplacée), qui s'efface seul. */
+const toast = ref<string | null>(null)
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+function flash(message: string) {
+  if (toastTimer) clearTimeout(toastTimer)
+  toast.value = message
+  toastTimer = setTimeout(() => (toast.value = null), 3500)
 }
 
 /**
@@ -165,7 +185,10 @@ function onKey(event: KeyboardEvent) {
   if (game.treeOpen && event.code === 'Escape') close()
 }
 onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  if (toastTimer) clearTimeout(toastTimer)
+})
 </script>
 
 <template>
@@ -194,6 +217,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         </ul>
         <button class="close" aria-label="Fermer" data-testid="close-tree" @click="close">×</button>
       </header>
+      <p v-if="toast" class="toast" role="status" data-testid="tree-toast">{{ toast }}</p>
       <div class="scroll">
         <svg
           :viewBox="`0 0 ${layout.width} ${layout.height}`"
@@ -651,6 +675,21 @@ h2 {
   font-size: 22px;
   cursor: pointer;
   color: var(--ink);
+}
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 200px;
+  z-index: 2;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 5px 14px;
+  border-radius: 4px;
+  background: var(--leather);
+  color: var(--paper);
+  font-size: 14px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
 }
 .scroll {
   overflow: auto;

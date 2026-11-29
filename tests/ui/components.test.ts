@@ -422,6 +422,8 @@ describe('écran de jeu', () => {
     expect(game.view!.inventions.find((i) => i.kind === 'feu')!.progress).toBe(0)
     expect(game.view!.inventions.find((i) => i.kind === 'fumage')!.queued).toBe(1)
     expect(node().attributes('data-state')).toBe('queued')
+    // File vide avant : rien n'a été remplacé, pas de message.
+    expect(plate.find('[data-testid=tree-toast]').exists()).toBe(false)
     // Un double-clic sur un savoir en file ne le retire pas.
     await node().trigger('dblclick')
     await flushPromises()
@@ -438,6 +440,8 @@ describe('écran de jeu', () => {
     expect(queue.sort()).toEqual(['lance', 'propulseur'])
     expect(game.view!.inventions.find((i) => i.kind === 'feu')!.progress).not.toBeNull()
     expect(plate.find('[data-testid=tree-busy-fumage]').exists()).toBe(false)
+    // Le joueur est prévenu de ce qui a quitté la file.
+    expect(plate.find('[data-testid=tree-toast]').text()).toBe('File remplacée : Fumage retiré.')
     plate.unmount()
   })
 
