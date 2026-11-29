@@ -1,6 +1,7 @@
 /**
- * Joueur automatique pour la sonde d'équilibrage. Il joue comme un débutant appliqué :
- * il ne lit que l'état et n'agit que par des commandes, comme l'interface.
+ * Joueur automatique : il joue la tribu dans la sonde d'équilibrage, le mode spectateur et
+ * le bench, comme un débutant appliqué. Il ne lit que l'état et n'agit que par des
+ * commandes, comme l'interface.
  */
 import {
   applyCommand,
@@ -20,8 +21,8 @@ import {
   practicedShare,
   RELATION_RULES,
   type GameState,
-} from '../src/engine'
-import type { BiomeId } from '../src/engine/content/biomes'
+} from '@/engine'
+import type { BiomeId } from '@/engine/content/biomes'
 
 /** Réglages du joueur automatique. */
 export const BOT_RULES = {

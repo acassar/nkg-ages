@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createGame, PLAYER, step } from '@/engine'
 import { saveGame } from '@/engine/save/save'
-import { createBot } from '../../scripts/bot'
+import { createBot } from '@/bot/bot'
 
 function playYears(seed: string, years: number) {
   const state = createGame({ seed, randomStart: false, width: 128, height: 64 })
@@ -13,7 +13,7 @@ function playYears(seed: string, years: number) {
   return state
 }
 
-describe('joueur automatique de la sonde', () => {
+describe('joueur automatique', () => {
   it('invente, fonde des campements et garde la tribu en vie', () => {
     const state = playYears('robot', 15)
     expect(Object.keys(state.inventions.ranks).length).toBeGreaterThanOrEqual(3)

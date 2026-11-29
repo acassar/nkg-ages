@@ -1,6 +1,6 @@
 /**
  * Mesure du moteur sans affichage, sur une partie normale jouée uniquement par des IA : le
- * joueur automatique de la sonde (scripts/bot.ts) mène la tribu, les peuples voisins vivent
+ * joueur automatique de la sonde (src/bot/bot.ts) mène la tribu, les peuples voisins vivent
  * leur vie. Chaque pas fait ce que fait l'hôte en jeu : le joueur décide en début de mois,
  * le moteur avance d'une semaine, puis la vue est construite et publiée.
  * Second scénario, pour le pire coût des chemins : une bande que l'on envoie sans cesse aux
@@ -19,7 +19,7 @@ import {
   STEPS_PER_MONTH,
 } from '../src/engine'
 import { buildGameView } from '../src/views/selectors'
-import { createBot } from './bot'
+import { createBot } from '../src/bot/bot'
 
 const SEED = 'banc-essai'
 const YEARS = Number(process.argv[2] ?? 100)

@@ -14,7 +14,7 @@ import {
   step,
   type GameState,
 } from '../src/engine'
-import { createBot } from './bot'
+import { createBot } from '../src/bot/bot'
 
 const GAMES = Number(process.argv[2] ?? 40)
 const YEARS = Number(process.argv[3] ?? 60)

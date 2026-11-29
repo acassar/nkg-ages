@@ -80,7 +80,7 @@ function start() {
       </label>
       <label class="check">
         <input v-model="spectator" type="checkbox" name="spectator" />
-        <span>Mode spectateur (toute la carte et les peuples voisins en vue)</span>
+        <span>Mode spectateur (une partie jouée seulement par des IA, toute la carte en vue)</span>
       </label>
       <button type="submit" class="ink-button primary" :disabled="game.loading">
         {{ game.loading ? 'Le monde se dessine…' : 'Nouvelle partie' }}

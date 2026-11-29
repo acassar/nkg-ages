@@ -313,6 +313,10 @@
   "log": [
     {
       "date": "2026-11-29",
+      "text": "É1 : le mode spectateur est une partie jouée seulement par des IA. La tribu est jouée par le joueur automatique de la sonde (déplacé dans src/bot, partagé avec le bench), par des commandes, avant chaque mois ; option autopilot pour le bench. Une partie jouée par les IA ne s'arrête plus sur la victoire"
+    },
+    {
+      "date": "2026-11-29",
       "text": "É1 : pnpm bench mesure une partie normale jouée uniquement par des IA : le joueur automatique de la sonde mène la tribu, les peuples voisins vivent leur vie, et chaque pas publie la vue comme en jeu (100 ans : 0,5 ms par pas, 2,1 ms par mois, vue 0,4 ms). La bande envoyée sans cesse au loin reste en second scénario, pour le pire coût des chemins ; la partie laissée à elle-même disparaît"
     },
     {

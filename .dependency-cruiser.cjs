@@ -20,6 +20,14 @@ module.exports = {
       to: { pathNot: '^src/(views|engine)' },
     },
     {
+      name: 'robot-sur-moteur',
+      comment:
+        "Le joueur automatique ne lit que l'état et n'agit que par des commandes : il ne dépend que du moteur.",
+      severity: 'error',
+      from: { path: '^src/bot' },
+      to: { pathNot: '^src/(bot|engine)' },
+    },
+    {
       name: 'hote-sans-interface',
       comment: "L'hôte fait tourner le moteur ; il ignore l'interface et le rendu.",
       severity: 'error',

@@ -132,10 +132,16 @@ export interface NewGameOptions {
    */
   secrets?: boolean
   /**
-   * Mode spectateur : la vue montre toute la carte, peuples voisins compris, pour les regarder
-   * vivre. Le brouillard du moteur ne change pas : la tribu n'en sait pas plus.
+   * Mode spectateur : une partie jouée seulement par des IA (la tribu aussi, voir `autopilot`),
+   * dont la vue montre toute la carte, peuples voisins compris. Le brouillard du moteur ne
+   * change pas : la tribu n'en sait pas plus.
    */
   spectator?: boolean
+  /**
+   * Pilote automatique : l'hôte fait jouer la tribu par le joueur automatique (src/bot), par
+   * des commandes, avant chaque mois. Le mode spectateur l'active ; le bench aussi.
+   */
+  autopilot?: boolean
   /** Nombre de peuples voisins au plus (par défaut PEOPLE_RULES.count ; 0 : la tribu est seule). */
   peoples?: number
 }
@@ -2373,7 +2379,8 @@ function judge(state: GameState): void {
       tick,
       score: scoreOf(tallyOf(state), tick / 12) + wonderScore(state),
     }
-    state.clock.paused = true
+    // Une partie jouée par les IA (spectateur, bench) continue : on la regarde, on ne la joue pas.
+    if (!state.options.autopilot && !state.options.spectator) state.clock.paused = true
     state.events.push({ type: 'victory' })
   }
 }
