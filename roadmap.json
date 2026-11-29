@@ -313,6 +313,10 @@
   "log": [
     {
       "date": "2026-11-29",
+      "text": "É1 : pnpm bench mesure une partie normale jouée uniquement par des IA : le joueur automatique de la sonde mène la tribu, les peuples voisins vivent leur vie, et chaque pas publie la vue comme en jeu (100 ans : 0,55 ms par pas, pire pas 9 ms, vue 0,4 ms). Remplace la bande envoyée sans cesse au loin et la partie laissée à elle-même"
+    },
+    {
+      "date": "2026-11-29",
       "text": "É1 : planche des savoirs. Quand un double-clic remplace la file, un court message dit ce qui en est sorti (« File remplacée : Fumage retiré. »)"
     },
     {
