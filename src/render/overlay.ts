@@ -35,6 +35,7 @@ export class OverlayPainter {
 
     this.paintHerds(camera, state)
     this.paintWonders(camera, state, red)
+    this.paintRelocation(camera, state, red)
 
     for (const camp of state.camps) {
       const p = worldToScreen(camera, camp.x, camp.y)
@@ -86,6 +87,37 @@ export class OverlayPainter {
       if (camp.band?.target && camp.id === state.selectedCamp)
         this.paintRoute(camera, p, camp.band.target, camp.band.path)
     }
+  }
+
+  /**
+   * Village qui attend son nouveau site : un grand cercle pointillé rouge pour sa portée, et
+   * une tache brune autour de chaque village trop proche pour s'y installer.
+   */
+  private paintRelocation(camera: Camera, state: OverlayState, red: string): void {
+    const camp = state.camps.find((c) => c.id === state.relocating)
+    const relocation = camp?.relocation
+    if (!camp || !relocation) return
+    const { ctx } = this
+    const scale = (cells: number) => cells * camera.zoom
+    ctx.fillStyle = cssColor(INK, 0.16)
+    ctx.strokeStyle = cssColor(INK, 0.6)
+    ctx.lineWidth = 1.2
+    ctx.setLineDash([2, 3])
+    for (const b of relocation.blockers) {
+      const p = worldToScreen(camera, b.x, b.y)
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, scale(relocation.spacing), 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
+    const p = worldToScreen(camera, camp.x, camp.y)
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, scale(relocation.reach), 0, Math.PI * 2)
+    ctx.setLineDash([6, 5])
+    ctx.lineWidth = 1.6
+    ctx.strokeStyle = red
+    ctx.stroke()
+    ctx.setLineDash([])
   }
 
   /** Trajet restant de la bande choisie : pointillés jusqu'à un petit rond. */

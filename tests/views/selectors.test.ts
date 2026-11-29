@@ -241,6 +241,20 @@ describe('vues de partie', () => {
       blocked: expect.stringMatching(/habitants/),
     })
     expect(view.camps[0]!.larder!.balance).toBe(28)
+    // Un village peut déménager : coût selon ses gens, portée et écart à garder.
+    expect(view.camps[0]!.relocation).toMatchObject({
+      cost: `${60 + g.camps[0]!.members!} rations`,
+      blocked: expect.stringMatching(/rations/),
+      reach: 30,
+      spacing: 16,
+    })
+    // En route, ce n'est plus un village : il se réinstalle sans payer.
+    g.camps[0]!.village = false
+    g.camps[0]!.convoy = 'village'
+    view = buildGameView(g)
+    expect(view.camps[0]!.relocation).toBeNull()
+    expect(view.camps[0]!.band!.convoy).toBe('village')
+    expect(view.camps[0]!.upgrade).toMatchObject({ to: 'village', cost: 'déjà payé' })
   })
 
   it('ne liste que les peuples rencontrés, avec leur humeur et ce qu’on peut leur proposer', () => {

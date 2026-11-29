@@ -230,6 +230,10 @@
           "status": "done"
         },
         {
+          "title": "Déménager un village ou une cité mal placé",
+          "status": "done"
+        },
+        {
           "title": "Pictogrammes plus grands, une couleur par ressource",
           "status": "todo"
         },
@@ -295,6 +299,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-29",
+      "text": "É1 : déménager un village. Un village ou une cité mal placé lève le camp (60 rations plus 1 par habitant, 3 cuivres pour une cité) vers un site connu à 30 cases au plus et à 16 d'un autre village. Il abandonne ses terres, marche en convoi sans moisson ni croissance, et se réinstalle seul à l'arrivée ; la carte trace la portée et les sites trop proches"
+    },
     {
       "date": "2026-11-29",
       "text": "É1 : correctif. Un village ne pousse plus depuis la zone d'une bande : des colons en route lui laissaient des taches de territoire tout le long de leur chemin. Les terres d'un village restent d'un seul tenant ; à la fondation, la zone de la bande devient sa terre et il pousse depuis elle"

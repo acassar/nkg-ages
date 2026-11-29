@@ -59,6 +59,8 @@ export interface CampView {
    * empêche) ; null pour une bande ou un voisin.
    */
   colonists: { count: number; cost: string; blocked: string | null } | null
+  /** Village ou cité du joueur : son déménagement possible ; null pour une bande ou un voisin. */
+  relocation: RelocationView | null
   /** Réserve du campement du joueur (chacun vit de la sienne) ; null pour un voisin. */
   larder: LarderView | null
 }
@@ -82,6 +84,18 @@ export interface LarderView {
   resting: boolean
 }
 
+/** Déménagement d'un village : son coût, sa portée et les sites trop proches d'un autre. */
+export interface RelocationView {
+  cost: string
+  /** Ce qui empêche de partir maintenant (vivres, cuivre), ou null. */
+  blocked: string | null
+  /** Cases au plus entre l'ancien site et le nouveau. */
+  reach: number
+  /** Distance à garder de tout autre village ou camp voisin connu, et leurs positions. */
+  spacing: number
+  blockers: { x: number; y: number }[]
+}
+
 export interface BandView {
   /** Efficacité de cueillette, de 0 à 1 (1 : au mieux ; moins si la bande est trop grande). */
   efficiency: number
@@ -99,6 +113,8 @@ export interface BandView {
   splitBlocked: string | null
   /** Des colons (l'agriculture est connue) : leur but est de fonder un village. */
   settlers: boolean
+  /** Village (ou cité) qui déménage : il se réinstalle seul à l'arrivée ; null sinon. */
+  convoy: 'village' | 'city' | null
   /** Rayon de la zone qu'elle exploite, en cellules. */
   radius: number
 }

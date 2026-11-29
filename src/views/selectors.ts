@@ -9,6 +9,9 @@ import {
   RELATION_RULES,
   cannotBuildVillage,
   cannotRaiseColonists,
+  cannotRelocate,
+  relocationCost,
+  RELOCATION_RULES,
   villageCount,
   VILLAGE_RULES,
   RICHNESS_RULES,
@@ -147,6 +150,7 @@ function bandView(state: GameState, camp: Camp): BandView | null {
     roaming: camp.roaming === true,
     splitBlocked: cannotSplit(state, camp),
     settlers: state.inventions.ranks.agriculture !== undefined,
+    convoy: camp.convoy ?? null,
     radius: BAND_RULES.radius,
   }
 }
@@ -198,6 +202,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         members: c.owner === PLAYER ? (c.members ?? 0) : null,
         band: bandView(state, c),
         colonists: colonistsOf(state, c),
+        relocation: relocationOf(state, c),
         larder: larderView(state, c),
       })),
     fog: patchOf(state.fog.cells, state.world.width, full ? whole : state.fog.dirty),
@@ -297,6 +302,10 @@ function noticeOf(state: GameState, event: GameEvent): string {
   switch (event.type) {
     case 'bandGaveUp':
       return 'La bande s’arrête : aucun chemin connu assez court ne mène à sa destination.'
+    case 'relocated':
+      return event.city
+        ? 'La cité s’est réinstallée sur son nouveau site : ses terres vont repousser.'
+        : 'Le village s’est réinstallé sur son nouveau site : ses terres vont repousser.'
     case 'victory':
       return `Victoire : la tribu a atteint l'objectif du ${FIRST_ERA.name.toLowerCase()}.`
     case 'defeat':
@@ -435,9 +444,30 @@ function colonistsOf(state: GameState, camp: Camp): CampView['colonists'] {
   }
 }
 
+/** Déménagement possible de ce village du joueur, ou null pour une bande ou un voisin. */
+function relocationOf(state: GameState, camp: Camp): CampView['relocation'] {
+  if (camp.owner !== PLAYER || !camp.village) return null
+  const cost = relocationCost(camp)
+  return {
+    cost:
+      cost.copper > 0 ? `${cost.food} rations et ${cost.copper} cuivre` : `${cost.food} rations`,
+    blocked: cannotRelocate(state, camp),
+    reach: RELOCATION_RULES.reach,
+    spacing: VILLAGE_RULES.foundDistance,
+    blockers: state.camps
+      .filter(
+        (c) => c !== camp && (c.owner === PLAYER ? c.village === true : known(state, c.x, c.y)),
+      )
+      .map((c) => ({ x: c.x, y: c.y })),
+  }
+}
+
 /** Ce que devient ce campement du joueur s'il grandit : village, puis cité. */
 function upgradeOf(state: GameState, camp: Camp): CampView['upgrade'] {
   if (camp.owner !== PLAYER || camp.city) return null
+  // Un village en route se réinstalle sans payer : il l'a fait au départ.
+  if (camp.convoy)
+    return { to: 'village', cost: 'déjà payé', blocked: cannotBuildVillage(state, camp.id) }
   if (!camp.village)
     return {
       to: 'village',
