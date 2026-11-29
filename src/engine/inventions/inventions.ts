@@ -7,6 +7,7 @@ import {
   type InventionKind,
 } from '../content/inventions'
 import {
+  DISCOVERY_RULES,
   PRACTICE_KINDS,
   PRACTICE_PACE,
   PRACTICE_RULES,
@@ -31,6 +32,10 @@ export interface InventionsState {
   practiced: Partial<Record<InventionKind, number>>
   /** Semaines de marche des bandes ce mois-ci (mesure de la pratique « marche »). */
   walked: number
+  /** Savoirs secrets déjà découverts (voir `DISCOVERY_RULES`). */
+  discovered: Partial<Record<InventionKind, true>>
+  /** Mois de rumeur écoulés pour les savoirs secrets à portée. */
+  rumor: Partial<Record<InventionKind, number>>
 }
 
 export function createInventions(): InventionsState {
@@ -42,7 +47,62 @@ export function createInventions(): InventionsState {
     practice: {},
     practiced: {},
     walked: 0,
+    discovered: {},
+    rumor: {},
   }
+}
+
+/** Le savoir peut-il être secret ? Ceux liés à une pratique, hors savoirs clés. */
+export function canBeSecret(kind: InventionKind): boolean {
+  const rules = INVENTION_RULES[kind]
+  return rules.practice !== undefined && rules.key !== true
+}
+
+/** Le savoir est-il encore secret pour la tribu ? */
+export function isSecret(state: InventionsState, kind: InventionKind): boolean {
+  return canBeSecret(kind) && state.discovered[kind] !== true && state.ranks[kind] === undefined
+}
+
+/** Tous les savoirs qui peuvent être secrets, découverts (vieilles sauvegardes, tests). */
+export function allDiscovered(): Partial<Record<InventionKind, true>> {
+  return Object.fromEntries(INVENTION_KINDS.filter(canBeSecret).map((k) => [k, true]))
+}
+
+/** Comment un savoir a été découvert : par sa pratique, ou par la rumeur. */
+export type DiscoveryWay = 'pratique' | 'rumeur'
+
+/**
+ * Un mois de découvertes, après la mesure des pratiques : un savoir secret dont la pratique
+ * atteint `DISCOVERY_RULES.practiceLevel` se révèle ; sinon, s'il est à portée (prérequis
+ * faits, ère atteinte, palier), sa rumeur avance et le révèle au bout de `rumorMonths`.
+ * Rend les savoirs découverts ce mois-ci.
+ */
+export function tickDiscoveries(
+  state: InventionsState,
+): { kind: InventionKind; way: DiscoveryWay }[] {
+  const found: { kind: InventionKind; way: DiscoveryWay }[] = []
+  for (const kind of INVENTION_KINDS) {
+    if (!isSecret(state, kind)) continue
+    const practice = INVENTION_RULES[kind].practice!
+    let way: DiscoveryWay | null = null
+    if (practiceLevel(state, practice) >= DISCOVERY_RULES.practiceLevel) way = 'pratique'
+    else if (knowledgeBlock(state, kind, []) === null) {
+      const months = (state.rumor[kind] ?? 0) + 1
+      if (months >= DISCOVERY_RULES.rumorMonths) way = 'rumeur'
+      else state.rumor[kind] = months
+    }
+    if (way === null) continue
+    state.discovered[kind] = true
+    delete state.rumor[kind]
+    found.push({ kind, way })
+  }
+  return found
+}
+
+/** Mois de rumeur restants avant qu'un savoir secret apparaisse, ou null s'il n'est pas à portée. */
+export function rumorMonthsLeft(state: InventionsState, kind: InventionKind): number | null {
+  if (!isSecret(state, kind) || knowledgeBlock(state, kind, []) !== null) return null
+  return DISCOVERY_RULES.rumorMonths - (state.rumor[kind] ?? 0)
 }
 
 /** Le savoir clé qui fait entrer dans cette ère, ou undefined pour la première. */
@@ -105,7 +165,7 @@ function knowledgeBlock(
   const done = doneWith(state, planned)
   const missing = (rules.requires ?? []).filter((k) => !done.has(k))
   if (missing.length > 0)
-    return `Il faut d'abord : ${missing.map((k) => INVENTION_RULES[k].name).join(', ')}`
+    return `Il faut d'abord : ${missing.map((k) => (isSecret(state, k) ? 'un savoir secret' : INVENTION_RULES[k].name)).join(', ')}`
   const era = ERAS[eraIndex(rules.era)]!
   if (rules.key) {
     const gate = eraGate(state, rules.era, planned)
@@ -146,6 +206,9 @@ export function nextCost(
   return { work: Math.ceil(rules.work * factor), materials }
 }
 
+/** Raison donnée pour un savoir encore secret. */
+export const SECRET_BLOCK = 'Savoir encore secret'
+
 /** Pourquoi l'invention ne peut pas être lancée, ou null si elle le peut. */
 export function cannotStart(
   state: InventionsState,
@@ -153,6 +216,7 @@ export function cannotStart(
   stock: Partial<Record<ResourceKind, number>>,
 ): string | null {
   if (state.current) return 'Une invention est déjà en cours'
+  if (isSecret(state, kind)) return SECRET_BLOCK
   return knowledgeBlock(state, kind, []) ?? materialsBlock(state, kind, stock)
 }
 
@@ -166,6 +230,7 @@ function plannedOf(state: InventionsState): InventionKind[] {
  * peuvent être en cours ou plus tôt dans la file ; les matériaux ne sont pris qu'au lancement.
  */
 export function cannotQueue(state: InventionsState, kind: InventionKind): string | null {
+  if (isSecret(state, kind)) return SECRET_BLOCK
   const planned = plannedOf(state)
   if (planned.includes(kind)) return 'Déjà prévue'
   if (state.queue.length >= INVENTION_WORK.queue)

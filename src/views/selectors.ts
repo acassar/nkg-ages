@@ -21,9 +21,12 @@ import {
   practiceFull,
   practiceLevel,
   practicedShare,
+  isSecret,
+  rumorMonthsLeft,
   rankOdds,
   PRACTICE_RULES,
   DICE_RULES,
+  DISCOVERY_RULES,
   RANKS,
   CITY_RULES,
   WONDER_RULES,
@@ -309,6 +312,14 @@ function noticeOf(state: GameState, event: GameEvent): string {
       const era = ERAS.find((e) => e.id === event.era)!
       return `Nouvelle ère : la tribu entre ${eraWith(era, 'dans')}, de nouveaux savoirs s’ouvrent.`
     }
+    case 'discovered': {
+      const rules = INVENTION_RULES[event.invention]
+      const why =
+        event.way === 'pratique'
+          ? `à force de ${PRACTICE_RULES[rules.practice!].name.toLowerCase()}, la tribu l’entrevoit`
+          : 'la rumeur finit par l’apporter'
+      return `Savoir découvert : ${rules.name} (${why}). Il peut désormais être cherché.`
+    }
     case 'invented': {
       const rules = INVENTION_RULES[event.invention]
       const stat = statAt(rules.range, event.rank)
@@ -572,10 +583,14 @@ function inventionViews(state: GameState): InventionView[] {
     const stat = inventionStat(inv, kind)
     const cost = nextCost(inv, kind)
     const current = inv.current?.kind === kind ? inv.current : null
+    // Un savoir secret ne livre ni son nom ni son effet : seulement le geste qui le révélera.
+    const secret = isSecret(inv, kind)
     return {
       kind,
-      name: rules.name,
-      description: rules.description,
+      name: secret ? 'Savoir secret' : rules.name,
+      description: secret
+        ? 'Votre tribu ne sait pas encore ce qu’elle pourrait inventer ici.'
+        : rules.description,
       rank: inv.ranks[kind] ?? null,
       stat: stat ? `${rules.stat} ${formatStat(stat, rules.unit)}` : null,
       progress: current ? Math.min(1, current.progress / current.work) : null,
@@ -603,6 +618,9 @@ function inventionViews(state: GameState): InventionView[] {
           }
         : null,
       practiced: current || inv.ranks[kind] ? 0 : practicedShare(inv, kind),
+      secret,
+      discoverAt: DISCOVERY_RULES.practiceLevel,
+      rumorMonths: rumorMonthsLeft(inv, kind),
       ...diceOf(state, kind),
     }
   })

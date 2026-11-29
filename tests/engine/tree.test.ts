@@ -24,15 +24,19 @@ import {
   tickInventions,
   unqueueInvention,
   type InventionsState,
+  allDiscovered,
 } from '@/engine/inventions/inventions'
 import { loadGame, saveGame } from '@/engine/save/save'
 import { buildGameView } from '@/views/selectors'
+
+/** Inventions de départ, arbre entièrement découvert (les secrets ont leurs propres tests). */
+const known = () => ({ ...createInventions(), discovered: allDiscovered() })
 
 const PALEO = INVENTION_KINDS.filter((k) => INVENTION_RULES[k].era === 'paleolithique')
 
 /** Inventions déjà faites, au rang E. */
 function knowing(...kinds: InventionKind[]): InventionsState {
-  const inv = createInventions()
+  const inv = known()
   for (const k of kinds) inv.ranks[k] = 'E'
   return inv
 }
@@ -69,7 +73,7 @@ describe('arbre des savoirs : données', () => {
   })
 
   it('chaque ère peut être atteinte : la tribu qui fait tout ce qui est possible finit l’arbre', () => {
-    const inv = createInventions()
+    const inv = known()
     for (let round = 0; round < INVENTION_KINDS.length; round++)
       for (const k of INVENTION_KINDS)
         if (!inv.ranks[k] && cannotStart(inv, k, { silex: 99, cuivre: 99, etain: 99 }) === null)
@@ -106,10 +110,8 @@ describe('palier d’ère', () => {
 
   it('une ère plus courte que le palier demande tous ses savoirs', () => {
     const metaux = INVENTION_KINDS.filter((k) => INVENTION_RULES[k].era === 'metaux')
-    expect(eraGate(createInventions(), 'antiquite')!.need).toBe(
-      Math.min(ERA_GATE.previous, metaux.length),
-    )
-    expect(eraGate(createInventions(), 'paleolithique')).toBeNull()
+    expect(eraGate(known(), 'antiquite')!.need).toBe(Math.min(ERA_GATE.previous, metaux.length))
+    expect(eraGate(known(), 'paleolithique')).toBeNull()
   })
 
   it('on ne peut jamais tout faire d’une ère avant de passer à la suivante (fast-check)', () => {
@@ -127,7 +129,7 @@ describe('palier d’ère', () => {
 
 describe('file de recherches', () => {
   it('se remplit derrière la recherche en cours, prérequis en cours compris', () => {
-    const inv = createInventions()
+    const inv = known()
     startInvention(inv, 'lance', { silex: 15 })
     expect(cannotQueue(inv, 'propulseur')).toBeNull()
     queueInvention(inv, 'propulseur')
@@ -161,7 +163,7 @@ describe('file de recherches', () => {
   })
 
   it('la suivante se lance à la fin de la recherche, ou attend ses matériaux', () => {
-    const inv = createInventions()
+    const inv = known()
     const stock = { silex: 0 }
     startInvention(inv, 'panier', stock)
     queueInvention(inv, 'lance')
@@ -190,7 +192,7 @@ describe('file de recherches', () => {
     )
     fc.assert(
       fc.property(fc.array(action, { maxLength: 60 }), fc.string(), (actions, seed) => {
-        const inv = createInventions()
+        const inv = known()
         const stock = { silex: 500, cuivre: 500, etain: 500 }
         const rng = createRng(seed)
         const check = () => {
@@ -227,7 +229,7 @@ describe('file de recherches', () => {
 })
 
 describe('arbre des savoirs dans la partie', () => {
-  const options = { seed: 'arbre', randomStart: false, width: 128, height: 64 }
+  const options = { seed: 'arbre', randomStart: false, width: 128, height: 64, secrets: false }
 
   it('la commande invent met en file pendant une recherche, unqueue la retire', () => {
     const g = createGame(options)

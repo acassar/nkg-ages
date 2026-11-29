@@ -258,6 +258,10 @@
           "status": "done"
         },
         {
+          "title": "Savoirs secrets : révélés par la pratique, ou par la rumeur",
+          "status": "doing"
+        },
+        {
           "title": "Historique des informations : journal daté, clic pour revoir le lieu",
           "status": "todo"
         },
@@ -295,6 +299,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-29",
+      "text": "É1 : savoirs secrets (moteur). Un savoir lié à une pratique reste caché tant que la tribu ne l'a pas un peu exercée (pas de harpon sans avoir pêché, pas de lance sans avoir chassé) ; le feu et les savoirs clés restent visibles. Faute de pratique, la rumeur l'apporte 20 ans après ses prérequis : aucune partie ne reste bloquée sans cuivre ni fleuve. Chaque découverte est annoncée ; option « Savoirs secrets » à l'écran de départ. Sonde 24×60 : écriture à 35,7 ans contre 35,6, ordres de recherche plus variés (10 sur 24 contre 6)"
+    },
     {
       "date": "2026-11-29",
       "text": "É1 : correctif. Un village ne pousse plus depuis la zone d'une bande : des colons en route lui laissaient des taches de territoire tout le long de leur chemin. Les terres d'un village restent d'un seul tenant ; à la fondation, la zone de la bande devient sa terre et il pousse depuis elle"

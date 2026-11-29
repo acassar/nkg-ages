@@ -16,8 +16,12 @@ import {
   startInvention,
   tickInventions,
   workPerMonth,
+  allDiscovered,
 } from '@/engine/inventions/inventions'
 import { bestRank, rollStat, statAt } from '@/engine/rarity/rarity'
+
+/** Inventions de départ, arbre entièrement découvert (les secrets ont leurs propres tests). */
+const known = () => ({ ...createInventions(), discovered: allDiscovered() })
 
 describe('statistiques à rang', () => {
   it('va de la lance E (4 ± 0,3) à la lance S (7 ± 3)', () => {
@@ -51,7 +55,7 @@ describe('statistiques à rang', () => {
 
 describe('inventions', () => {
   it('coûtent du travail et des matériaux, de plus en plus à chaque essai', () => {
-    const inv = createInventions()
+    const inv = known()
     expect(nextCost(inv, 'lance')).toEqual({ work: 120, materials: { silex: 15 } })
     inv.attempts.lance = 2
     expect(nextCost(inv, 'lance')).toEqual({
@@ -61,18 +65,18 @@ describe('inventions', () => {
   })
 
   it('refusent faute de matériaux, pendant une autre recherche, ou au rang S', () => {
-    const inv = createInventions()
+    const inv = known()
     expect(cannotStart(inv, 'lance', {})).toBe('Il faut 15 silex')
     expect(cannotStart(inv, 'lance', { silex: 15 })).toBeNull()
     startInvention(inv, 'panier', {})
     expect(cannotStart(inv, 'lance', { silex: 99 })).toBe('Une invention est déjà en cours')
-    const done = createInventions()
+    const done = known()
     done.ranks.fumage = 'S'
     expect(cannotStart(done, 'fumage', {})).toBe('Déjà au meilleur rang')
   })
 
   it('prélèvent les matériaux, avancent chaque mois puis tirent un rang', () => {
-    const inv = createInventions()
+    const inv = known()
     const stock = { silex: 20 }
     startInvention(inv, 'lance', stock)
     expect(stock.silex).toBe(5)
@@ -91,7 +95,7 @@ describe('inventions', () => {
   })
 
   it('n’avancent pas sans personne, ni sans recherche en cours', () => {
-    const inv = createInventions()
+    const inv = known()
     expect(tickInventions(inv, 50, createRng('rien'))).toBeNull()
     startInvention(inv, 'panier', {})
     tickInventions(inv, 0, createRng('rien'))
@@ -100,7 +104,7 @@ describe('inventions', () => {
   })
 
   it('gardent le meilleur rang quand on réinvente', () => {
-    const inv = createInventions()
+    const inv = known()
     inv.ranks.panier = 'S'
     inv.current = { kind: 'panier', progress: 0, work: 1 }
     tickInventions(inv, 10, createRng('moins bien'))
@@ -130,7 +134,7 @@ describe('techniques', () => {
   })
 
   it('attend ses prérequis', () => {
-    const inv = createInventions()
+    const inv = known()
     expect(cannotStart(inv, 'propulseur', { silex: 99 })).toBe("Il faut d'abord : Lance")
     inv.ranks.lance = 'E'
     expect(cannotStart(inv, 'propulseur', { silex: 99 })).toBeNull()

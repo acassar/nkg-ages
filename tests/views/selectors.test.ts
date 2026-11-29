@@ -14,7 +14,8 @@ import {
 } from '@/views/selectors'
 import { home } from '../home'
 
-const game = () => createGame({ seed: 'vues', randomStart: false, width: 128, height: 64 })
+const game = () =>
+  createGame({ seed: 'vues', randomStart: false, width: 128, height: 64, secrets: false })
 
 describe('dates', () => {
   it('écrit les dates avant notre ère', () => {
