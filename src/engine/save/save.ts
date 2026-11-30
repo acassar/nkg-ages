@@ -20,6 +20,8 @@ import {
   type PlayerTribe,
 } from '../game'
 import { allDiscovered, type InventionsState } from '../inventions/inventions'
+import { ERAS } from '../content/eras'
+import { INVENTION_KINDS, INVENTION_RULES } from '../content/inventions'
 import type { Deposit } from '../resources/deposits'
 import { createLarder, type TribeState } from '../tribe/tribe'
 
@@ -59,10 +61,13 @@ export interface SaveData {
   /** La file de recherches et les pratiques sont absentes des sauvegardes d'avant elles. */
   inventions: Omit<
     InventionsState,
-    'queue' | 'practice' | 'practiced' | 'walked' | 'discovered' | 'rumor'
+    'queue' | 'practice' | 'practiced' | 'walked' | 'discovered' | 'rumor' | 'entered'
   > &
     Partial<
-      Pick<InventionsState, 'queue' | 'practice' | 'practiced' | 'walked' | 'discovered' | 'rumor'>
+      Pick<
+        InventionsState,
+        'queue' | 'practice' | 'practiced' | 'walked' | 'discovered' | 'rumor' | 'entered'
+      >
     >
   outcome: Outcome | null
   nextId: number
@@ -216,6 +221,9 @@ export function loadGame(data: SaveData): GameState {
     // déjà commencée.
     discovered: copy(data.inventions.discovered ?? allDiscovered()),
     rumor: copy(data.inventions.rumor ?? {}),
+    // Avant le calendrier historique, on ne datait pas l'entrée dans les ères : la partie
+    // reprend au début de l'ère où elle est (voir plus bas).
+    entered: copy(data.inventions.entered ?? {}),
   }
   // Avant la métallurgie, le bronze s'inventait sans elle : on la donne à qui a le bronze.
   const ranks = state.inventions.ranks
@@ -225,6 +233,7 @@ export function loadGame(data: SaveData): GameState {
   if (ranks.ecriture && !ranks.calendrier) ranks.calendrier = 'E'
   // Avant le lot D, les routes se faisaient sans la roue.
   if (ranks.routes && !ranks.roue) ranks.roue = 'E'
+  if (data.inventions.entered === undefined) datePastEras(state.inventions, data.clock.tick)
   // L'irrigation porte les limons plus loin : la fertilité en dépend.
   refreshFertility(state)
   state.outcome = copy(data.outcome)
@@ -292,4 +301,16 @@ export function loadGame(data: SaveData): GameState {
 
   state.events = []
   return state
+}
+
+/**
+ * Sauvegarde d'avant le calendrier historique : chaque ère dont le savoir clé est fait est
+ * datée du moment du chargement. La date reprend donc au début de l'ère atteinte.
+ */
+function datePastEras(inventions: InventionsState, tick: number): void {
+  inventions.entered = { [ERAS[0]!.id]: 0 }
+  for (const kind of INVENTION_KINDS) {
+    const rules = INVENTION_RULES[kind]
+    if (rules.key && inventions.ranks[kind]) inventions.entered[rules.era] = tick
+  }
 }

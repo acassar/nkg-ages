@@ -43,13 +43,13 @@ async function startGame(page, { secrets = true } = {}) {
 
 await scenario('partie', { width: 1280, height: 720 }, async (page) => {
   await startGame(page)
-  assert.match(await date(page), /janvier 12 000 av\. J\.-C\./)
+  assert.match(await date(page), /vers 12 000 av\. J\.-C\./)
   assert.equal(await page.locator('[data-testid=population]').textContent(), '12')
   assert.equal(await page.locator('.failure').count(), 0, 'la carte WebGL doit s’afficher')
 
   // Le temps est en pause au départ.
   await page.waitForTimeout(500)
-  assert.match(await date(page), /janvier 12 000/)
+  assert.match(await date(page), /vers 12 000/)
 
   // Vitesse 5 au clavier, Espace pour lancer.
   await page.keyboard.press('Digit5')

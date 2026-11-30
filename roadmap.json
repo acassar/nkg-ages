@@ -278,6 +278,10 @@
           "status": "done"
         },
         {
+          "title": "Temps historique : chaque ère file à son rythme, avance ou retard sur l'histoire",
+          "status": "done"
+        },
+        {
           "title": "Historique des informations : journal daté, clic pour revoir le lieu",
           "status": "todo"
         },
@@ -322,6 +326,10 @@
     {
       "date": "2026-11-30",
       "text": "É1 : lot D de l'arbre des savoirs terminé. Araire (Âge des métaux, vers -4000, demande l'élevage) : champs +15 à +60 %, les collines se labourent comme la plaine ; l'Antiquité demande de nouveau 4 savoirs des métaux sur 5. Monnaie (Antiquité, après l'écriture) : échanges de silex +20 à +80 %, et l'on achète cuivre et étain aux voisins contre des vivres"
+    },
+    {
+      "date": "2026-11-30",
+      "text": "É1 : temps historique. La date file au rythme de l'ère de la tribu (Paléolithique 160 ans par an de jeu, Néolithique 570, Âge des métaux 220, Antiquité 50), calé sur la sonde pour qu'une partie médiane suive l'histoire ; la barre montre l'ère réelle, « vers 8 890 av. J.-C. » et l'avance ou le retard sur l'histoire. La simulation reste au mois"
     },
     {
       "date": "2026-11-30",

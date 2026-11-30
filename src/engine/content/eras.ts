@@ -21,6 +21,12 @@ export interface EraRules {
   article: 'le' | 'l’'
   /** Année de départ (historique, négative avant notre ère). */
   startYear: number
+  /**
+   * Années historiques qui passent par an de jeu tant que la tribu est dans cette ère :
+   * calées pour qu'une partie au rythme médian de la sonde suive l'histoire (le Néolithique,
+   * court en jeu mais long dans l'histoire, file donc vite).
+   */
+  yearsPerYear: number
   /** Ce qui achève l'ère : pour l'instant, la victoire, et seulement pour la première. */
   goal?: EraGoal
 }
@@ -32,17 +38,37 @@ export const ERAS: readonly EraRules[] = [
     sub: 'bandes nomades',
     article: 'le',
     startYear: -12000,
+    // Agriculture vers l'an 19 de jeu : 3 000 ans d'histoire.
+    yearsPerYear: 160,
     goal: { population: 250, camps: 3, inventions: 6 },
   },
-  { id: 'neolithique', name: 'Néolithique', sub: 'villages', article: 'le', startYear: -9000 },
+  {
+    id: 'neolithique',
+    name: 'Néolithique',
+    sub: 'villages',
+    article: 'le',
+    startYear: -9000,
+    // Métallurgie vers l'an 26 : 4 000 ans en 7 ans de jeu.
+    yearsPerYear: 570,
+  },
   {
     id: 'metaux',
     name: 'Âge des métaux',
     sub: 'cuivre et bronze',
     article: 'l’',
     startYear: -5000,
+    // Écriture vers l'an 35 : 2 000 ans en 9 ans de jeu.
+    yearsPerYear: 220,
   },
-  { id: 'antiquite', name: 'Antiquité', sub: 'cités', article: 'l’', startYear: -3000 },
+  {
+    id: 'antiquite',
+    name: 'Antiquité',
+    sub: 'cités',
+    article: 'l’',
+    startYear: -3000,
+    // Dernière ère pour l'instant : le temps ralentit vers le rythme des chroniques.
+    yearsPerYear: 50,
+  },
 ]
 
 export const FIRST_ERA = ERAS[0] as EraRules & { goal: EraGoal }

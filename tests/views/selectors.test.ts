@@ -8,7 +8,7 @@ import { isWater } from '@/engine/content/biomes'
 import {
   buildGameView,
   buildWorldSnapshot,
-  formatDate,
+  formatYear,
   formatStat,
   patchOf,
 } from '@/views/selectors'
@@ -19,11 +19,31 @@ const game = () =>
   createGame({ seed: 'vues', randomStart: false, width: 128, height: 64, secrets: false })
 
 describe('dates', () => {
-  it('écrit les dates avant notre ère', () => {
-    expect(formatDate(-12000, 2)).toBe('mars 12 000 av. J.-C.')
+  it('écrit les dates avant notre ère, arrondies à la dizaine', () => {
+    expect(formatYear(-12000)).toBe('12\u202f000 av. J.-C.')
+    expect(formatYear(-3404.2)).toBe('3\u202f400 av. J.-C.')
   })
   it('écrit les dates de notre ère', () => {
-    expect(formatDate(1789, 6)).toBe('juillet 1 789')
+    expect(formatYear(1789)).toBe('1\u202f790 apr. J.-C.')
+  })
+  it('n’écrit jamais d’année 0', () => {
+    expect(formatYear(-3)).toBe('10 av. J.-C.')
+    expect(formatYear(2)).toBe('10 apr. J.-C.')
+  })
+  it('montre l’ère de la tribu et son écart à l’histoire', () => {
+    const g = game()
+    let view = buildGameView(g)
+    expect(view).toMatchObject({ eraName: 'Paléolithique', historyGap: 0 })
+    expect(view.dateLabel).toBe('12\u202f000 av. J.-C.')
+    // Agriculture dès l'an 5 : le Néolithique arrive vers 11 200 av. J.-C., 2 200 ans tôt.
+    g.clock.tick = 60
+    g.inventions.entered.neolithique = 60
+    view = buildGameView(g)
+    expect(view).toMatchObject({ eraName: 'Néolithique', historyGap: 2200 })
+    // Toujours au Paléolithique en l'an 25 : l'histoire est au Néolithique depuis 1 000 ans.
+    const slow = game()
+    slow.clock.tick = 300
+    expect(buildGameView(slow)).toMatchObject({ eraName: 'Paléolithique', historyGap: -1000 })
   })
 })
 
@@ -318,7 +338,7 @@ describe('vues de partie', () => {
     g.events.push({ type: 'defeat' }, { type: 'victory' })
     view = buildGameView(g)
     expect(view.outcome).toMatchObject({ type: 'defeat', score: 42 })
-    expect(view.outcome!.dateLabel).toMatch(/^février 11.999 av\. J\.-C\.$/)
+    expect(view.outcome!.dateLabel).toBe('11\u202f830 av. J.-C.')
     expect(view.notices).toEqual([
       'Défaite : la tribu a disparu.',
       "Victoire : la tribu a atteint l'objectif du paléolithique.",

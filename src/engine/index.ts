@@ -146,3 +146,5 @@ export { RELATION_RULES, MOODS, BUYABLE_KINDS, type BuyableKind } from './conten
 export { WORLD_SIZES, GAME_SETUP } from './content/setup'
 export type { WorldSize } from './content/setup'
 export { ACHIEVEMENTS } from './content/achievements'
+export { currentEra, historicalYear, historicalEra, historyGap } from './history/history'
+export type { EraTicks } from './history/history'

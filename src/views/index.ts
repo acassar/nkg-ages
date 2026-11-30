@@ -1,2 +1,2 @@
 export * from './types'
-export { buildGameView, buildWorldSnapshot, formatDate, patchOf } from './selectors'
+export { buildGameView, buildWorldSnapshot, formatYear, patchOf } from './selectors'

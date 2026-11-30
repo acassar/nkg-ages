@@ -40,6 +40,9 @@ import {
   wonderHeld,
   ACHIEVEMENTS,
   dateOfTick,
+  currentEra,
+  historicalYear,
+  historyGap,
   seasonOf,
   seasonalYield,
   SEASON_RULES,
@@ -116,26 +119,17 @@ for (const [name, id] of Object.entries(BIOME_IDS)) {
   if (Biome[name as keyof typeof Biome] !== id) throw new Error(`Biome désaligné : ${name}`)
 }
 
-const MONTHS = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-] as const
+/** Pas d'arrondi de l'écart à l'histoire, en années. */
+const HISTORY_GAP_STEP = 50
+/** Pas d'arrondi de la date : une année de jeu couvre des siècles, le mois n'a plus de sens. */
+const YEAR_STEP = 10
 
-/** « mars 12 000 av. J.-C. » (année historique, sans année 0). */
-export function formatDate(year: number, month: number): string {
-  const label = MONTHS[month] ?? ''
-  const fmt = (n: number) => n.toLocaleString('fr-FR').replace(/\s/g, ' ')
-  return year < 0 ? `${label} ${fmt(-year)} av. J.-C.` : `${label} ${fmt(year)}`
+/** « 12 000 av. J.-C. » : année historique arrondie à la dizaine, sans année 0. */
+export function formatYear(year: number): string {
+  let rounded = Math.round(year / YEAR_STEP) * YEAR_STEP
+  if (rounded === 0) rounded = year < 0 ? -YEAR_STEP : YEAR_STEP
+  const fmt = (n: number) => n.toLocaleString('fr-FR').replace(/\s/g, '\u202f')
+  return rounded < 0 ? `${fmt(-rounded)} av. J.-C.` : `${fmt(rounded)} apr. J.-C.`
 }
 
 /** L'état des terres d'une bande, en mots. */
@@ -188,14 +182,16 @@ export function buildWorldSnapshot(state: GameState): WorldSnapshot {
  * sinon seulement les zones modifiées depuis le dernier envoi.
  */
 export function buildGameView(state: GameState, full = false): GameView {
-  const { year, month } = dateOfTick(state.clock.tick, startYear())
+  const { month } = dateOfTick(state.clock.tick, startYear())
+  const { dateLabel, eraName, historyGap } = historyView(state, state.clock.tick)
   const whole: Rect = { x: 0, y: 0, w: state.world.width, h: state.world.height }
   return {
     tick: state.clock.tick,
     speed: state.clock.speed,
     paused: state.clock.paused,
-    dateLabel: formatDate(year, month),
-    eraName: FIRST_ERA.name,
+    dateLabel,
+    eraName,
+    historyGap,
     season: seasonView(state, month),
     camps: state.camps
       .filter((c) => c.owner === PLAYER || known(state, c.x, c.y))
@@ -291,7 +287,7 @@ export function buildGameView(state: GameState, full = false): GameView {
       ? {
           type: state.outcome.type,
           score: state.outcome.score,
-          dateLabel: dateLabelOf(state.outcome.tick),
+          dateLabel: historyView(state, state.outcome.tick).dateLabel,
         }
       : null,
   }
@@ -313,9 +309,24 @@ function seasonView(state: GameState, month: number): SeasonView {
 
 const GOAL_LABELS = { population: 'Habitants', camps: 'Campements', inventions: 'Inventions' }
 
-function dateLabelOf(tick: number): string {
-  const { year, month } = dateOfTick(tick, startYear())
-  return formatDate(year, month)
+/** Date historique, ère de la tribu et son écart à l'histoire, au tick donné. */
+function historyView(
+  state: GameState,
+  tick: number,
+): Pick<GameView, 'dateLabel' | 'eraName' | 'historyGap'> {
+  const entered = state.inventions.entered
+  const year = historicalYear(tick, entered)
+  const era = currentEra(Object.fromEntries(Object.entries(entered).filter(([, t]) => t <= tick)))
+  return {
+    dateLabel: formatYear(year),
+    eraName: era.name,
+    historyGap: roundGap(historyGap(year, era)),
+  }
+}
+
+/** Écart à l'histoire arrondi à 50 ans ; en deçà, on ne le signale pas. */
+function roundGap(gap: number): number {
+  return Math.round(gap / HISTORY_GAP_STEP) * HISTORY_GAP_STEP
 }
 
 /** Rédige un événement du moteur pour le joueur. */
