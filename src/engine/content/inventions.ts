@@ -31,7 +31,9 @@ export type InventionKind =
   | 'metallurgie'
   | 'bronze'
   | 'roue'
+  | 'araire'
   | 'ecriture'
+  | 'monnaie'
   | 'routes'
 
 /** Branches de l'arbre des savoirs : les grandes familles de gestes de la tribu. */
@@ -344,6 +346,22 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     practice: 'villages',
     requires: ['portage', 'agriculture'],
   },
+  araire: {
+    name: 'Araire',
+    era: 'metaux',
+    branch: 'terre',
+    description:
+      'Un soc de bois tiré par les bêtes : les champs rendent davantage, et les collines se labourent comme la plaine.',
+    stat: 'Champs',
+    unit: '%',
+    range: { e: { mean: 15, spread: 0 }, s: { mean: 60, spread: 0 } },
+    work: 260,
+    // De bois : il ne coûte que le travail (vers -4000, avant le bronze).
+    cost: {},
+    practice: 'villages',
+    // Il faut des bœufs pour le tirer.
+    requires: ['elevage'],
+  },
   ecriture: {
     name: 'Écriture',
     era: 'antiquite',
@@ -359,6 +377,20 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     practice: 'villages',
     // Les premiers signes sont des comptes et des calendriers.
     requires: ['bronze', 'calendrier'],
+  },
+  monnaie: {
+    name: 'Monnaie',
+    era: 'antiquite',
+    branch: 'savoir',
+    description:
+      'Des poids de métal qui valent partout : les échanges rapportent davantage, et l’on achète aux voisins le cuivre et l’étain qu’on ne tient pas.',
+    stat: 'Échanges',
+    unit: '%',
+    range: { e: { mean: 20, spread: 0 }, s: { mean: 80, spread: 0 } },
+    work: 420,
+    cost: { cuivre: 4 },
+    practice: 'villages',
+    requires: ['ecriture'],
   },
   routes: {
     name: 'Routes',
@@ -405,6 +437,10 @@ export const INVENTION_EFFECTS = {
   irrigation: {
     /** Fertilité d'une terre sèche (désert) que l'eau du fleuve atteint. */
     dryFertility: 0.5,
+  },
+  araire: {
+    /** Fertilité des collines labourées (celle de la plaine). */
+    hillFertility: 1,
   },
 } as const
 

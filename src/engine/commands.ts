@@ -1,5 +1,6 @@
 import type { InventionKind } from './content/inventions'
 import type { Speed } from './core/clock'
+import type { BuyableKind } from './content/relations'
 
 /**
  * Commandes : la seule façon d'agir sur une partie.
@@ -40,6 +41,8 @@ export type Command =
   | { type: 'gift'; people: number }
   /** Échange du silex contre des vivres avec un peuple voisin. */
   | { type: 'trade'; people: number }
+  /** Achète du cuivre ou de l'étain à un peuple voisin contre des vivres (monnaie). */
+  | { type: 'buy'; people: number; kind: BuyableKind }
   /** Fait d'une bande (de colons) un village : la plus ancienne qui le peut, sans `campId`. */
   | { type: 'buildVillage'; campId?: number }
   /** Un village (ou une cité) lève des colons, qui partent fonder un village plus loin. */

@@ -203,6 +203,7 @@ export const useGameStore = defineStore('game', () => {
   const buildCity = (campId?: number) => send({ type: 'buildCity', campId })
   const gift = (people: number) => send({ type: 'gift', people })
   const trade = (people: number) => send({ type: 'trade', people })
+  const buy = (people: number, kind: 'cuivre' | 'etain') => send({ type: 'buy', people, kind })
 
   const splitBand = (campId: number) => send({ type: 'splitBand', campId })
   const raiseColonists = (campId: number) => send({ type: 'raiseColonists', campId })
@@ -292,6 +293,7 @@ export const useGameStore = defineStore('game', () => {
     buildCity,
     gift,
     trade,
+    buy,
     splitBand,
     raiseColonists,
     setRoaming,

@@ -42,6 +42,22 @@ const game = useGameStore()
             </button>
           </span>
         </div>
+        <div v-if="p.buys.length > 0" class="row buys">
+          <span class="soft">Acheter</span>
+          <span class="actions">
+            <button
+              v-for="b in p.buys"
+              :key="b.kind"
+              class="ink-button"
+              :data-testid="`buy-${b.kind}`"
+              :disabled="b.blocked !== null"
+              :title="b.blocked ?? `Acheter : ${b.price}`"
+              @click="game.buy(p.id, b.kind)"
+            >
+              {{ b.name }}
+            </button>
+          </span>
+        </div>
         <p v-if="p.tension" class="tension" data-testid="tension">{{ p.tension }}</p>
       </li>
     </ul>

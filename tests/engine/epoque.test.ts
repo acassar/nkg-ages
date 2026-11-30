@@ -68,12 +68,24 @@ describe('ressources de leur époque', () => {
     }
   })
 
-  it('le bronze, qui coûte du métal, vient après l’invention qui révèle ce métal', () => {
+  it('un savoir qui coûte du métal vient après l’invention qui révèle ce métal', () => {
+    // Prérequis directs et indirects : la monnaie demande l'écriture, qui demande le bronze…
+    const before = (rules: (typeof INVENTION_RULES)[keyof typeof INVENTION_RULES]) => {
+      const seen = new Set<string>()
+      const todo = [...(rules.requires ?? [])]
+      while (todo.length > 0) {
+        const k = todo.pop()!
+        if (seen.has(k)) continue
+        seen.add(k)
+        todo.push(...(INVENTION_RULES[k].requires ?? []))
+      }
+      return [...seen]
+    }
     for (const rules of Object.values(INVENTION_RULES))
       for (const kind of Object.keys(rules.cost) as (keyof typeof rules.cost)[]) {
         const revealer = revealerOf(kind)
         if (!revealer) continue
-        expect(rules.requires ?? [], rules.name).toContain(revealer)
+        expect(before(rules), rules.name).toContain(revealer)
       }
   })
 })

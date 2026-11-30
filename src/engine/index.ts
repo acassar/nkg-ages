@@ -95,6 +95,9 @@ export {
   yearAt,
   cannotGift,
   cannotTrade,
+  cannotBuy,
+  buyPrice,
+  tradeFood,
   closeCamps,
   moodOf,
   cannotBuildVillage,
@@ -139,7 +142,7 @@ export type { WonderKind } from './content/wonders'
 export { EVENT_KINDS, EVENT_RULES, EVENT_RULES_GLOBAL } from './content/events'
 export type { EventKind } from './content/events'
 export { PEOPLE_RULES, PEOPLE_NAMES } from './content/peoples'
-export { RELATION_RULES, MOODS } from './content/relations'
+export { RELATION_RULES, MOODS, BUYABLE_KINDS, type BuyableKind } from './content/relations'
 export { WORLD_SIZES, GAME_SETUP } from './content/setup'
 export type { WorldSize } from './content/setup'
 export { ACHIEVEMENTS } from './content/achievements'

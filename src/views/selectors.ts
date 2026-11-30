@@ -4,6 +4,10 @@ import {
   tribeYear,
   cannotGift,
   cannotTrade,
+  cannotBuy,
+  buyPrice,
+  tradeFood,
+  BUYABLE_KINDS,
   closeCamps,
   moodOf,
   RELATION_RULES,
@@ -265,8 +269,17 @@ export function buildGameView(state: GameState, full = false): GameView {
         mood: moodOf(p.relation),
         giftCost: `${RELATION_RULES.giftFood} rations`,
         giftBlocked: cannotGift(state, p),
-        trade: `${RELATION_RULES.tradeSilex} silex → ${RELATION_RULES.tradeFood} rations`,
+        trade: `${RELATION_RULES.tradeSilex} silex → ${tradeFood(state)} rations`,
         tradeBlocked: cannotTrade(state, p),
+        // Avec la monnaie seulement : on achète les métaux qu'on ne tient pas.
+        buys: state.inventions.ranks.monnaie
+          ? BUYABLE_KINDS.map((kind) => ({
+              kind,
+              name: RESOURCE_RULES[kind].name,
+              price: `${buyPrice(state)} rations → ${RELATION_RULES.buyAmount} ${RESOURCE_RULES[kind].name.toLowerCase()}`,
+              blocked: cannotBuy(state, p, kind),
+            }))
+          : [],
         tension:
           closeCamps(state, p.owner) > 0 ? 'Vos campements sont trop proches des leurs' : null,
       })),

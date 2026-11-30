@@ -41,7 +41,7 @@ import {
 } from './bands/bands'
 import { bandSight, herdsSeenBy, safePrey } from './bands/sight'
 import { PEOPLE_NAMES, PEOPLE_RULES } from './content/peoples'
-import { MOODS, RELATION_RULES } from './content/relations'
+import { BUYABLE_KINDS, MOODS, RELATION_RULES, type BuyableKind } from './content/relations'
 import { CITY_RULES } from './content/cities'
 import { ACHIEVEMENTS } from './content/achievements'
 import { unlockAchievements, type AchievementFacts } from './achievements/achievements'
@@ -1046,8 +1046,21 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       const reason = cannotTrade(state, people)
       if (reason || !people) return { ok: false, reason: reason ?? 'Peuple inconnu' }
       state.tribe.materials.silex = (state.tribe.materials.silex ?? 0) - RELATION_RULES.tradeSilex
-      people.tribe.food -= RELATION_RULES.tradeFood
-      larderOf(roomiestCamp(state)!).food += RELATION_RULES.tradeFood
+      const food = tradeFood(state)
+      people.tribe.food -= food
+      larderOf(roomiestCamp(state)!).food += food
+      people.lastDeal = state.clock.tick
+      shiftRelation(people, RELATION_RULES.tradeRelation)
+      return { ok: true }
+    }
+    case 'buy': {
+      const people = state.peoples.find((p) => p.owner === command.people)
+      const reason = cannotBuy(state, people, command.kind)
+      if (reason || !people) return { ok: false, reason: reason ?? 'Peuple inconnu' }
+      larderOf(richestCamp(state)!).food -= buyPrice(state)
+      people.tribe.food += buyPrice(state)
+      const { materials } = state.tribe
+      materials[command.kind] = (materials[command.kind] ?? 0) + RELATION_RULES.buyAmount
       people.lastDeal = state.clock.tick
       shiftRelation(people, RELATION_RULES.tradeRelation)
       return { ok: true }
@@ -1285,7 +1298,7 @@ function month(state: GameState): void {
       state.inventions.entered[rules.era] ??= state.clock.tick
       state.events.push({ type: 'eraReached', era: rules.era })
     }
-    if (invented.kind === 'irrigation') refreshFertility(state)
+    if (invented.kind === 'irrigation' || invented.kind === 'araire') refreshFertility(state)
   }
   // La suite de la file prend le relais, dès ce mois-ci (ou attend ses matériaux).
   startQueued(state.inventions, state.tribe.materials)
@@ -1527,6 +1540,7 @@ export function refreshFertility(state: GameState): void {
     state.world,
     RICHNESS_RULES,
     inventionMean(state.inventions, 'irrigation'),
+    state.inventions.ranks.araire !== undefined,
   )
 }
 
@@ -1582,13 +1596,47 @@ export function cannotTrade(state: GameState, people: People | undefined): strin
   if (dealTooSoon(state, people)) return 'Un seul présent ou échange par mois'
   if ((state.tribe.materials.silex ?? 0) < RELATION_RULES.tradeSilex)
     return `Il faut ${RELATION_RULES.tradeSilex} silex`
+  const food = tradeFood(state)
   const keep =
     people.tribe.population * TRIBE_RULES.rationPerPerson * RELATION_RULES.tradeReserveMonths
-  if (people.tribe.food - RELATION_RULES.tradeFood < keep) return 'Leurs réserves sont trop maigres'
+  if (people.tribe.food - food < keep) return 'Leurs réserves sont trop maigres'
   // Sans place pour leurs vivres, l'échange payerait du silex pour rien.
   const room = roomiestCamp(state)
-  if (!room || campCapacity(state, room) - larderOf(room).food < RELATION_RULES.tradeFood)
+  if (!room || campCapacity(state, room) - larderOf(room).food < food)
     return 'Vos réserves sont pleines'
+  return null
+}
+
+/** Ce que vaut la monnaie dans un échange : 1, plus sa statistique (+20 % à +80 %). */
+export function tradeRate(state: GameState): number {
+  return 1 + inventionMean(state.inventions, 'monnaie') / 100
+}
+
+/** Rations reçues pour un échange de silex : plus avec la monnaie. */
+export function tradeFood(state: GameState): number {
+  return Math.round(RELATION_RULES.tradeFood * tradeRate(state))
+}
+
+/** Rations à payer pour un achat de cuivre ou d'étain : moins avec une meilleure monnaie. */
+export function buyPrice(state: GameState): number {
+  return Math.round(RELATION_RULES.buyFood / tradeRate(state))
+}
+
+/** Pourquoi on ne peut pas acheter ce métal à ce peuple, ou null. */
+export function cannotBuy(
+  state: GameState,
+  people: People | undefined,
+  kind: BuyableKind,
+): string | null {
+  if (!state.inventions.ranks.monnaie) return 'Il faut la monnaie'
+  if (!BUYABLE_KINDS.includes(kind)) return 'Ils n’en vendent pas'
+  if (!people || !people.met || people.tribe.population <= 0) return 'Peuple inconnu'
+  if (people.relation < RELATION_RULES.tradeMinRelation)
+    return 'Ils ne vous font pas assez confiance'
+  if (dealTooSoon(state, people)) return 'Un seul présent ou échange par mois'
+  const richest = richestCamp(state)
+  if (!richest || larderOf(richest).food < buyPrice(state))
+    return `Il faut ${buyPrice(state)} rations dans une réserve`
   return null
 }
 
@@ -2143,6 +2191,7 @@ function fieldsOf(state: GameState, month: number, self: number = PLAYER): Map<C
   // Les savoirs sont ceux du joueur : les peuples voisins cultivent sans eux.
   const skill = self === PLAYER ? inventionMean(state.inventions, 'agriculture') / 100 : 0
   const tools = self === PLAYER ? inventionMean(state.inventions, 'bronze') / 100 : 0
+  const plough = self === PLAYER ? inventionMean(state.inventions, 'araire') / 100 : 0
   for (const v of villages) {
     let fertility = 0
     for (let y = Math.max(0, Math.floor(v.y - r)); y <= Math.min(world.height - 1, v.y + r); y++) {
@@ -2154,7 +2203,7 @@ function fieldsOf(state: GameState, month: number, self: number = PLAYER): Map<C
         fertility += state.fertility[i]!
       }
     }
-    out.set(v, fertility * VILLAGE_RULES.cropPerCell * (1 + skill) * (1 + tools))
+    out.set(v, fertility * VILLAGE_RULES.cropPerCell * (1 + skill) * (1 + tools) * (1 + plough))
   }
   return out
 }
