@@ -91,7 +91,7 @@ describe('élevage et roue : données', () => {
     const neo = INVENTION_KINDS.filter((k) => INVENTION_RULES[k].era === 'neolithique')
     expect(neo).toHaveLength(6)
     expect(eraGate(known(), 'metaux')!.need).toBe(4)
-    // L'Âge des métaux compte 4 savoirs avec la roue : l'Antiquité les demande tous.
+    // Avec la roue et l'araire, l'Âge des métaux compte 5 savoirs : l'Antiquité en demande 4.
     expect(eraGate(known(), 'antiquite')!.need).toBe(4)
   })
 

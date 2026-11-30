@@ -15,6 +15,12 @@ export const RELATION_RULES = {
   tradeFood: 25,
   tradeMinRelation: 10,
   tradeRelation: 3,
+  /**
+   * Achat (avec la monnaie) : tant de rations pour tant de cuivre ou d'étain, que le voisin
+   * tire de ses terres. La monnaie rend les échanges plus avantageux (voir `tradeRate`).
+   */
+  buyFood: 40,
+  buyAmount: 4,
   /** Un peuple n'échange que s'il garde au moins tant de mois de vivres après l'échange. */
   tradeReserveMonths: 1,
   /** Deux campements (le leur, le nôtre) plus proches que ça créent des tensions. */
@@ -45,3 +51,7 @@ export const MOODS: readonly { from: number; name: string }[] = [
   { from: -40, name: 'Méfiant' },
   { from: -Infinity, name: 'Hostile' },
 ]
+
+/** Ce qu'on peut acheter aux voisins avec la monnaie : les métaux qu'on ne tient pas toujours. */
+export const BUYABLE_KINDS = ['cuivre', 'etain'] as const
+export type BuyableKind = (typeof BUYABLE_KINDS)[number]

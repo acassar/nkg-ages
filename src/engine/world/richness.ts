@@ -153,12 +153,14 @@ export function shoreMask(world: World): Uint8Array {
 /**
  * Fertilité de chaque cellule pour les champs : celle du biome, plus les limons d'un fleuve.
  * L'irrigation (`irrigation` cases en plus) porte les limons plus loin, et rend cultivables
- * les terres sèches (désert) qu'elle atteint.
+ * les terres sèches (désert) qu'elle atteint. L'araire (`plough`) laboure les collines
+ * comme la plaine.
  */
 export function fertilityOf(
   world: World,
   rules: RichnessRules = RICHNESS_RULES,
   irrigation = 0,
+  plough = false,
 ): Float32Array {
   const reach = rules.riverReach + Math.max(0, irrigation)
   const distance = distanceFrom(world, riverCells(world), reach)
@@ -167,6 +169,8 @@ export function fertilityOf(
     const biome = world.biome[i]! as BiomeId
     const wet = falloff(distance[i]!, reach)
     let base = FERTILITY[biome]
+    if (plough && biome === Biome.Hills)
+      base = Math.max(base, INVENTION_EFFECTS.araire.hillFertility)
     if (base <= 0 && irrigation > 0 && biome === Biome.Desert && wet > 0)
       base = INVENTION_EFFECTS.irrigation.dryFertility
     if (base > 0) out[i] = base + rules.riverFertility * wet

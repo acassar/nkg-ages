@@ -18,7 +18,7 @@ import SelectionBar from '@/ui/components/SelectionBar.vue'
 import TopBar from '@/ui/components/TopBar.vue'
 import TreePlate from '@/ui/components/TreePlate.vue'
 import { AUTOSAVE_MS, useClientFactory, useGameStore, useSaveSlotFactory } from '@/ui/stores/game'
-import { BIOME_IDS, type GameView } from '@/views/types'
+import { BIOME_IDS, type GameView, type PeopleView } from '@/views/types'
 
 let scheduler: ManualScheduler
 let slot: SaveSlot
@@ -590,17 +590,54 @@ describe('peuples voisins', () => {
       giftBlocked: null,
       trade: '10 silex → 25 rations',
       tradeBlocked: 'Ils ne vous font pas assez confiance',
+      buys: [] as PeopleView['buys'],
       tension: 'Vos campements sont trop proches des leurs',
     }
     game.view = { ...game.view!, peoples: [people] }
     await flushPromises()
     expect(wrapper.find('[data-testid=people-7]').text()).toContain('Neutre (0)')
+    // Sans monnaie, pas d'achats.
+    expect(wrapper.find('[data-testid=buy-cuivre]').exists()).toBe(false)
     expect(wrapper.find('[data-testid=trade]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-testid=tension]').text()).toMatch(/trop proches/)
     await wrapper.find('[data-testid=gift]').trigger('click')
     await flushPromises()
     // Le moteur ne connaît pas ce peuple : il refuse, et le refus s'affiche.
     expect(game.error).toBe('Peuple inconnu')
+  })
+
+  it('avec la monnaie, on achète cuivre et étain par le client', async () => {
+    const game = useGameStore()
+    await game.newGame({ seed: 'marché', randomStart: false, width: 128, height: 64 })
+    const wrapper = mount(PeoplesPanel)
+    const people: PeopleView = {
+      id: 7,
+      name: 'Peuple du Héron',
+      population: 40,
+      relation: 30,
+      mood: 'Amical',
+      giftCost: '30 rations',
+      giftBlocked: null,
+      trade: '10 silex → 30 rations',
+      tradeBlocked: null,
+      buys: [
+        { kind: 'cuivre', name: 'Cuivre', price: '33 rations → 4 cuivre', blocked: null },
+        {
+          kind: 'etain',
+          name: 'Étain',
+          price: '33 rations → 4 étain',
+          blocked: 'Un seul présent ou échange par mois',
+        },
+      ],
+      tension: null,
+    }
+    game.view = { ...game.view!, peoples: [people] }
+    await flushPromises()
+    expect(wrapper.find('[data-testid=buy-etain]').attributes('disabled')).toBeDefined()
+    await wrapper.find('[data-testid=buy-cuivre]').trigger('click')
+    await flushPromises()
+    // Le moteur refuse (pas de monnaie dans cette partie), et le refus s'affiche.
+    expect(game.error).toBe('Il faut la monnaie')
   })
 })
 

@@ -192,6 +192,8 @@ export interface PeopleView {
   /** Ce qu'on donne et ce qu'on reçoit (« 10 silex → 25 rations »). */
   trade: string
   tradeBlocked: string | null
+  /** Achats de métaux (avec la monnaie, sinon vide) : `kind` à renvoyer dans la commande. */
+  buys: { kind: 'cuivre' | 'etain'; name: string; price: string; blocked: string | null }[]
   /** Ce qui aigrit la relation en ce moment, ou null (« Campements trop proches des leurs »). */
   tension: string | null
 }
