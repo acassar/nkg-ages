@@ -11,7 +11,23 @@ const sound = useSoundStore()
   <header v-if="game.view" class="topbar parchment">
     <div class="date">
       <span class="era">{{ game.view.eraName }}</span>
-      <span class="day" data-testid="date">{{ game.view.dateLabel }}</span>
+      <span class="day" data-testid="date">vers {{ game.view.dateLabel }}</span>
+      <span
+        v-if="game.view.historyGap !== 0"
+        class="history"
+        :class="game.view.historyGap > 0 ? 'ahead' : 'late'"
+        data-testid="history-gap"
+        :title="
+          game.view.historyGap > 0
+            ? 'La tribu est entrée dans son ère avant l’histoire. Le temps file au rythme de son ère.'
+            : 'L’histoire est déjà passée à l’ère suivante. Le temps file au rythme de l’ère de la tribu.'
+        "
+        >{{
+          game.view.historyGap > 0
+            ? `en avance de ${game.view.historyGap.toLocaleString('fr-FR')} ans`
+            : `en retard de ${(-game.view.historyGap).toLocaleString('fr-FR')} ans`
+        }}</span
+      >
       <span
         class="season"
         :class="game.view.season.kind"
@@ -176,8 +192,17 @@ const sound = useSoundStore()
   color: var(--ink-soft);
   white-space: nowrap;
 }
+.history {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.history.ahead {
+  color: var(--ink-soft);
+  font-style: italic;
+}
 .season.hiver,
-.year.lean {
+.year.lean,
+.history.late {
   color: var(--ink-red);
 }
 .tribe {

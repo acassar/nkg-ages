@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1423" width="960" height="1423" font-family="Georgia, 'Iowan Old Style', serif" role="img" aria-label="Roadmap de nkg-ages">
-<rect width="960" height="1423" rx="10" fill="#eee2c4" stroke="#c9b283"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1444" width="960" height="1444" font-family="Georgia, 'Iowan Old Style', serif" role="img" aria-label="Roadmap de nkg-ages">
+<rect width="960" height="1444" rx="10" fill="#eee2c4" stroke="#c9b283"/>
 <text x="24" y="50" font-size="28" fill="#3a2c1e">nkg-ages · roadmap</text>
-<text x="936" y="48" font-size="15" text-anchor="end" fill="#6b5843">52 / 67 fonctionnalités livrées · en cours : J5</text>
+<text x="936" y="48" font-size="15" text-anchor="end" fill="#6b5843">53 / 68 fonctionnalités livrées · en cours : J5</text>
 <g><rect x="24" y="72" width="293.3333333333333" height="268" rx="6" fill="#e6d6b0" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="40" y="102" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">J0</tspan> · Fondations</text>
 <circle cx="46" cy="122" r="5" fill="#3a2c1e"/>
@@ -78,7 +78,7 @@
 <circle cx="664.6666666666666" cy="448" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="678.6666666666666" y="452" font-size="14" fill="#6b5843">Jouable sur téléphone</text>
 </g>
-<g><rect x="24" y="493" width="293.3333333333333" height="751" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
+<g><rect x="24" y="493" width="293.3333333333333" height="772" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="40" y="523" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">É1</tspan> · Jouabilité</text>
 <circle cx="46" cy="543" r="5" fill="#3a2c1e"/>
 <text x="60" y="547" font-size="14" fill="#3a2c1e">Tempo plus lent, alertes</text>
@@ -140,14 +140,16 @@
 <text x="60" y="1135" font-size="14" fill="#3a2c1e">Élevage et roue : troupeaux gardés, réserves partagées de plus loin</text>
 <circle cx="46" cy="1152" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="60" y="1156" font-size="14" fill="#6b5843">Araire et monnaie (fin du lot D)</text>
-<circle cx="46" cy="1173" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
-<text x="60" y="1177" font-size="14" fill="#6b5843">Historique des informations : journal daté, clic pour revoir le lieu</text>
-<circle cx="46" cy="1194" r="5" fill="#3a2c1e"/>
-<text x="60" y="1198" font-size="14" fill="#3a2c1e">Sons des événements importants, réglage du volume</text>
-<circle cx="46" cy="1215" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
-<text x="60" y="1219" font-size="14" fill="#6b5843">Diplomatie utile</text>
+<circle cx="46" cy="1173" r="5" fill="#3a2c1e"/>
+<text x="60" y="1177" font-size="14" fill="#3a2c1e">Temps historique : chaque ère file à son rythme, avance ou retard sur l'histoire</text>
+<circle cx="46" cy="1194" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
+<text x="60" y="1198" font-size="14" fill="#6b5843">Historique des informations : journal daté, clic pour revoir le lieu</text>
+<circle cx="46" cy="1215" r="5" fill="#3a2c1e"/>
+<text x="60" y="1219" font-size="14" fill="#3a2c1e">Sons des événements importants, réglage du volume</text>
+<circle cx="46" cy="1236" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
+<text x="60" y="1240" font-size="14" fill="#6b5843">Diplomatie utile</text>
 </g>
-<g><rect x="333.3333333333333" y="493" width="293.3333333333333" height="751" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
+<g><rect x="333.3333333333333" y="493" width="293.3333333333333" height="772" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="349.3333333333333" y="523" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">J6+</tspan> · Ères suivantes</text>
 <circle cx="355.3333333333333" cy="543" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="369.3333333333333" y="547" font-size="14" fill="#6b5843">Moyen Âge</text>
@@ -160,16 +162,16 @@
 <circle cx="355.3333333333333" cy="627" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="369.3333333333333" y="631" font-size="14" fill="#6b5843">Futur imaginé</text>
 </g>
-<text x="24" y="1280" font-size="13" letter-spacing="1.5" fill="#6b5843">JOURNAL</text>
-<text x="24" y="1304" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-30</tspan>  É1 : lot D de l'arbre des savoirs, première moitié. Élevage (Néolithique) : chaque village apprivoise un troupeau qu'il voit, qui paît autour de lui et donne 1 à 3 rations par bête et par mois. Roue (Âge des métaux) : les réserves se partagent 2 à 8 cases plus loin ; les routes la demandent. Une bande qui voit du gibier chasse d'abord, même réserve pleine, et ménage ses terres ; deux fois plus de cerfs et de sangliers (viande des bandes de 6 à 12 % des vivres)</text>
-<text x="24" y="1325" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-30</tspan>  É1 : IA nomade, lot 3 : les bandes et les colons des peuples voisins ne s'installent plus à portée de tension d'un camp étranger (paires de camps trop proches divisées par 2,4, cadeaux du joueur automatique par 4) ; plafonds distincts de 4 bandes et 4 villages par peuple</text>
-<text x="24" y="1346" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-29</tspan>  É1 : le banc de la carte (?bench) joue lui aussi une partie normale menée uniquement par des IA : mode spectateur et pilote automatique, peuples voisins visibles</text>
-<text x="24" y="1367" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-29</tspan>  É1 : le mode spectateur est une partie jouée seulement par des IA. La tribu est jouée par le joueur automatique de la sonde (déplacé dans src/bot, partagé avec le bench), par des commandes, avant chaque mois ; option autopilot pour le bench. Une partie jouée par les IA ne s'arrête plus sur la victoire</text>
-<text x="24" y="1388" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-29</tspan>  É1 : pnpm bench mesure une partie normale jouée uniquement par des IA : le joueur automatique de la sonde mène la tribu, les peuples voisins vivent leur vie, et chaque pas publie la vue comme en jeu (100 ans : 0,5 ms par pas, 2,1 ms par mois, vue 0,4 ms). La bande envoyée sans cesse au loin reste en second scénario, pour le pire coût des chemins ; la partie laissée à elle-même disparaît</text>
-<circle cx="700" cy="1397" r="5" fill="#3a2c1e"/>
-<text x="710" y="1401" font-size="12" fill="#6b5843">fait</text>
-<circle cx="760" cy="1397" r="5" fill="none" stroke="#8c2f1c" stroke-width="1.5"/><path d="M760 1392a5 5 0 0 1 0 10z" fill="#8c2f1c"/>
-<text x="770" y="1401" font-size="12" fill="#6b5843">en cours</text>
-<circle cx="840" cy="1397" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
-<text x="850" y="1401" font-size="12" fill="#6b5843">à faire</text>
+<text x="24" y="1301" font-size="13" letter-spacing="1.5" fill="#6b5843">JOURNAL</text>
+<text x="24" y="1325" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-30</tspan>  É1 : temps historique. La date file au rythme de l'ère de la tribu (Paléolithique 160 ans par an de jeu, Néolithique 570, Âge des métaux 220, Antiquité 50), calé sur la sonde pour qu'une partie médiane suive l'histoire ; la barre montre l'ère réelle, « vers 8 890 av. J.-C. » et l'avance ou le retard sur l'histoire. La simulation reste au mois</text>
+<text x="24" y="1346" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-30</tspan>  É1 : lot D de l'arbre des savoirs, première moitié. Élevage (Néolithique) : chaque village apprivoise un troupeau qu'il voit, qui paît autour de lui et donne 1 à 3 rations par bête et par mois. Roue (Âge des métaux) : les réserves se partagent 2 à 8 cases plus loin ; les routes la demandent. Une bande qui voit du gibier chasse d'abord, même réserve pleine, et ménage ses terres ; deux fois plus de cerfs et de sangliers (viande des bandes de 6 à 12 % des vivres)</text>
+<text x="24" y="1367" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-30</tspan>  É1 : IA nomade, lot 3 : les bandes et les colons des peuples voisins ne s'installent plus à portée de tension d'un camp étranger (paires de camps trop proches divisées par 2,4, cadeaux du joueur automatique par 4) ; plafonds distincts de 4 bandes et 4 villages par peuple</text>
+<text x="24" y="1388" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-29</tspan>  É1 : le banc de la carte (?bench) joue lui aussi une partie normale menée uniquement par des IA : mode spectateur et pilote automatique, peuples voisins visibles</text>
+<text x="24" y="1409" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-11-29</tspan>  É1 : le mode spectateur est une partie jouée seulement par des IA. La tribu est jouée par le joueur automatique de la sonde (déplacé dans src/bot, partagé avec le bench), par des commandes, avant chaque mois ; option autopilot pour le bench. Une partie jouée par les IA ne s'arrête plus sur la victoire</text>
+<circle cx="700" cy="1418" r="5" fill="#3a2c1e"/>
+<text x="710" y="1422" font-size="12" fill="#6b5843">fait</text>
+<circle cx="760" cy="1418" r="5" fill="none" stroke="#8c2f1c" stroke-width="1.5"/><path d="M760 1413a5 5 0 0 1 0 10z" fill="#8c2f1c"/>
+<text x="770" y="1422" font-size="12" fill="#6b5843">en cours</text>
+<circle cx="840" cy="1418" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
+<text x="850" y="1422" font-size="12" fill="#6b5843">à faire</text>
 </svg>

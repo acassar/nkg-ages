@@ -278,6 +278,10 @@
           "status": "todo"
         },
         {
+          "title": "Temps historique : chaque ère file à son rythme, avance ou retard sur l'histoire",
+          "status": "done"
+        },
+        {
           "title": "Historique des informations : journal daté, clic pour revoir le lieu",
           "status": "todo"
         },
@@ -319,6 +323,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-30",
+      "text": "É1 : temps historique. La date file au rythme de l'ère de la tribu (Paléolithique 160 ans par an de jeu, Néolithique 570, Âge des métaux 220, Antiquité 50), calé sur la sonde pour qu'une partie médiane suive l'histoire ; la barre montre l'ère réelle, « vers 8 890 av. J.-C. » et l'avance ou le retard sur l'histoire. La simulation reste au mois"
+    },
     {
       "date": "2026-11-30",
       "text": "É1 : lot D de l'arbre des savoirs, première moitié. Élevage (Néolithique) : chaque village apprivoise un troupeau qu'il voit, qui paît autour de lui et donne 1 à 3 rations par bête et par mois. Roue (Âge des métaux) : les réserves se partagent 2 à 8 cases plus loin ; les routes la demandent. Une bande qui voit du gibier chasse d'abord, même réserve pleine, et ménage ses terres ; deux fois plus de cerfs et de sangliers (viande des bandes de 6 à 12 % des vivres)"

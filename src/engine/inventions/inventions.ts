@@ -36,6 +36,8 @@ export interface InventionsState {
   discovered: Partial<Record<InventionKind, true>>
   /** Mois de rumeur écoulés pour les savoirs secrets à portée. */
   rumor: Partial<Record<InventionKind, number>>
+  /** Tick d'entrée dans chaque ère (la première au tick 0) : il règle la date historique. */
+  entered: Partial<Record<EraId, number>>
 }
 
 export function createInventions(): InventionsState {
@@ -49,6 +51,7 @@ export function createInventions(): InventionsState {
     walked: 0,
     discovered: {},
     rumor: {},
+    entered: { [ERAS[0]!.id]: 0 },
   }
 }
 

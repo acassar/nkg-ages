@@ -1281,8 +1281,10 @@ function month(state: GameState): void {
     state.events.push({ type: 'invented', invention: invented.kind, rank: invented.rank })
     const rules = INVENTION_RULES[invented.kind]
     // Premier savoir clé d'une ère : la tribu y entre.
-    if (rules.key && state.inventions.attempts[invented.kind] === 1)
+    if (rules.key && state.inventions.attempts[invented.kind] === 1) {
+      state.inventions.entered[rules.era] ??= state.clock.tick
       state.events.push({ type: 'eraReached', era: rules.era })
+    }
     if (invented.kind === 'irrigation') refreshFertility(state)
   }
   // La suite de la file prend le relais, dès ce mois-ci (ou attend ses matériaux).
