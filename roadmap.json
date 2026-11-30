@@ -312,6 +312,10 @@
   ],
   "log": [
     {
+      "date": "2026-11-30",
+      "text": "É1 : IA nomade, lot 3 : les bandes et les colons des peuples voisins ne s'installent plus à portée de tension d'un camp étranger (paires de camps trop proches divisées par 2,4, cadeaux du joueur automatique par 4) ; plafonds distincts de 4 bandes et 4 villages par peuple"
+    },
+    {
       "date": "2026-11-29",
       "text": "É1 : le banc de la carte (?bench) joue lui aussi une partie normale menée uniquement par des IA : mode spectateur et pilote automatique, peuples voisins visibles"
     },
