@@ -619,6 +619,9 @@ function migrationSite(
       if (self === PLAYER && !knownCell(state, x, y)) continue
       if (!knownPassable(state.world, knowledge, x, y)) continue
       if (crowdedBy(others, x, y)) continue
+      // Une bande d'un peuple voisin ne vient pas camper sous le nez des autres : elle
+      // aigrirait la relation (tensions entre camps trop proches) sans l'avoir voulu.
+      if (self !== PLAYER && nearStrangers(state, self, x, y)) continue
       const held = state.territory.owner[cellOf(state, x, y)]
       if (held !== NO_OWNER && held !== self) continue
       const { offered } = forageAround(
@@ -638,6 +641,13 @@ function migrationSite(
     }
   }
   return best
+}
+
+/** Un campement d'un autre propriétaire est-il assez près de ce point pour créer des tensions ? */
+function nearStrangers(state: GameState, self: number, x: number, y: number): boolean {
+  return state.camps.some(
+    (c) => c.owner !== self && Math.hypot(c.x - x, c.y - y) < RELATION_RULES.tensionDistance,
+  )
 }
 
 /** Une autre bande est-elle (ou va-t-elle) trop près de ce point ? Deux bandes sur les mêmes terres s'affament l'une l'autre. */
@@ -1739,7 +1749,7 @@ function livePeople(state: GameState, people: People, forage: number): void {
     return
   }
   // Comme le joueur, un village assez peuplé lève des colons, qui fondent un village plus loin.
-  if (camps.length >= PEOPLE_RULES.maxCamps) return
+  if (camps.length >= PEOPLE_RULES.maxVillages) return
   const source = camps.find(
     (c) =>
       (c.members ?? 0) >= VILLAGE_RULES.colonistMinVillage && tribe.food >= colonistFoodNeed(c),
@@ -1758,6 +1768,8 @@ function livePeople(state: GameState, people: People, forage: number): void {
     const x = cx + 0.5
     const y = cy + 0.5
     if (state.camps.some((c) => Math.hypot(c.x - x, c.y - y) < CAMP_RULES.minDistance)) continue
+    // Comme ses bandes, ses colons ne s'installent pas sous le nez d'un autre peuple.
+    if (nearStrangers(state, owner, x, y)) continue
     tribe.food -= VILLAGE_RULES.colonistFood
     source.members = (source.members ?? 0) - VILLAGE_RULES.colonists
     const camp: Camp = {
@@ -1816,7 +1828,7 @@ function roamPeople(state: GameState, people: People, bands: readonly Camp[]): v
   let count = bands.length
   for (const band of bands) {
     const members = band.members ?? 0
-    if (count < PEOPLE_RULES.maxCamps && members > PEOPLE_RULES.splitAbove) {
+    if (count < PEOPLE_RULES.maxBands && members > PEOPLE_RULES.splitAbove) {
       const leaving = Math.floor(members / 2)
       band.members = members - leaving
       const young = peopleBand(state, people.owner, band.x, band.y, leaving)

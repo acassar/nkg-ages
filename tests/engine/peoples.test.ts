@@ -5,6 +5,7 @@ import { Visibility } from '@/engine/fog/fog'
 import { bandsOf, bandsOwnedBy, createGame, step, type GameState } from '@/engine/game'
 import { BAND_RULES } from '@/engine/content/bands'
 import { VILLAGE_RULES } from '@/engine/content/villages'
+import { RELATION_RULES } from '@/engine/content/relations'
 import { isWater } from '@/engine/content/biomes'
 import { NO_OWNER, PLAYER } from '@/engine/territory/territory'
 import { buildGameView } from '@/views/selectors'
@@ -142,6 +143,43 @@ describe('peuples voisins', () => {
     )
     expect(camps.reduce((sum, c) => sum + (c.members ?? 0), 0)).toBe(Math.round(p.tribe.population))
   })
+
+  it('leurs bandes et leurs colons ne s’installent pas sous le nez d’un autre, et restent en nombre borné', () => {
+    // Bande d'un peuple qui campe ou colons qui fondent près d'un camp étranger : tensions
+    // (et raids) que personne n'a voulus. On vérifie chaque nouvelle destination et chaque
+    // nouveau village au moment où ils apparaissent.
+    const g = createGame(options)
+    const near = (owner: number, x: number, y: number): boolean =>
+      g.camps.some(
+        (c) => c.owner !== owner && Math.hypot(c.x - x, c.y - y) < RELATION_RULES.tensionDistance,
+      )
+    const seen = new Set(g.camps.map((c) => c.id))
+    const targets = new Map<number, string>()
+    let checked = 0
+    for (let month = 0; month < 12 * 40; month++) {
+      run(g, 1)
+      for (const c of g.camps) {
+        if (c.owner === PLAYER) continue
+        if (!seen.has(c.id) && c.village) {
+          expect(near(c.owner, c.x, c.y)).toBe(false)
+          checked++
+        }
+        seen.add(c.id)
+        const key = c.target ? `${c.target.x},${c.target.y}` : ''
+        if (c.target && targets.get(c.id) !== key) {
+          expect(near(c.owner, c.target.x, c.target.y)).toBe(false)
+          checked++
+        }
+        targets.set(c.id, key)
+      }
+      for (const p of g.peoples) {
+        const camps = g.camps.filter((c) => c.owner === p.owner)
+        expect(camps.filter((c) => !c.village).length).toBeLessThanOrEqual(PEOPLE_RULES.maxBands)
+        expect(camps.filter((c) => c.village).length).toBeLessThanOrEqual(PEOPLE_RULES.maxVillages)
+      }
+    }
+    expect(checked).toBeGreaterThan(0)
+  }, 120_000)
 
   it('ils grandissent, s’étendent et fondent des campements', () => {
     const g = createGame(options)

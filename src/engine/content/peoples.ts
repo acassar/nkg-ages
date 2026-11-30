@@ -9,11 +9,10 @@ export const PEOPLE_RULES = {
   spacing: 40,
   /** Population au départ. */
   startPopulation: 12,
-  /**
-   * Campements au plus : bandes tant qu'il est nomade, villages ensuite (ses villages lèvent
-   * des colons comme ceux du joueur, content/villages).
-   */
-  maxCamps: 4,
+  /** Bandes au plus tant qu'il est nomade. */
+  maxBands: 4,
+  /** Villages au plus une fois sédentaire (ses villages lèvent des colons, content/villages). */
+  maxVillages: 4,
   /** Des colons fondent leur village à cette distance du leur. */
   campDistance: { min: 16, max: 24 },
   /** Essais pour trouver un emplacement de campement, chaque mois. */
