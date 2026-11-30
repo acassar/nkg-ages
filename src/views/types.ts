@@ -123,8 +123,15 @@ export interface GameView {
   tick: number
   speed: Speed
   paused: boolean
+  /** Date historique arrondie : « 3 400 av. J.-C. ». */
   dateLabel: string
+  /** Ère où est la tribu. */
   eraName: string
+  /**
+   * Écart à l'histoire, en années arrondies à 50 : positif si la tribu est entrée dans son
+   * ère avant l'histoire, négatif si l'histoire l'a déjà dépassée, 0 sinon.
+   */
+  historyGap: number
   season: SeasonView
   camps: CampView[]
   /** Brouillard : 0 inconnu, 1 déjà vu, 2 visible. Seulement la zone modifiée. */

@@ -273,8 +273,8 @@ describe('arbre des savoirs dans la partie', () => {
     expect(neo).toMatchObject({ reached: true, current: true })
     expect(neo.gate).toMatchObject({ key: 'agriculture', have: 4, need: 4 })
     expect(view.tree.eras.find((e) => e.id === 'metaux')!.reached).toBe(false)
-    // L'ère affichée en haut reste celle de l'objectif (la victoire).
-    expect(view.eraName).toBe('Paléolithique')
+    // La barre du haut montre l'ère où est la tribu (calendrier historique).
+    expect(view.eraName).toBe('Néolithique')
   })
 
   it('la file survit à la sauvegarde ; une sauvegarde d’avant la file la reprend vide', () => {

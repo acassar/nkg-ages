@@ -150,6 +150,23 @@ describe('sauvegarde', () => {
     expect(old.camps[0]!.path).toEqual([])
   })
 
+  it('garde le moment d’entrée dans chaque ère', () => {
+    const g = busyGame()
+    g.inventions.entered.neolithique = 7
+    expect(loadGame(JSON.parse(JSON.stringify(saveGame(g)))).inventions.entered).toEqual({
+      paleolithique: 0,
+      neolithique: 7,
+    })
+  })
+
+  it('une sauvegarde d’avant le calendrier historique reprend au début de son ère', () => {
+    const data = JSON.parse(JSON.stringify(saveGame(busyGame())))
+    data.clock.tick = 240
+    data.inventions.ranks.agriculture = 'C'
+    delete data.inventions.entered
+    expect(loadGame(data).inventions.entered).toEqual({ paleolithique: 0, neolithique: 240 })
+  })
+
   it('une sauvegarde d’avant la métallurgie qui a le bronze reçoit la métallurgie', () => {
     const data = JSON.parse(JSON.stringify(saveGame(busyGame())))
     data.inventions.ranks.bronze = 'B'
