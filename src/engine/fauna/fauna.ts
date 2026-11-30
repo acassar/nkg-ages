@@ -11,6 +11,15 @@ export interface Herd {
   size: number
   /** Point vers lequel le troupeau erre ou fuit. */
   goal: { x: number; y: number }
+  /** Village qui l'a apprivoisé (élevage) : il paît autour de lui et ne fuit plus. */
+  tamedBy?: number
+}
+
+/** Où paît un troupeau apprivoisé : autour de son village, à moins de `roam` cases. */
+export interface Pasture {
+  x: number
+  y: number
+  roam: number
 }
 
 /** Sème les troupeaux, de façon reproductible (un au plus par cellule). */
@@ -40,22 +49,27 @@ export function herdCanStand(world: World, x: number, y: number): boolean {
   return !isWater(world.biome[cy * world.width + cx]!)
 }
 
-/** Un tick d'errance : le troupeau marche vers son but, puis s'en choisit un autre. */
-export function wander(herd: Herd, world: World, rng: Rng): void {
+/**
+ * Un tick d'errance : le troupeau marche vers son but, puis s'en choisit un autre. Un troupeau
+ * apprivoisé (`pasture`) choisit ses buts autour de son village, et y revient s'il s'en écarte.
+ */
+export function wander(herd: Herd, world: World, rng: Rng, pasture?: Pasture): void {
   const { speed } = ANIMAL_RULES[herd.kind]
+  if (pasture && Math.hypot(herd.goal.x - pasture.x, herd.goal.y - pasture.y) > pasture.roam)
+    herd.goal = pickGoal(herd, world, rng, pasture.x, pasture.y, pasture.roam)
   const dx = herd.goal.x - herd.x
   const dy = herd.goal.y - herd.y
   const dist = Math.hypot(dx, dy)
   if (dist <= speed) {
     herd.x = herd.goal.x
     herd.y = herd.goal.y
-    herd.goal = pickGoal(herd, world, rng, herd.x, herd.y, 6)
+    herd.goal = nextGoal(herd, world, rng, pasture)
     return
   }
   const nx = herd.x + (dx / dist) * speed
   const ny = herd.y + (dy / dist) * speed
   if (!herdCanStand(world, nx, ny)) {
-    herd.goal = pickGoal(herd, world, rng, herd.x, herd.y, 6)
+    herd.goal = nextGoal(herd, world, rng, pasture)
     return
   }
   herd.x = nx
@@ -80,6 +94,12 @@ export function flee(
     : pickGoal(herd, world, rng, herd.x, herd.y, distance)
 }
 
+function nextGoal(herd: Herd, world: World, rng: Rng, pasture?: Pasture) {
+  return pasture
+    ? pickGoal(herd, world, rng, pasture.x, pasture.y, pasture.roam)
+    : pickGoal(herd, world, rng, herd.x, herd.y, 6)
+}
+
 function pickGoal(
   herd: Herd,
   world: World,
@@ -96,8 +116,8 @@ function pickGoal(
   return { x: herd.x, y: herd.y }
 }
 
-/** Un mois : un troupeau entamé peut regagner une bête. */
-export function regrow(herd: Herd, rng: Rng): void {
+/** Un mois : un troupeau entamé peut regagner une bête (`factor` fois plus vite s'il est gardé). */
+export function regrow(herd: Herd, rng: Rng, factor = 1): void {
   const rules = ANIMAL_RULES[herd.kind]
-  if (herd.size < rules.herdSize && rng.next() < rules.regrowth) herd.size++
+  if (herd.size < rules.herdSize && rng.next() < rules.regrowth * factor) herd.size++
 }

@@ -223,6 +223,8 @@ export function loadGame(data: SaveData): GameState {
   // Avant le lot C, la métallurgie et l'écriture se faisaient sans poterie ni calendrier.
   if (ranks.metallurgie && !ranks.poterie) ranks.poterie = 'E'
   if (ranks.ecriture && !ranks.calendrier) ranks.calendrier = 'E'
+  // Avant le lot D, les routes se faisaient sans la roue.
+  if (ranks.routes && !ranks.roue) ranks.roue = 'E'
   // L'irrigation porte les limons plus loin : la fertilité en dépend.
   refreshFertility(state)
   state.outcome = copy(data.outcome)

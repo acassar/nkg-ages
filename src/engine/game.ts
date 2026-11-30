@@ -84,7 +84,7 @@ import { rollStat } from './rarity/rarity'
 import { DICE_RULES, type PracticeKind } from './content/practice'
 import { RANKS } from './content/rarity'
 import { Biome } from './content/biomes'
-import { flee, placeHerds, regrow, wander, type Herd } from './fauna/fauna'
+import { flee, placeHerds, regrow, wander, type Herd, type Pasture } from './fauna/fauna'
 import {
   depositYield,
   ensureNearStart,
@@ -212,6 +212,8 @@ export type GameEvent =
   | { type: 'famine'; campId: number }
   /** Un chasseur d'un campement est mort à la chasse. */
   | { type: 'hunterKilled'; animal: AnimalKind }
+  /** Un village a apprivoisé un troupeau (élevage). */
+  | { type: 'herdTamed'; campId: number; animal: AnimalKind }
   /** Une invention est achevée, avec le rang tiré (le meilleur rang est gardé). */
   | { type: 'invented'; invention: InventionKind; rank: Rank }
   /** Un savoir secret se révèle, par la pratique de la tribu ou par la rumeur. */
@@ -1120,7 +1122,7 @@ export function advance(state: GameState): void {
   const pace = 1 + inventionMean(state.inventions, 'portage') / 100
   if (marchBands(state, pace)) refreshBands(state)
   marchPeoples(state)
-  for (const herd of state.herds) wander(herd, state.world, state.faunaRng)
+  for (const herd of state.herds) wander(herd, state.world, state.faunaRng, pastureOf(state, herd))
   state.clock.step++
   if (state.clock.step >= STEPS_PER_MONTH) {
     state.clock.step = 0
@@ -1394,6 +1396,10 @@ function harvest(state: GameState): void {
     const crops = (camp.members ?? 0) > 0 ? (fields.get(camp) ?? 0) * year : 0
     larder.food += crops
     larder.lastCrops = crops
+    // Le troupeau du village donne sa viande sans chasse.
+    const reared = (camp.members ?? 0) > 0 ? rearedMeat(state, camp) : 0
+    larder.food += reared
+    larder.lastMeat = reared
     // La chasse d'abord : la viande remplit la réserve, la cueillette fait le reste.
     const hunters = hunt(state, camp, available, bonus)
     const group: Group = { ...larder, population: camp.members ?? 0 }
@@ -2202,12 +2208,18 @@ export function roomiestCamp(state: GameState): Camp | undefined {
   return best
 }
 
+/** Distance sous laquelle deux campements mettent leurs vivres en commun : la roue l'allonge. */
+export function shareDistance(state: GameState): number {
+  return BAND_RULES.shareDistance + inventionMean(state.inventions, 'roue')
+}
+
 /**
  * Les campements proches se retrouvent et mettent leurs vivres en commun : chacun en garde
  * selon la place de sa réserve. Loin des autres, un campement vit de ce qu'il a.
  */
 export function poolLarders(state: GameState): void {
   const camps = state.camps.filter((c) => c.owner === PLAYER)
+  const reach = shareDistance(state)
   const seen = new Set<Camp>()
   for (const start of camps) {
     if (seen.has(start)) continue
@@ -2215,10 +2227,7 @@ export function poolLarders(state: GameState): void {
     const group = [start]
     for (let k = 0; k < group.length; k++)
       for (const c of camps)
-        if (
-          !seen.has(c) &&
-          Math.hypot(c.x - group[k]!.x, c.y - group[k]!.y) < BAND_RULES.shareDistance
-        ) {
+        if (!seen.has(c) && Math.hypot(c.x - group[k]!.x, c.y - group[k]!.y) < reach) {
           seen.add(c)
           group.push(c)
         }
@@ -2239,17 +2248,20 @@ export function depositHeld(state: GameState, deposit: Deposit): boolean {
 /**
  * Un campement envoie ses chasseurs (voir plannedHunters) : chacun tente sa chance sur le
  * plus proche des troupeaux qu'il voit (pas les plus dangereux), et la viande va à sa
- * réserve. Ils rentrent dès qu'elle suffit à finir le mois réserve pleine ; réserve déjà
- * pleine, ils ne risquent pas leur vie et la cueillette remplace seule les repas. Rend le
- * nombre de chasseurs partis (ils ne cueillent pas ce mois-ci).
+ * réserve. Ils rentrent dès qu'elle suffit à finir le mois réserve pleine.
+ *
+ * Une bande qui voit du gibier chasse d'abord, même réserve pleine : la viande fait les repas
+ * du mois et la cueillette ne prend que le reste, ce qui ménage ses terres (elle migre
+ * moins). Un village, réserve pleine, laisse ses chasseurs au camp : ses terres ne s'usent
+ * pas. Rend le nombre de chasseurs partis (ils ne cueillent pas ce mois-ci).
  */
 function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus): number {
   const { world, rng, faunaRng } = state
   const larder = larderOf(camp)
-  larder.lastMeat = 0
   camp.hunters = 0
   const members = camp.members ?? 0
-  if (larder.food >= campCapacity(state, camp)) return 0
+  const stocked = larder.food >= campCapacity(state, camp)
+  if (stocked && camp.village) return 0
   if (!herdsSeenBy(state, camp).some(safePrey)) return 0
   // Ce qu'il faut rapporter pour finir le mois réserve pleine, repas compris.
   const full = () => campCapacity(state, camp) + (camp.members ?? 0) * TRIBE_RULES.rationPerPerson
@@ -2285,17 +2297,62 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
       const kept = Math.min(rules.meat, target - larder.food)
       larder.food += kept
       larder.lastMeat += kept
-      if (lost >= 1) state.events.push({ type: 'meatLost', amount: lost })
+      // Partis réserve pleine, ils ne chassaient que les repas : le surplus n'étonne personne.
+      if (lost >= 1 && !stocked) state.events.push({ type: 'meatLost', amount: lost })
       flee(prey, world, faunaRng, camp, HUNT_RULES.fleeDistance)
     }
   }
   return camp.hunters
 }
 
-/** Les troupeaux décimés disparaissent, les autres se reforment. */
+/**
+ * Les troupeaux décimés disparaissent, les autres se reforment (plus vite s'ils sont gardés).
+ * Un troupeau dont le village n'est plus redevient sauvage ; avec l'élevage, chaque village
+ * apprivoise le plus proche des troupeaux qu'il voit (voir `INVENTION_EFFECTS.elevage`).
+ */
 function tendHerds(state: GameState): void {
   state.herds = state.herds.filter((h) => h.size > 0)
-  for (const herd of state.herds) regrow(herd, state.faunaRng)
+  const { herdsPerVillage, regrowthFactor } = INVENTION_EFFECTS.elevage
+  for (const herd of state.herds) {
+    if (herd.tamedBy !== undefined && !herderOf(state, herd)) delete herd.tamedBy
+    regrow(herd, state.faunaRng, herd.tamedBy === undefined ? 1 : regrowthFactor)
+  }
+  if (!state.inventions.ranks.elevage) return
+  for (const camp of state.camps) {
+    if (camp.owner !== PLAYER || !camp.village) continue
+    let kept = state.herds.filter((h) => h.tamedBy === camp.id).length
+    for (const herd of herdsSeenBy(state, camp)) {
+      if (kept >= herdsPerVillage) break
+      if (!safePrey(herd)) continue
+      herd.tamedBy = camp.id
+      kept++
+      state.events.push({ type: 'herdTamed', campId: camp.id, animal: herd.kind })
+    }
+  }
+}
+
+/** Le village du joueur qui garde ce troupeau, s'il existe encore. */
+function herderOf(state: GameState, herd: Herd): Camp | undefined {
+  if (herd.tamedBy === undefined) return undefined
+  return state.camps.find((c) => c.id === herd.tamedBy && c.owner === PLAYER && c.village)
+}
+
+/** Où paît un troupeau apprivoisé (autour de son village) ; undefined s'il est sauvage. */
+function pastureOf(state: GameState, herd: Herd): Pasture | undefined {
+  const home = herderOf(state, herd)
+  return home && { x: home.x, y: home.y, roam: INVENTION_EFFECTS.elevage.roam }
+}
+
+/**
+ * Viande que les troupeaux d'un village lui donnent ce mois-ci : tant de rations par bête
+ * (la statistique de l'élevage). Les bêtes ne meurent pas : on prend les jeunes et le lait.
+ */
+export function rearedMeat(state: GameState, camp: Camp): number {
+  const perHead = inventionMean(state.inventions, 'elevage')
+  if (perHead <= 0) return 0
+  let heads = 0
+  for (const h of state.herds) if (h.tamedBy === camp.id) heads += h.size
+  return heads * perHead
 }
 
 /** Le joueur voit-il ce troupeau en ce moment ? */

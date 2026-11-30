@@ -32,7 +32,10 @@ export function herdsSeenBy(state: Sighting, band: { x: number; y: number }): He
   return seen.sort((a, b) => a.d - b.d).map((s) => s.herd)
 }
 
-/** Les troupeaux qu'une bande ose chasser seule : pas les plus dangereux. */
+/**
+ * Les troupeaux qu'une bande ose chasser seule (ou qu'un village peut apprivoiser) : pas les
+ * plus dangereux, ni ceux qu'un village garde déjà.
+ */
 export function safePrey(herd: Herd): boolean {
-  return ANIMAL_RULES[herd.kind].danger <= HUNT_RULES.maxDanger
+  return herd.tamedBy === undefined && ANIMAL_RULES[herd.kind].danger <= HUNT_RULES.maxDanger
 }

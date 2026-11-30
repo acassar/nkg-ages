@@ -27,7 +27,9 @@ export const ANIMAL_RULES: Readonly<Record<AnimalKind, AnimalRules>> = {
   cerf: {
     name: 'Cerfs',
     biomes: [Biome.Plain, Biome.Forest, Biome.Tundra, Biome.Hills],
-    density: 1 / 900,
+    // Deux fois plus qu'avant la chasse d'abord (sonde : la viande passe de 6 à 12 % des
+    // vivres des bandes, sans famine en plus).
+    density: 1 / 450,
     herdSize: 8,
     speed: 0.18,
     meat: 12,
@@ -38,7 +40,7 @@ export const ANIMAL_RULES: Readonly<Record<AnimalKind, AnimalRules>> = {
   sanglier: {
     name: 'Sangliers',
     biomes: [Biome.Forest, Biome.Jungle],
-    density: 1 / 1100,
+    density: 1 / 550,
     herdSize: 5,
     speed: 0.12,
     meat: 10,

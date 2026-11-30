@@ -159,7 +159,9 @@ describe('vues de partie', () => {
     ]
     g.events.push({ type: 'hunterKilled', animal: 'mammouth' })
     const view = buildGameView(g)
-    expect(view.herds).toEqual([{ id: 1, kind: 'cerf', name: 'Cerfs', x: c.x, y: c.y, size: 5 }])
+    expect(view.herds).toEqual([
+      { id: 1, kind: 'cerf', name: 'Cerfs', x: c.x, y: c.y, size: 5, tame: false },
+    ])
     expect(view.notices).toEqual(['Chasse : un chasseur de la bande est mort face aux mammouths.'])
   })
 

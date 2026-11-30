@@ -101,11 +101,11 @@ describe('palier d’ère', () => {
     expect(eraReached(inv, 'neolithique')).toBe(true)
     expect(eraReached(inv, 'metaux')).toBe(false)
     expect(knowledgeEra(inv)).toBe('neolithique')
-    expect(cannotStart(inv, 'routes', { silex: 99 })).toBe(
+    expect(cannotStart(inv, 'roue', { silex: 99 })).toBe(
       "Il faut d'abord entrer dans l’Âge des métaux (Métallurgie du cuivre)",
     )
     inv.ranks.metallurgie = 'E'
-    expect(cannotStart(inv, 'routes', { silex: 99 })).toBeNull()
+    expect(cannotStart(inv, 'roue', { silex: 99 })).toBeNull()
   })
 
   it('une ère plus courte que le palier demande tous ses savoirs', () => {

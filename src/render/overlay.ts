@@ -168,6 +168,16 @@ export class OverlayPainter {
       }
       ctx.fillStyle = brown
       ctx.fillText(String(herd.size), p.x + 9, p.y)
+      // Troupeau gardé par un village : un enclos de pieux en pointillé autour des bêtes.
+      if (herd.tame) {
+        ctx.beginPath()
+        ctx.setLineDash([2, 3])
+        ctx.lineWidth = 1.4
+        ctx.strokeStyle = brown
+        ctx.arc(p.x, p.y, 11, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.setLineDash([])
+      }
     }
   }
 

@@ -323,6 +323,8 @@ export interface HerdView {
   y: number
   /** Bêtes restantes. */
   size: number
+  /** Gardé par un village (élevage) : il paît autour de lui. */
+  tame: boolean
 }
 
 export type RankLetter = 'E' | 'D' | 'C' | 'B' | 'A' | 'S'
