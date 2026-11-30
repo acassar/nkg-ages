@@ -9,8 +9,7 @@ import type { ResourceKind } from './resources'
  * un savoir pour tenter un meilleur rang (on garde le meilleur, avec un dé de plus), à un coût
  * qui grandit. Un savoir naît aussi de sa pratique (voir `practice` et content/practice.ts).
  *
- * Chaque savoir a une ère et une branche : c'est l'arbre des savoirs. Prérequis à venir
- * (lot suivant) : routes ← roue.
+ * Chaque savoir a une ère et une branche : c'est l'arbre des savoirs.
  */
 export type InventionKind =
   | 'lance'
@@ -28,8 +27,10 @@ export type InventionKind =
   | 'pirogue'
   | 'irrigation'
   | 'calendrier'
+  | 'elevage'
   | 'metallurgie'
   | 'bronze'
+  | 'roue'
   | 'ecriture'
   | 'routes'
 
@@ -280,6 +281,22 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     practice: 'villages',
     requires: ['agriculture'],
   },
+  elevage: {
+    name: 'Élevage',
+    era: 'neolithique',
+    branch: 'chasse',
+    description:
+      'Chaque village apprivoise un troupeau qu’il voit : les bêtes paissent autour de lui et donnent de la viande sans chasse.',
+    stat: 'Viande par bête',
+    unit: '',
+    // Rations par mois et par bête du troupeau apprivoisé (voir `INVENTION_EFFECTS.elevage`).
+    range: { e: { mean: 1, spread: 0 }, s: { mean: 3, spread: 0 } },
+    work: 220,
+    cost: {},
+    // On n'apprivoise que des bêtes qu'on a longtemps suivies.
+    practice: 'troupeaux',
+    requires: ['agriculture'],
+  },
   metallurgie: {
     name: 'Métallurgie du cuivre',
     era: 'metaux',
@@ -312,6 +329,21 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     practice: 'metal',
     requires: ['metallurgie'],
   },
+  roue: {
+    name: 'Roue',
+    era: 'metaux',
+    branch: 'terre',
+    description:
+      'Chariots et charrettes : les campements mettent leurs vivres en commun de plus loin.',
+    stat: 'Mise en commun',
+    unit: 'cases',
+    // S'ajoute à la distance de partage des réserves (`BAND_RULES.shareDistance`).
+    range: { e: { mean: 2, spread: 0 }, s: { mean: 8, spread: 0 } },
+    work: 240,
+    cost: {},
+    practice: 'villages',
+    requires: ['portage', 'agriculture'],
+  },
   ecriture: {
     name: 'Écriture',
     era: 'antiquite',
@@ -339,7 +371,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     work: 260,
     cost: { silex: 20 },
     practice: 'villages',
-    requires: ['portage', 'agriculture'],
+    // Des chemins pour les chariots.
+    requires: ['roue'],
   },
 }
 
@@ -350,8 +383,16 @@ export function revealerOf(kind: ResourceKind): InventionKind | undefined {
   return INVENTION_KINDS.find((k) => INVENTION_RULES[k].reveals?.includes(kind))
 }
 
-/** Ce que débloquent les savoirs du Néolithique, au-delà de leur statistique. */
+/** Ce que débloquent les savoirs, au-delà de leur statistique. */
 export const INVENTION_EFFECTS = {
+  elevage: {
+    /** Troupeaux qu'un village garde à la fois. */
+    herdsPerVillage: 1,
+    /** Un troupeau apprivoisé paît à moins de tant de cases de son village. */
+    roam: 3,
+    /** Il regagne ses bêtes ce facteur plus vite qu'un troupeau sauvage. */
+    regrowthFactor: 2,
+  },
   pirogue: {
     /** Coût en plus pour traverser un fleuve en pirogue (au lieu du gué, `RIVER_RULES`). */
     riverCrossCost: 0.3,

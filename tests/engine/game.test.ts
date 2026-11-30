@@ -584,9 +584,11 @@ describe('scénarios', () => {
     }
   })
 
-  it('réserve pleine, les chasseurs ne risquent pas leur vie', () => {
+  it('réserve pleine, les chasseurs d’un village ne risquent pas leur vie', () => {
+    // Une bande, elle, chasse d'abord même réserve pleine (voir elevage.test.ts).
     const g = createGame(options)
     const band = g.camps[0]!
+    band.village = true
     const spot = { x: band.x + 2, y: band.y }
     for (let i = 0; i < 200; i++) {
       g.herds = [{ id: 1, kind: 'sanglier', ...spot, size: 5, goal: { ...spot } }]
@@ -618,10 +620,11 @@ describe('scénarios', () => {
   it('l’errance de la faune ne puise pas dans l’aléa de la partie', () => {
     const run = (withHerds: boolean) => {
       const g = createGame(options)
-      // Sans chasseurs : seule l'errance des bêtes pourrait toucher à l'aléa de la partie.
+      // Sans chasse : seule l'errance des bêtes pourrait toucher à l'aléa de la partie. Une
+      // bande affamée enverrait des chasseurs ; aucune n'ose s'attaquer aux mammouths.
       g.camps[0]!.members = 1 / HUNT_RULES.share - 1
       g.tribe.population = 1 / HUNT_RULES.share - 1
-      if (!withHerds) g.herds = []
+      g.herds = withHerds ? g.herds.map((h) => ({ ...h, kind: 'mammouth' as const })) : []
       for (let i = 0; i < 50; i++) step(g)
       return g.rng.state
     }

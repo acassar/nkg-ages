@@ -242,6 +242,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         x: h.x,
         y: h.y,
         size: h.size,
+        tame: h.tamedBy !== undefined,
       })),
     score: currentScore(state),
     achievements: ACHIEVEMENTS.map((a) => ({
@@ -367,6 +368,8 @@ function noticeOf(state: GameState, event: GameEvent): string {
       return `Chasse : la réserve est pleine, ${event.amount} rations de viande sont perdues.`
     case 'hunterKilled':
       return `Chasse : un chasseur de la bande est mort face aux ${ANIMAL_RULES[event.animal].name.toLowerCase()}.`
+    case 'herdTamed':
+      return `Élevage : un village apprivoise un troupeau de ${ANIMAL_RULES[event.animal].name.toLowerCase()}, qui paîtra autour de lui.`
   }
 }
 

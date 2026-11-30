@@ -23,6 +23,8 @@ export function cueOf(event: GameEvent): SoundCue | null {
       return 'succes'
     // Un village déménagé s'est réinstallé : un travail achevé, comme un succès.
     case 'relocated':
+    // Un troupeau apprivoisé : un travail de longue haleine qui aboutit.
+    case 'herdTamed':
       return 'succes'
     case 'peopleMet':
       return 'rencontre'
