@@ -1,5 +1,6 @@
 import { BIOMES, isWater } from '../content/biomes'
 import type { Rng } from '../core/random'
+import { landRegions } from '../units/path'
 import { cellIndex, type World } from './world'
 
 export interface StartSite {
@@ -19,6 +20,11 @@ const MIN_SPACING = 40
  */
 const ROOM_RADIUS = 28
 export const MIN_ROOM = 600
+/**
+ * Un départ doit être sur une masse de terre d'au moins tant de cellules : sur une île plus
+ * petite, la place manque en quelques dizaines d'années, sans moyen d'en sortir.
+ */
+export const MIN_LANDMASS = 2000
 
 /**
  * Un départ doit pouvoir compter, à une saison de marche (dans le carré de demi-côté
@@ -151,12 +157,26 @@ function reachableLand(world: World, x: number, y: number, r: number): number {
   return seen.size
 }
 
+/** Taille de la masse de terre de chaque cellule (0 sur l'eau et l'infranchissable). */
+export function landmassSizes(world: World): (x: number, y: number) => number {
+  const labels = landRegions(world)
+  const sizes: number[] = []
+  for (const label of labels) if (label >= 0) sizes[label] = (sizes[label] ?? 0) + 1
+  return (x, y) => sizes[labels[cellIndex(world, x, y)]!] ?? 0
+}
+
 /**
  * Tire jusqu'à `count` départs viables, éloignés les uns des autres. Avec `grids`, ceux qui ont
  * de bons sites à portée (voir `siteJudge`) passent d'abord ; les autres ne complètent la liste
  * que s'il en manque (petite carte, monde aride).
  */
-export function findStarts(world: World, rng: Rng, count: number, grids?: SiteGrids): StartSite[] {
+export function findStarts(
+  world: World,
+  rng: Rng,
+  count: number,
+  grids?: SiteGrids,
+  minLandmass = MIN_LANDMASS,
+): StartSite[] {
   const candidates: StartSite[] = []
   const tries = 4000
   for (let t = 0; t < tries; t++) {
@@ -172,12 +192,15 @@ export function findStarts(world: World, rng: Rng, count: number, grids?: SiteGr
     if (!room.has(c)) room.set(c, roomAround(world, c.x, c.y) >= MIN_ROOM)
     return room.get(c)!
   }
+  const landmass = minLandmass > 0 ? landmassSizes(world) : null
+  let floor = minLandmass
   const pick = (accept: (c: StartSite) => boolean) => {
     for (const c of candidates) {
       if (chosen.length === count) return
       // Le plus coûteux en dernier : seuls les sites retenus sont mesurés.
       if (
         !chosen.includes(c) &&
+        (!landmass || landmass(c.x, c.y) >= floor) &&
         chosen.every((s) => Math.hypot(s.x - c.x, s.y - c.y) >= MIN_SPACING) &&
         accept(c) &&
         roomy(c)
@@ -188,5 +211,10 @@ export function findStarts(world: World, rng: Rng, count: number, grids?: SiteGr
   const goodSites = grids && siteJudge(world, grids)
   if (goodSites) pick((c) => goodSites(c.x, c.y))
   pick(() => true)
+  // Monde sans grande terre (très petite carte) : mieux vaut une île que pas de départ.
+  if (chosen.length === 0) {
+    floor = 0
+    pick(() => true)
+  }
   return chosen
 }

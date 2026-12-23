@@ -1,3 +1,4 @@
+import { DILEMMAS } from '../content/choices'
 import { EVENT_KINDS, EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from '../content/events'
 import type { Rng } from '../core/random'
 
@@ -7,12 +8,15 @@ export interface EventContext {
   /** Années écoulées depuis le début de la partie. */
   years: number
   researching: boolean
+  /** La tribu a déjà un choix en attente : pas de second avant sa réponse. */
+  pending?: boolean
 }
 
 export function eventPossible(kind: EventKind, context: EventContext): boolean {
   const rules = EVENT_RULES[kind]
   if (rules.months && !rules.months.includes(context.month)) return false
   if (rules.harmful && context.years < EVENT_RULES_GLOBAL.graceYears) return false
+  if (context.pending && DILEMMAS[kind]) return false
   if (rules.invention !== undefined && !context.researching) return false
   return true
 }

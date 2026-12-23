@@ -123,9 +123,18 @@ import { RICHNESS_RULES } from './content/richness'
 import { RIVER_RULES } from './content/rivers'
 import { EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from './content/events'
 import { pickEvent } from './events/events'
+import {
+  CHOICE_RULES,
+  DILEMMAS,
+  type ChoiceId,
+  type ChoiceRules,
+  type DilemmaRules,
+} from './content/choices'
 import { record, type JournalEntry } from './journal/journal'
 import { bestRank, rollRank } from './rarity/rarity'
-import { findStarts, type SiteGrids, type StartSite } from './world/starts'
+import { BAND_NAMES, VILLAGE_NAMES } from './content/identity'
+import { identityOf, pickName, type Identity } from './tribe/identity'
+import { findStarts, MIN_LANDMASS, type SiteGrids, type StartSite } from './world/starts'
 import { inBounds, type World } from './world/world'
 
 export interface NewGameOptions {
@@ -153,6 +162,13 @@ export interface NewGameOptions {
    * des commandes, avant chaque mois. Le mode spectateur l'active ; le bench aussi.
    */
   autopilot?: boolean
+  /** Nom, couleur et emblème du peuple du joueur (voir content/identity). */
+  identity?: Partial<Identity>
+  /**
+   * Taille minimale (en cellules) de la masse de terre d'un départ (MIN_LANDMASS par défaut).
+   * 0 : les îlots sont admis, comme dans les parties commencées avant cette règle.
+   */
+  landmass?: number
   /** Nombre de peuples voisins au plus (par défaut PEOPLE_RULES.count ; 0 : la tribu est seule). */
   peoples?: number
 }
@@ -188,6 +204,8 @@ export interface People {
  */
 export interface Camp extends Partial<Mover> {
   id: number
+  /** Nom d'un campement du joueur : « du Renard » (bande) ou « Pierrefeu » (village). */
+  name?: string
   owner: number
   x: number
   y: number
@@ -223,10 +241,16 @@ export interface Camp extends Partial<Mover> {
 /** La tribu du joueur : ses gens (répartis entre ses campements) et ses matériaux. */
 export type PlayerTribe = Pick<TribeState, 'population' | 'materials'>
 
+/** Le nom qu'avait un campement quand l'événement est arrivé (le journal le garde tel quel). */
+export interface CampRef {
+  name: string
+  village: boolean
+}
+
 /** Ce qui est arrivé pendant les ticks, pour prévenir le joueur ; vidé à chaque envoi. */
 export type GameEvent =
   /** La réserve d'un campement est vide : il commence à perdre des siens. */
-  | { type: 'famine'; campId: number; several?: boolean }
+  | { type: 'famine'; campId: number; several?: boolean; camp?: CampRef }
   /** La grande chasse : réussie ou non, ce qu'elle a coûté et rapporté. */
   | {
       type: 'mammothHunt'
@@ -244,7 +268,7 @@ export type GameEvent =
   /** Un chasseur d'un campement est mort à la chasse. */
   | { type: 'hunterKilled'; animal: AnimalKind }
   /** Un village a apprivoisé un troupeau (élevage). */
-  | { type: 'herdTamed'; campId: number; animal: AnimalKind }
+  | { type: 'herdTamed'; campId: number; animal: AnimalKind; camp?: CampRef }
   /** Une invention est achevée, avec le rang tiré (le meilleur rang est gardé). */
   /** `kept` : un rang meilleur, obtenu avant, reste en service. */
   | { type: 'invented'; invention: InventionKind; rank: Rank; kept?: Rank }
@@ -261,6 +285,13 @@ export type GameEvent =
    * bêtes du troupeau, ou part du travail d'invention accomplie ; `rank` : rang d'un filon.
    */
   | { type: 'rare'; event: EventKind; amount: number; rank?: Rank }
+  /** Un événement attend une réponse de la tribu (voir content/choices). */
+  | { type: 'dilemma'; event: EventKind }
+  /**
+   * La tribu a répondu (`expired` : faute de réponse). `food`, `people`, `silex` : gagnés
+   * (négatifs : perdus) ; `research` : part de la recherche accomplie ; `herd` : bêtes.
+   */
+  | ({ type: 'chosen'; event: EventKind; choice: ChoiceId; expired: boolean } & ChoiceEffects)
   /** L'hiver commence : la cueillette baisse jusqu'au printemps. */
   | { type: 'winter'; yieldFactor: number }
   /** Une année commence, bonne ou maigre autour des campements du joueur. */
@@ -278,7 +309,23 @@ export type GameEvent =
   /** Une bande ne trouve plus de chemin connu vers sa destination : elle s'arrête. */
   | { type: 'bandGaveUp'; campId: number }
   /** Un village (ou une cité) déménagé s'est réinstallé sur son nouveau site. */
-  | { type: 'relocated'; campId: number; city: boolean }
+  | { type: 'relocated'; campId: number; city: boolean; camp?: CampRef }
+
+/** Ce qu'un choix change. */
+export interface ChoiceEffects {
+  food: number
+  people: number
+  silex: number
+  research: number
+  herd: number
+}
+
+/** Un événement qui attend la réponse de la tribu. */
+export interface Dilemma {
+  event: EventKind
+  /** Mois où il a été posé. */
+  since: number
+}
 
 export interface Outcome {
   type: 'victory' | 'defeat'
@@ -289,6 +336,8 @@ export interface Outcome {
 
 export interface GameState {
   options: NewGameOptions
+  /** Le peuple du joueur : déduit des options, rien à sauvegarder. */
+  identity: Identity
   world: World
   starts: StartSite[]
   /** Camps abandonnés menant au premier voisin : déduits du monde, rien à sauvegarder. */
@@ -299,6 +348,8 @@ export interface GameState {
   faunaRng: Rng
   /** Aléa des événements rares, à part lui aussi. */
   eventRng: Rng
+  /** L'événement à choix en attente, ou null. */
+  dilemma: Dilemma | null
   /** Peuples voisins, et l'aléa de leurs décisions. */
   peoples: People[]
   peopleRng: Rng
@@ -351,6 +402,10 @@ export function emit(
   event: GameEvent,
   at: { x: number; y: number } | null = null,
 ): void {
+  if (event.type === 'famine' || event.type === 'herdTamed' || event.type === 'relocated') {
+    const camp = state.camps.find((c) => c.id === event.campId)
+    if (camp?.name) event.camp = { name: camp.name, village: camp.village === true }
+  }
   state.events.push(event)
   if (!PASSING.has(event.type)) state.fresh.push(record(state.journal, state.clock.tick, event, at))
 }
@@ -373,7 +428,8 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     : (starts[clampIndex(options.startIndex, starts.length)] as StartSite)
 
   const state: GameState = {
-    options,
+    options: { ...options, landmass: options.landmass ?? MIN_LANDMASS },
+    identity: identityOf(options.identity),
     world,
     starts,
     traces: [],
@@ -381,6 +437,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     rng,
     faunaRng: createRng(`errance:${world.seed}`),
     eventRng: createRng(`evenements:${world.seed}`),
+    dilemma: null,
     peoples: [],
     peopleRng: createRng(`peuples:${world.seed}`),
     camps: [],
@@ -413,6 +470,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
   const cx = site.x + 0.5
   const cy = site.y + 0.5
   state.camps.push(newBand(state, cx, cy, state.tribe.population, createTribe().food))
+  nameCamps(state)
   refreshBands(state)
   const owner = state.territory.owner
   ensureNearStart(state.deposits, world, owner, PLAYER, site, createRng(`depart:${world.seed}`))
@@ -438,7 +496,13 @@ function placePeoples(state: GameState, player: StartSite, count: number): void 
   if (near) state.traces = abandonedCamps(world, createRng(`traces:${world.seed}`), player, near)
   const sites = [
     ...(near ? [near] : []),
-    ...findStarts(world, createRng(`sites-peuples:${world.seed}`), count + 8),
+    ...findStarts(
+      world,
+      createRng(`sites-peuples:${world.seed}`),
+      count + 8,
+      undefined,
+      state.options.landmass,
+    ),
   ]
   const taken: { x: number; y: number }[] = [player]
   for (const site of sites) {
@@ -507,10 +571,32 @@ export function huntersOf(state: GameState): number {
   return hunters
 }
 
+/** Ce campement porte-t-il déjà un nom de village (il l'a été, ou l'est) ? */
+function isSettled(camp: Camp): boolean {
+  return camp.village === true || camp.convoy !== undefined
+}
+
+/** Donne à un campement du joueur un nom que les autres ne portent pas. */
+function nameCamp(state: GameState, camp: Camp): void {
+  const taken = new Set(
+    state.camps.filter((c) => c !== camp && c.owner === PLAYER).map((c) => c.name ?? ''),
+  )
+  const names = isSettled(camp) ? VILLAGE_NAMES : BAND_NAMES
+  camp.name = pickName(names, taken, `${state.world.seed}:${camp.id}`)
+}
+
+/** Nomme les campements du joueur qui n'ont pas encore de nom (sauvegardes d'avant les noms). */
+export function nameCamps(state: GameState): void {
+  for (const camp of state.camps)
+    if (camp.owner === PLAYER && camp.name === undefined) nameCamp(state, camp)
+}
+
 /** Une bande du joueur, prête à marcher, avec tant de rations. */
 function newBand(state: GameState, x: number, y: number, members: number, food: number): Camp {
   return {
     id: state.nextId++,
+    // Présent dès la création : tous les campements gardent la même forme (vitesse du moteur).
+    name: undefined,
     owner: PLAYER,
     x,
     y,
@@ -537,6 +623,8 @@ export function bandsOwnedBy(state: GameState, owner: number): Camp[] {
 function peopleBand(state: GameState, owner: number, x: number, y: number, members: number): Camp {
   return {
     id: state.nextId++,
+    // Présent dès la création : tous les campements gardent la même forme (vitesse du moteur).
+    name: undefined,
     owner,
     x,
     y,
@@ -888,7 +976,10 @@ function abandonLands(state: GameState, village: Camp): void {
  * devient la terre du village, d'où il poussera. Un convoi redevient ce qu'il était (cité).
  */
 function settle(state: GameState, site: Camp): void {
+  // Une bande qui se fixe prend un nom de village ; un village en route garde le sien.
+  const founding = !isSettled(site)
   site.village = true
+  if (founding) nameCamp(state, site)
   if (site.convoy === 'city') site.city = true
   delete site.convoy
   site.roaming = false
@@ -1002,7 +1093,13 @@ function worldWithStarts(
     const count = options.randomStart ? 12 : START_CHOICES
     const water = waterFood(world)
     const grids = { food: foodRichness(world, undefined, water), fertility: fertilityOf(world) }
-    const starts = findStarts(world, createRng(`departs:${seed}`), count, grids)
+    const starts = findStarts(
+      world,
+      createRng(`departs:${seed}`),
+      count,
+      grids,
+      options.landmass ?? MIN_LANDMASS,
+    )
     if (starts.length > 0) return { world, starts, water, grids }
     // Un monde attendu par une sauvegarde reste le bon, même si les règles du départ ont
     // changé depuis : tout ce qui dépend du départ est relu dans la sauvegarde.
@@ -1063,6 +1160,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       followPath(state.inventions, command.invention, state.tribe.materials, replace)
       return { ok: true }
     }
+    case 'choose':
+      return choose(state, command.choice)
     case 'unqueue': {
       const removed = unqueueInvention(state.inventions, command.invention)
       if (removed.length === 0) return { ok: false, reason: 'Cette invention n’est pas en file' }
@@ -1105,6 +1204,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       const young = newBand(state, band.x + side, band.y, leaving, food)
       young.roaming = band.roaming
       state.camps.push(young)
+      nameCamp(state, young)
       // La nouvelle bande part d'elle-même vers d'autres terres, si elle en connaît : même
       // moins riches, elles valent mieux que celles qu'elle partage avec sa mère.
       const site = migrationSite(state, young, 0)
@@ -1185,6 +1285,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       colonists.roaming = false
       colonists.share = VILLAGE_RULES.colonists
       state.camps.push(colonists)
+      nameCamp(state, colonists)
       refreshBands(state)
       return { ok: true }
     }
@@ -2071,49 +2172,43 @@ export function smokeOf(state: GameState, people: People): { from: Point; at: Po
   return best && { from: best.from, at: smokeSpot(best.camp) }
 }
 
-/** Le sort du mois : au plus un événement rare, appliqué tout de suite. */
+/** Le sort du mois : au plus un événement rare, appliqué tout de suite ou posé en question. */
 function fortune(state: GameState): void {
   const { tribe } = state
   if (tribe.population <= 0 || state.options.rareEvents === false) return
   const tick = state.clock.tick
+  expireDilemma(state)
   const kind = pickEvent(
-    { month: tick % 12, years: tick / 12, researching: state.inventions.current !== null },
+    {
+      month: tick % 12,
+      years: tick / 12,
+      researching: state.inventions.current !== null,
+      pending: state.dilemma !== null,
+    },
     state.eventRng,
   )
   if (!kind) return
   const rules = EVENT_RULES[kind]
   const camp = state.camps.find((c) => c.owner === PLAYER)
+  if (DILEMMAS[kind] && worthAsking(state, DILEMMAS[kind])) {
+    state.dilemma = { event: kind, since: tick }
+    emit(state, { type: 'dilemma', event: kind }, camp ?? null)
+    return
+  }
   let amount = 0
   let rank: Rank | undefined
   let at: { x: number; y: number } | null = camp ?? null
-  if (rules.food !== undefined) {
-    // Abondance ou tempête touchent chaque réserve selon sa place (ou ce qu'elle tient).
-    let change = 0
-    for (const c of state.camps) {
-      if (c.owner !== PLAYER) continue
-      const larder = larderOf(c)
-      const capacity = campCapacity(state, c)
-      const before = larder.food
-      const gain = rules.food > 0 ? rules.food * capacity : rules.food * larder.food
-      larder.food = Math.min(capacity, Math.max(0, larder.food + gain))
-      change += larder.food - before
-    }
-    amount = Math.round(change)
-    // Réserve déjà pleine (abondance) ou vide (tempête) : rien à annoncer.
-    if (amount === 0) return
-  } else if (rules.population !== undefined) {
-    const sign = Math.sign(rules.population)
-    amount = sign * Math.max(1, Math.round(Math.abs(rules.population) * tribe.population))
-    // Une maladie n'emporte jamais toute la tribu : la famine s'en charge déjà bien assez.
-    amount = Math.max(amount, 1 - tribe.population)
-    if (amount === 0) return
-    tribe.population += amount
-  } else if (rules.herd && camp) {
-    const herd = arrivingHerd(state, camp, rules.herd.kind, rules.herd.sizeFactor)
+  const usual = DILEMMAS[kind]?.choices.find((c) => c.id === DILEMMAS[kind]!.fallback)
+  if (usual?.herd && camp) {
+    const herd = arrivingHerd(state, camp, usual.herd.kind, usual.herd.sizeFactor)
     if (!herd) return
     state.herds.push(herd)
     amount = herd.size
     at = herd
+  } else if (rules.food !== undefined) {
+    amount = Math.round(changeStocks(state, rules.food, 'capacity'))
+    // Réserve déjà pleine : rien à annoncer.
+    if (amount === 0) return
   } else if (rules.deposit) {
     const spot = heldSpot(state)
     if (!spot) return
@@ -2122,12 +2217,158 @@ function fortune(state: GameState): void {
     state.deposits.push({ id, kind: rules.deposit.kind, ...spot, rank })
     at = { x: spot.x + 0.5, y: spot.y + 0.5 }
   } else if (rules.invention !== undefined && state.inventions.current) {
-    const current = state.inventions.current
-    current.progress = Math.min(current.work, current.progress + rules.invention * current.work)
+    advanceResearch(state, rules.invention)
     amount = rules.invention
     at = null
   } else return
   emit(state, { type: 'rare', event: kind, amount, ...(rank ? { rank } : {}) }, at)
+}
+
+/**
+ * Une question ne se pose que si elle en est une : des réserves pleines ne laissent rien à
+ * rapporter d'une battue (moins d'un mois de repas), le troupeau s'installe alors sans rien
+ * demander.
+ */
+function worthAsking(state: GameState, rules: DilemmaRules): boolean {
+  return rules.choices.every(
+    (c) => c.capacityGain === undefined || choiceEffects(state, c).food >= state.tribe.population,
+  )
+}
+
+/**
+ * Change les réserves de tous les campements du joueur : de `share` de leur capacité, ou de
+ * ce qu'elles tiennent. Rend les rations gagnées (négatif : perdues).
+ */
+function changeStocks(state: GameState, share: number, of: 'capacity' | 'stock'): number {
+  let change = 0
+  for (const c of state.camps) {
+    if (c.owner !== PLAYER) continue
+    const larder = larderOf(c)
+    const capacity = campCapacity(state, c)
+    const before = larder.food
+    const gain = share * (of === 'capacity' ? capacity : larder.food)
+    larder.food = Math.max(0, larder.food + gain)
+    // Un gain s'arrête à la capacité ; une réserve déjà au-delà n'est pas rabotée.
+    if (gain > 0) larder.food = Math.max(before, Math.min(capacity, larder.food))
+    change += larder.food - before
+  }
+  return change
+}
+
+function advanceResearch(state: GameState, share: number): void {
+  const current = state.inventions.current
+  if (current) current.progress = Math.min(current.work, current.progress + share * current.work)
+}
+
+/** Rations en réserve dans tous les campements du joueur. */
+export function storedFood(state: GameState): number {
+  let food = 0
+  for (const c of state.camps) if (c.owner === PLAYER) food += c.larder?.food ?? 0
+  return food
+}
+
+/** La réponse de ce nom à l'événement en attente. */
+function choiceOf(state: GameState, id: ChoiceId): ChoiceRules | undefined {
+  const event = state.dilemma?.event
+  return event ? DILEMMAS[event]?.choices.find((c) => c.id === id) : undefined
+}
+
+/**
+ * Ce que donnerait ce choix maintenant : les mêmes nombres que s'il était fait (le sort des
+ * chasseurs mis à part). Sans effet sur la partie.
+ */
+export function choiceEffects(state: GameState, choice: ChoiceRules): ChoiceEffects {
+  const population = state.tribe.population
+  const stored = storedFood(state)
+  let people = 0
+  if (choice.population !== undefined) {
+    const count = Math.max(
+      choice.minPeople ?? 0,
+      Math.round(Math.abs(choice.population) * population),
+    )
+    // Un choix n'emporte jamais toute la tribu.
+    people = choice.population < 0 ? -Math.min(count, Math.max(0, population - 1)) : count
+  }
+  let food = 0
+  if (choice.stockLoss !== undefined) food -= choice.stockLoss * stored
+  if (choice.rationsPerPerson !== undefined) food -= choice.rationsPerPerson * population
+  if (choice.rationsPerNewcomer !== undefined)
+    food -= Math.min(stored, choice.rationsPerNewcomer * Math.max(0, people))
+  if (choice.capacityGain !== undefined) {
+    for (const c of state.camps) {
+      if (c.owner !== PLAYER) continue
+      const capacity = campCapacity(state, c)
+      const room = Math.max(0, capacity - (c.larder?.food ?? 0))
+      food += Math.min(room, choice.capacityGain * capacity)
+    }
+  }
+  return {
+    food: Math.round(food) || 0,
+    people,
+    silex: choice.materials?.amount ?? 0,
+    research: state.inventions.current ? (choice.research ?? 0) : 0,
+    herd: choice.herd
+      ? Math.round(ANIMAL_RULES[choice.herd.kind].herdSize * choice.herd.sizeFactor)
+      : 0,
+  }
+}
+
+/** Pourquoi ce choix n'est pas possible maintenant, ou null. */
+export function cannotChoose(state: GameState, id: ChoiceId): string | null {
+  const choice = choiceOf(state, id)
+  if (!choice) return 'Aucune décision de ce genre n’est attendue'
+  const cost = (choice.rationsPerPerson ?? 0) * state.tribe.population
+  if (storedFood(state) < cost) return `Il faut ${Math.ceil(cost)} rations en réserve`
+  return null
+}
+
+function choose(state: GameState, id: ChoiceId): CommandResult {
+  const reason = cannotChoose(state, id)
+  if (reason) return { ok: false, reason }
+  resolveDilemma(state, choiceOf(state, id)!, false)
+  return { ok: true }
+}
+
+/** Faute de réponse à temps, la tribu fait ce qu'elle aurait fait seule. */
+function expireDilemma(state: GameState): void {
+  const pending = state.dilemma
+  if (!pending || state.clock.tick - pending.since < CHOICE_RULES.months) return
+  const rules = DILEMMAS[pending.event]
+  if (!rules) state.dilemma = null
+  else resolveDilemma(state, choiceOf(state, rules.fallback)!, true)
+}
+
+function resolveDilemma(state: GameState, choice: ChoiceRules, expired: boolean): void {
+  const event = state.dilemma!.event
+  const effects = choiceEffects(state, choice)
+  const camp = state.camps.find((c) => c.owner === PLAYER)
+  let at: { x: number; y: number } | null = camp ?? null
+  state.dilemma = null
+
+  if (choice.stockLoss !== undefined) changeStocks(state, -choice.stockLoss, 'stock')
+  if (choice.capacityGain !== undefined) changeStocks(state, choice.capacityGain, 'capacity')
+  // Un prix en rations se prend sur chaque réserve, à proportion de ce qu'elle tient.
+  const spent = (choice.rationsPerPerson ?? choice.rationsPerNewcomer) ? -effects.food : 0
+  const stored = storedFood(state)
+  if (spent > 0 && stored > 0) changeStocks(state, -Math.min(1, spent / stored), 'stock')
+  if (choice.hunterRisk !== undefined && state.eventRng.next() < choice.hunterRisk) {
+    effects.people = -Math.min(1, state.tribe.population - 1) || 0
+  }
+  state.tribe.population += effects.people
+  if (effects.silex > 0 && choice.materials) {
+    const { kind } = choice.materials
+    state.tribe.materials[kind] = (state.tribe.materials[kind] ?? 0) + effects.silex
+  }
+  if (effects.research > 0) advanceResearch(state, effects.research)
+  if (choice.herd && camp) {
+    const herd = arrivingHerd(state, camp, choice.herd.kind, choice.herd.sizeFactor)
+    if (herd) {
+      state.herds.push(herd)
+      at = herd
+    } else effects.herd = 0
+  }
+  syncMembers(state)
+  emit(state, { type: 'chosen', event, choice: choice.id, expired, ...effects }, at)
 }
 
 /** Un troupeau arrive sur la terre ferme, à quelques jours de marche du camp. */

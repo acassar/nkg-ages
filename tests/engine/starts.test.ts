@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { createGame, type GameState } from '@/engine/game'
-import { MIN_SITE_FERTILITY, MIN_SITE_FOOD, SITE_RADIUS, SITE_REACH } from '@/engine/world/starts'
+import {
+  findStarts,
+  landmassSizes,
+  MIN_LANDMASS,
+  MIN_SITE_FERTILITY,
+  MIN_SITE_FOOD,
+  SITE_RADIUS,
+  SITE_REACH,
+} from '@/engine/world/starts'
+import { createRng } from '@/engine/core/random'
+import { generateWorld } from '@/engine/world/generate'
+import { PLAYER } from '@/engine/territory/territory'
 
 /** Moyenne d'une grille sur un carré de demi-côté r, cellules hors carte exclues. */
 function meanAround(g: GameState, grid: Float32Array, x: number, y: number, r: number): number {
@@ -50,4 +61,23 @@ describe('départs', () => {
       }
     }
   }, 60_000)
+
+  // « ile-9 », « ile-14 »… : avant la règle, le joueur y naissait sur un îlot sans issue.
+  it('ne place personne sur une petite île', () => {
+    for (const seed of ['ile-2', 'ile-9', 'ile-14', 'ile-17', 'ile-42']) {
+      const g = createGame({ seed, randomStart: true })
+      const size = landmassSizes(g.world)
+      for (const s of g.starts) expect(size(s.x, s.y)).toBeGreaterThanOrEqual(MIN_LANDMASS)
+      for (const c of g.camps.filter((c) => c.owner !== PLAYER))
+        expect(size(Math.floor(c.x), Math.floor(c.y))).toBeGreaterThanOrEqual(MIN_LANDMASS)
+    }
+  }, 60_000)
+
+  it('sur un monde sans grande terre, propose tout de même un départ', () => {
+    const world = generateWorld({ seed: 'd1', width: 96, height: 48 })
+    const all = findStarts(world, createRng('t'), 3, undefined, 0)
+    const strict = findStarts(world, createRng('t'), 3, undefined, 1_000_000)
+    expect(all.length).toBeGreaterThan(0)
+    expect(strict).toEqual(all)
+  })
 })

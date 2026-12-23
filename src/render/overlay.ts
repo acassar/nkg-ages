@@ -7,7 +7,7 @@ import {
   inkOn,
   INK,
   PAPER,
-  PLAYER_INK,
+  playerInk,
   RANK_COLORS,
   RARITY_STARS,
   RESOURCE_COLORS,
@@ -17,6 +17,9 @@ import type { RankLetter } from '@/views/types'
 
 /** En deçà de ce zoom (pixels par cellule), les gisements encombreraient la carte. */
 const DEPOSIT_MIN_ZOOM = 2.5
+
+/** En deçà de ce zoom, seul le campement choisi porte son nom : les noms se chevaucheraient. */
+const NAME_MIN_ZOOM = 3
 
 /** Pions et campements, dessinés à l'encre sur un calque 2D au-dessus du terrain. */
 export class OverlayPainter {
@@ -39,7 +42,8 @@ export class OverlayPainter {
     const { ctx } = this
     ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0)
     ctx.clearRect(0, 0, camera.viewWidth, camera.viewHeight)
-    const red = cssColor(PLAYER_INK)
+    // L'encre du joueur (historiquement rouge).
+    const red = cssColor(playerInk(state.identity?.color))
     const paper = cssColor(PAPER)
     const rival = cssColor(RIVAL_INK)
 
@@ -97,6 +101,21 @@ export class OverlayPainter {
         ctx.fillStyle = red
         ctx.fillText(String(camp.members), p.x, y)
       }
+      if (camp.mine) {
+        const top = p.y - (camp.city ? 16 : camp.village ? 11 : 9)
+        if (state.identity) this.paintEmblem(state.identity.emblem, p.x, top - 8, red, paper)
+        if (camp.name && (camera.zoom >= NAME_MIN_ZOOM || camp.id === state.selectedCamp)) {
+          ctx.font = 'italic 12px Georgia, serif'
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'top'
+          ctx.lineWidth = 3
+          ctx.strokeStyle = paper
+          const y = p.y + (camp.city ? 25 : camp.village ? 22 : 20)
+          ctx.strokeText(camp.name, p.x, y)
+          ctx.fillStyle = cssColor(INK)
+          ctx.fillText(camp.name, p.x, y)
+        }
+      }
       // Un campement qui attend un ordre porte un point d'exclamation.
       if (camp.idle) {
         const x = p.x + 11
@@ -114,6 +133,26 @@ export class OverlayPainter {
       if (camp.band?.target && camp.id === state.selectedCamp)
         this.paintRoute(camera, p, camp.band.target, camp.band.path)
     }
+  }
+
+  /** L'emblème du peuple dans une pastille de papier, au-dessus de ses campements. */
+  private paintEmblem(path: string, x: number, y: number, ink: string, paper: string): void {
+    const { ctx } = this
+    ctx.beginPath()
+    ctx.arc(x, y, 7.5, 0, Math.PI * 2)
+    ctx.fillStyle = paper
+    ctx.fill()
+    ctx.lineWidth = 1.2
+    ctx.strokeStyle = ink
+    ctx.stroke()
+    // Hors navigateur (tests), pas de tracé SVG : la pastille suffit.
+    if (typeof Path2D === 'undefined') return
+    ctx.save()
+    ctx.translate(x - 5.5, y - 5.5)
+    ctx.scale(11 / 24, 11 / 24)
+    ctx.fillStyle = ink
+    ctx.fill(new Path2D(path))
+    ctx.restore()
   }
 
   /**

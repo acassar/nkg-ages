@@ -87,6 +87,9 @@ export {
   campEfficiency,
   tribeEfficiency,
   cannotSplit,
+  cannotChoose,
+  choiceEffects,
+  storedFood,
   huntersIn,
   defendersIn,
   plannedHunters,
@@ -123,10 +126,13 @@ export {
 } from './game'
 export type {
   GameState,
+  CampRef,
   GameEvent,
   NewGameOptions,
   Camp,
   Outcome,
+  Dilemma,
+  ChoiceEffects,
   People,
   PlayerTribe,
 } from './game'
@@ -146,9 +152,15 @@ export { WONDER_RULES, WONDER_KINDS, WONDER_PLACEMENT } from './content/wonders'
 export type { WonderKind } from './content/wonders'
 export { EVENT_KINDS, EVENT_RULES, EVENT_RULES_GLOBAL } from './content/events'
 export type { EventKind } from './content/events'
+export { DILEMMAS, CHOICE_RULES } from './content/choices'
+export type { ChoiceId, ChoiceRules, DilemmaRules } from './content/choices'
 export { PEOPLE_RULES, PEOPLE_NAMES } from './content/peoples'
 export { RELATION_RULES, MOODS, BUYABLE_KINDS, type BuyableKind } from './content/relations'
 export { WORLD_SIZES, GAME_SETUP } from './content/setup'
+export { PEOPLE_COLORS, EMBLEMS, IDENTITY_RULES, PEOPLE_NAME_IDEAS } from './content/identity'
+export type { PeopleColor, Emblem } from './content/identity'
+export { identityOf } from './tribe/identity'
+export type { Identity } from './tribe/identity'
 export type { WorldSize } from './content/setup'
 export { ACHIEVEMENTS } from './content/achievements'
 export { currentEra, historicalYear, historicalEra, historyGap } from './history/history'

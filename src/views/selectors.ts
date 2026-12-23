@@ -94,22 +94,33 @@ import {
   RESOURCE_KINDS,
   RESOURCE_RULES,
   EVENT_RULES,
+  DILEMMAS,
+  CHOICE_RULES,
+  cannotChoose,
+  choiceEffects,
+  type ChoiceRules,
+  type ChoiceEffects,
   startYear,
   Visibility,
   type GameEvent,
   type Camp,
+  type CampRef,
   type GameState,
   type InventionKind,
   type Larder,
   type Rect,
   unionRect,
+  EMBLEMS,
+  PEOPLE_COLORS,
 } from '@/engine'
 import { alertsOf, idleReason } from './alerts'
+import { campTitle } from './names'
 import { cuesOf } from './sounds'
 import {
   BIOME_IDS,
   type BandView,
   type CampView,
+  type DilemmaView,
   type LarderView,
   type DepositView,
   type InventionView,
@@ -195,6 +206,11 @@ export function buildGameView(state: GameState, full = false): GameView {
   const { dateLabel, eraName, historyGap } = historyView(state, state.clock.tick)
   const whole: Rect = { x: 0, y: 0, w: state.world.width, h: state.world.height }
   return {
+    identity: {
+      name: state.identity.name,
+      color: PEOPLE_COLORS[state.identity.color].hex,
+      emblem: EMBLEMS[state.identity.emblem].path,
+    },
     tick: state.clock.tick,
     speed: state.clock.speed,
     paused: state.clock.paused,
@@ -206,6 +222,11 @@ export function buildGameView(state: GameState, full = false): GameView {
       .filter((c) => c.owner === PLAYER || known(state, c.x, c.y))
       .map((c) => ({
         id: c.id,
+        name:
+          c.owner === PLAYER
+            ? // Avec l'agriculture, toute bande peut fonder un village : ce sont des « Colons ».
+              campTitle(c, state.inventions.ranks.agriculture !== undefined)
+            : null,
         x: c.x,
         y: c.y,
         mine: c.owner === PLAYER,
@@ -228,7 +249,8 @@ export function buildGameView(state: GameState, full = false): GameView {
       full ? whole : changed(state.territory.dirty, state.fog.dirty),
     ),
     abundance: abundancePatch(state, full ? whole : state.abundanceDirty),
-    notices: state.events.map((e) => noticeOf(state, e)),
+    // Une question a son propre panneau : pas de message en plus par-dessus.
+    notices: state.events.filter((e) => e.type !== 'dilemma').map((e) => noticeOf(state, e)),
     journal: journalViews(state, full ? state.journal : state.fresh),
     journalFull: full,
     cues: cuesOf(state.events),
@@ -266,6 +288,7 @@ export function buildGameView(state: GameState, full = false): GameView {
       done: state.achievements[a.id] !== undefined,
     })),
     hint: hintOf(state),
+    dilemma: dilemmaView(state),
     alerts: alertsOf(state),
     goal: goalSteps(FIRST_ERA.goal, tallyOf(state)).map((s) => ({
       label: GOAL_LABELS[s.kind],
@@ -366,7 +389,10 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'mammothHunt':
       return event.success ? 'tribu' : 'danger'
     case 'rare':
+    case 'dilemma':
       return EVENT_RULES[event.event].harmful ? 'danger' : 'monde'
+    case 'chosen':
+      return 'tribu'
     case 'invented':
     case 'discovered':
     case 'eraReached':
@@ -399,16 +425,14 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'bandGaveUp':
       return 'La bande s’arrête : aucun chemin connu assez court ne mène à sa destination.'
     case 'relocated':
-      return event.city
-        ? 'La cité s’est réinstallée sur son nouveau site : ses terres vont repousser.'
-        : 'Le village s’est réinstallé sur son nouveau site : ses terres vont repousser.'
+      return `${event.camp?.name ?? (event.city ? 'La cité' : 'Le village')} s’est ${event.city ? 'réinstallée' : 'réinstallé'} sur son nouveau site : ses terres vont repousser.`
     case 'victory':
       return `Victoire : la tribu a atteint l'objectif du ${FIRST_ERA.name.toLowerCase()}.`
     case 'defeat':
       return 'Défaite : la tribu a disparu.'
     case 'famine':
       return event.several
-        ? 'Famine : la réserve d’une de vos bandes est vide, elle perd des siens chaque mois.'
+        ? `Famine : la réserve de ${campIn(event.camp) ?? 'l’une de vos bandes'} est vide, les siens meurent chaque mois.`
         : 'Famine : les réserves sont vides, la tribu perd des siens chaque mois.'
     case 'eraReached': {
       const era = ERAS.find((e) => e.id === event.era)!
@@ -430,6 +454,12 @@ function noticeOf(state: GameState, event: GameEvent): string {
     }
     case 'rare':
       return rareNotice(event)
+    case 'dilemma': {
+      const rules = EVENT_RULES[event.event]
+      return `${rules.name} (${rules.rank}) : ${DILEMMAS[event.event]?.story ?? ''} La tribu attend votre décision.`
+    }
+    case 'chosen':
+      return chosenNotice(event)
     case 'winter':
       return `L'hiver arrive : la cueillette tombe à ${Math.round(event.yieldFactor * 100)} % jusqu'au printemps.`
     case 'year': {
@@ -456,7 +486,7 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'hunterKilled':
       return `Chasse : un chasseur de la bande est mort face aux ${ANIMAL_RULES[event.animal].name.toLowerCase()}.`
     case 'herdTamed':
-      return `Élevage : un village apprivoise un troupeau de ${ANIMAL_RULES[event.animal].name.toLowerCase()}, qui paîtra autour de lui.`
+      return `Élevage : ${event.camp?.name ?? 'un village'} apprivoise un troupeau de ${ANIMAL_RULES[event.animal].name.toLowerCase()}, qui paîtra autour de lui.`
   }
 }
 
@@ -468,6 +498,65 @@ function mammothNotice(event: Extract<GameEvent, { type: 'mammothHunt' }>): stri
   if (!event.success) return `Chasse au mammouth manquée : la bête charge et s’enfuit, ${dead}.`
   const lost = event.lost > 0 ? ` (${event.lost} perdues faute de place)` : ''
   return `Un mammouth abattu ! ${event.meat} rations de viande${lost}, et ${dead}.`
+}
+
+/** « Pierrefeu » ou « la bande du Renard » ; null pour un événement d'avant les noms. */
+function campIn(camp: CampRef | undefined): string | null {
+  if (!camp) return null
+  return camp.village ? camp.name : `la bande ${camp.name}`
+}
+
+const people = (n: number) => `${n} ${n > 1 ? 'personnes' : 'personne'}`
+
+/** Ce qu'un choix change, en bouts de phrase (« 12 rations perdues »). */
+function effectsText(e: ChoiceEffects): string[] {
+  const parts: string[] = []
+  if (e.people > 0) parts.push(`${people(e.people)} de plus`)
+  if (e.people < 0) parts.push(`${people(-e.people)} de moins`)
+  if (e.food > 0) parts.push(`${e.food} rations de plus`)
+  if (e.food < 0) parts.push(`${-e.food} rations de moins`)
+  if (e.silex > 0) parts.push(`${e.silex} silex`)
+  if (e.research > 0) parts.push(`recherche en cours +${Math.round(e.research * 100)} %`)
+  if (e.herd > 0) parts.push(`un troupeau de ${e.herd} bêtes reste près du camp`)
+  return parts
+}
+
+/** Ce qu'annonce un choix avant d'être fait : ses effets, et le risque s'il y en a un. */
+function choiceText(state: GameState, choice: ChoiceRules): string[] {
+  const parts = effectsText(choiceEffects(state, choice))
+  if (choice.hunterRisk !== undefined)
+    parts.push(`${Math.round(choice.hunterRisk * 10)} chances sur 10 de perdre un chasseur`)
+  return parts.length ? parts : ['rien ne change']
+}
+
+function dilemmaView(state: GameState): DilemmaView | null {
+  const pending = state.dilemma
+  const rules = pending && DILEMMAS[pending.event]
+  if (!pending || !rules || state.outcome?.type === 'defeat') return null
+  const event = EVENT_RULES[pending.event]
+  return {
+    id: `${pending.event}-${pending.since}`,
+    title: event.name,
+    rank: event.rank,
+    story: rules.story,
+    choices: rules.choices.map((c) => ({
+      id: c.id,
+      label: c.label,
+      effects: choiceText(state, c),
+      blocked: cannotChoose(state, c.id),
+    })),
+    fallback: rules.choices.find((c) => c.id === rules.fallback)!.label,
+    monthsLeft: Math.max(1, CHOICE_RULES.months - (state.clock.tick - pending.since)),
+  }
+}
+
+function chosenNotice(event: Extract<GameEvent, { type: 'chosen' }>): string {
+  const choice = DILEMMAS[event.event]!.choices.find((c) => c.id === event.choice)!
+  const parts = effectsText(event)
+  const how = event.expired ? ' (faute de réponse)' : ''
+  return `${EVENT_RULES[event.event].name} : ${choice.label.toLowerCase()}${how}. ${
+    parts.length ? `Bilan : ${parts.join(', ')}.` : 'Rien ne change.'
+  }`
 }
 
 /** Rédige un événement rare : son nom, son rang de rareté, puis ce qu'il change. */

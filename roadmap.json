@@ -158,6 +158,14 @@
       "title": "Jouabilité",
       "features": [
         {
+          "title": "Plus de départ sur une petite île",
+          "status": "done"
+        },
+        {
+          "title": "Nommer son peuple : couleur, emblème, noms des bandes et villages",
+          "status": "done"
+        },
+        {
           "title": "Tempo plus lent, alertes",
           "status": "done"
         },
@@ -306,6 +314,10 @@
           "status": "done"
         },
         {
+          "title": "Événements à choix : maladie, nouveaux venus, tempête, migration",
+          "status": "done"
+        },
+        {
           "title": "Grande chasse au mammouth, sur ordre",
           "status": "done"
         },
@@ -350,6 +362,14 @@
     {
       "date": "2026-12-24",
       "text": "É1 : on peut ordonner la chasse au mammouth (chances selon la lance, l'arc, le chien et le nombre), l'arc et le chien entrent dans l'arbre, et le premier voisin naît à portée, annoncé par ses fumées et des camps abandonnés"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "É1 : événements à choix (maladie, nouveaux venus, tempête, migration) : chaque réponse a son prix, affiché avant de choisir ; le temps se met en pause, et sans réponse en six mois la tribu décide seule"
+    },
+    {
+      "date": "2026-12-23",
+      "text": "É1 : départs hors des petites îles. Plus aucun départ, du joueur ou d'un voisin, sur une masse de moins de 2 000 cellules (3,5 % des départs tombaient sur un îlot sans issue) ; une partie déjà commencée garde son monde tel quel. Nommer son peuple : nom, couleur des frontières et emblème à l'écran de départ ; chaque bande et chaque village porte un nom, sur la carte et dans les alertes"
     },
     {
       "date": "2026-12-23",

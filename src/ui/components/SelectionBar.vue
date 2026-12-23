@@ -9,10 +9,17 @@ const camp = computed(
 )
 const campName = computed(() => {
   const c = camp.value
-  if (c?.band?.convoy)
-    return `${c.band.convoy === 'city' ? 'Cité' : 'Village'} en route (${c.members ?? 0})`
-  const name = c?.city ? 'Cité' : c?.village ? 'Village' : c?.band?.settlers ? 'Colons' : 'Bande'
-  return c?.members !== null && c?.members !== undefined ? `${name} de ${c.members}` : name
+  if (!c) return ''
+  const name = c.name ?? (c.city ? 'Cité' : c.village ? 'Village' : 'Bande')
+  const members = c.members ?? 0
+  const where = c.band?.convoy
+    ? `${c.band.convoy === 'city' ? 'Cité' : 'Village'} en route`
+    : c.city
+      ? 'Cité'
+      : c.village
+        ? 'Village'
+        : null
+  return `${name} · ${where ? `${where}, ` : ''}${members} personnes`
 })
 /** « efficacité 85 % · terres en baisse » : ce qui pèse sur la cueillette de la bande. */
 const bandState = computed(() => {

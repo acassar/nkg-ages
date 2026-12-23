@@ -18,6 +18,7 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".camps[].larder.lastSpoiled",
     ".camps[].larder.starvingMonths",
     ".camps[].members",
+    ".camps[].name",
     ".camps[].owner",
     ".camps[].path",
     ".camps[].patience",
@@ -36,6 +37,7 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".deposits[].rank",
     ".deposits[].x",
     ".deposits[].y",
+    ".dilemma",
     ".eventRng",
     ".faunaRng",
     ".fog",
@@ -72,6 +74,7 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".nextId",
     ".options",
     ".options.height",
+    ".options.landmass",
     ".options.randomStart",
     ".options.seed",
     ".options.width",
@@ -113,6 +116,6 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".wonders[].y",
     ".world",
   ],
-  "version": 2,
+  "version": 4,
 }
 `;

@@ -3,6 +3,7 @@ import { computed, markRaw, ref, shallowRef } from 'vue'
 import {
   createSaveSlot,
   createWorkerClient,
+  type ChoiceId,
   type Command,
   type GameClient,
   type GameView,
@@ -306,6 +307,7 @@ export const useGameStore = defineStore('game', () => {
   })
   const buildVillage = (campId?: number) => send({ type: 'buildVillage', campId })
   const buildCity = (campId?: number) => send({ type: 'buildCity', campId })
+  const choose = (choice: string) => send({ type: 'choose', choice: choice as ChoiceId })
   const gift = (people: number) => send({ type: 'gift', people })
   const trade = (people: number) => send({ type: 'trade', people })
   const buy = (people: number, kind: 'cuivre' | 'etain') => send({ type: 'buy', people, kind })
@@ -403,6 +405,7 @@ export const useGameStore = defineStore('game', () => {
     toggleTree,
     buildVillage,
     buildCity,
+    choose,
     gift,
     trade,
     buy,

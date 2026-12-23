@@ -1,7 +1,14 @@
-import type { Command, CommandResult, InventionKind, NewGameOptions, SaveData } from '@/engine'
+import type {
+  Command,
+  CommandResult,
+  InventionKind,
+  ChoiceId,
+  NewGameOptions,
+  SaveData,
+} from '@/engine'
 import type { GameView, WorldSnapshot } from '@/views/types'
 
-export type { Command, CommandResult, InventionKind, NewGameOptions, SaveData }
+export type { Command, CommandResult, InventionKind, ChoiceId, NewGameOptions, SaveData }
 
 /**
  * Seul point d'entrée de l'interface vers le jeu : on envoie des commandes,
