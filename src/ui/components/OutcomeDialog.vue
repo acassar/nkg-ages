@@ -24,9 +24,13 @@ function keepPlaying() {
     >
       <h2>{{ outcome.type === 'victory' ? 'Victoire' : 'Défaite' }}</h2>
       <p v-if="outcome.type === 'victory'">
-        Vers {{ outcome.dateLabel }}, la tribu a réuni ce qu'il faut pour quitter le paléolithique.
+        Vers {{ outcome.dateLabel }}, le {{ game.view?.identity.name }} a réuni ce qu'il faut pour
+        quitter le paléolithique.
       </p>
-      <p v-else>Vers {{ outcome.dateLabel }}, le dernier membre de la tribu s'est éteint.</p>
+      <p v-else>
+        Vers {{ outcome.dateLabel }}, le dernier membre du {{ game.view?.identity.name }} s'est
+        éteint.
+      </p>
       <p class="score">
         Score <b>{{ outcome.score }}</b>
       </p>

@@ -9,6 +9,7 @@ import {
   refreshFertility,
   refreshYear,
   larderOf,
+  nameCamps,
   syncMembers,
   type GameState,
 } from '../game'
@@ -208,6 +209,7 @@ export function loadGame(save: SaveData): GameState {
   }
 
   state.journal = copy(data.journal)
+  nameCamps(state)
   state.events = []
   state.fresh = []
   return state

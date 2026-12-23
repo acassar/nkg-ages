@@ -14,6 +14,7 @@ import {
   type Camp,
   type GameState,
 } from '@/engine'
+import { campPhrase } from './names'
 import type { AlertView } from './types'
 
 /** Seuils des alertes : réglages d'affichage, pas des règles de jeu. */
@@ -25,6 +26,8 @@ export const ALERT_RULES = {
   /** Rations gâtées en un mois au-delà desquelles on prévient. */
   spoiledWorth: 5,
 } as const
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /**
  * Pourquoi un campement du joueur attend un ordre, ou null s'il a de quoi faire. Une bande qui
@@ -58,17 +61,13 @@ export function alertsOf(state: GameState): AlertView[] {
 
   // Chaque campement vit de sa réserve : c'est lui qu'on montre quand elle s'épuise.
   const mine = state.camps.filter((c) => c.owner === PLAYER)
-  const nameOf = (c: (typeof mine)[number]) =>
-    mine.length === 1
-      ? 'La tribu'
-      : `${c.village ? 'Village' : c.convoy ? 'Village en route' : 'Bande'} de ${c.members ?? 0}`
   for (const camp of mine) {
     const larder = larderOf(camp)
     if (larder.starvingMonths > 0) {
       alerts.push({
         id: `famine-${camp.id}`,
         level: 'danger',
-        text: `Famine : ${mine.length === 1 ? 'la tribu' : nameOf(camp).toLowerCase()} perd des siens chaque mois`,
+        text: `Famine : ${mine.length === 1 ? 'la tribu' : campPhrase(camp)} perd des siens chaque mois`,
         target: at(camp),
       })
       continue
@@ -84,7 +83,7 @@ export function alertsOf(state: GameState): AlertView[] {
       alerts.push({
         id: `vivres-${camp.id}`,
         level: 'danger',
-        text: `${mine.length === 1 ? 'Vivres' : `${nameOf(camp)} : vivres`} pour ${Math.max(0, Math.floor(months))} mois à ce rythme`,
+        text: `${mine.length === 1 ? 'Vivres' : `${capital(campPhrase(camp))} : vivres`} pour ${Math.max(0, Math.floor(months))} mois à ce rythme`,
         target: at(camp),
       })
   }
@@ -113,7 +112,7 @@ export function alertsOf(state: GameState): AlertView[] {
         text:
           mine.length === 1
             ? 'L’hiver approche et les réserves sont maigres'
-            : `L’hiver approche et la réserve de la ${nameOf(hungry).toLowerCase()} est maigre`,
+            : `L’hiver approche et la réserve de ${campPhrase(hungry)} est maigre`,
         target: at(hungry),
       })
   }
@@ -139,7 +138,7 @@ export function alertsOf(state: GameState): AlertView[] {
       text:
         mine.length === 1
           ? 'Réserves pleines : les chasseurs se reposent'
-          : `${nameOf(full)} : réserve pleine, ses chasseurs se reposent`,
+          : `${capital(campPhrase(full))} : réserve pleine, ses chasseurs se reposent`,
       target: at(full),
     })
   else if (spoiled >= ALERT_RULES.spoiledWorth)
@@ -173,7 +172,7 @@ export function alertsOf(state: GameState): AlertView[] {
   // Les bandes : trop grandes, elles cueillent mal ; sur des terres épuisées, elles doivent partir.
   const bands = bandsOf(state)
   for (const band of bands) {
-    const name = bands.length > 1 ? `Bande de ${band.members ?? 0}` : 'La bande'
+    const name = bands.length > 1 ? capital(campPhrase(band)) : 'La bande'
     const efficiency = campEfficiency(band)
     if (efficiency < 1)
       alerts.push({

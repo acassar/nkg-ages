@@ -3,7 +3,7 @@ import type { Camera } from '../camera'
 import { fogToTexels, ownerMask, rivalMask, riverTexels } from '../grids'
 import type { MapRenderer, OverlayState } from '../MapRenderer'
 import { OverlayPainter } from '../overlay'
-import { INK, PAPER, paletteArray, PLAYER_INK, RIVAL_INK } from '../palette'
+import { INK, PAPER, paletteArray, playerInk, RIVAL_INK } from '../palette'
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders'
 
 /** Le joueur dans la grille de propriétaires (voir le moteur). */
@@ -105,7 +105,7 @@ export class WebGlMapRenderer implements MapRenderer {
     gl.uniform3fv(this.uniform('uPalette'), paletteArray())
     gl.uniform3fv(this.uniform('uPaper'), PAPER)
     gl.uniform3fv(this.uniform('uInk'), INK)
-    gl.uniform3fv(this.uniform('uPlayerInk'), PLAYER_INK)
+    gl.uniform3fv(this.uniform('uPlayerInk'), playerInk(overlay.identity?.color))
     gl.uniform3fv(this.uniform('uRivalInk'), RIVAL_INK)
     gl.uniform1f(this.uniform('uRevealAll'), this.options.revealAll ? 1 : 0)
     gl.uniform1i(this.uniform('uFields'), this.filter === 'champs' ? 1 : 0)
