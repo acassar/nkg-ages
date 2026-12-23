@@ -22,6 +22,7 @@
     "bench": "tsx scripts/bench-engine.ts",
     "bench:map": "node e2e/bench-map.mjs",
     "sonde": "tsx scripts/sonde.ts",
+    "plaisir": "tsx scripts/sonde-plaisir.ts",
     "roadmap": "tsx scripts/roadmap.ts"
   },
   "dependencies": {

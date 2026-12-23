@@ -111,6 +111,7 @@ describe('sauvegarde', () => {
     // Comme avant : une seule réserve, tenue par la tribu, et des campements sans vivres.
     data.tribe = { ...data.tribe, food: 90, growth: 0, starvingMonths: 0, lastSpoiled: 1 }
     for (const c of data.camps) delete c.larder
+    data.version = 1
     const old = loadGame(data)
     const camps = old.camps.filter((c) => c.owner === PLAYER)
     expect(camps).toHaveLength(2)
@@ -120,6 +121,7 @@ describe('sauvegarde', () => {
     expect(Object.keys(old.tribe).sort()).toEqual(['materials', 'population'])
     // Un champ de réserve ajouté depuis manque : il repart de zéro.
     const recent = JSON.parse(JSON.stringify(saveGame(g)))
+    recent.version = 1
     delete recent.camps[0].larder.lastMeat
     expect(loadGame(recent).camps[0]!.larder!.lastMeat).toBe(0)
   })
@@ -142,6 +144,7 @@ describe('sauvegarde', () => {
     for (const c of data.camps)
       for (const k of ['members', 'target', 'path', 'plannedFog', 'patience', 'roaming'])
         delete c[k]
+    data.version = 1
     const old = loadGame(data)
     expect([...old.abundance].every((a) => a === 1)).toBe(true)
     expect(old.camps[0]!.members).toBe(old.tribe.population)
@@ -164,6 +167,7 @@ describe('sauvegarde', () => {
     data.clock.tick = 240
     data.inventions.ranks.agriculture = 'C'
     delete data.inventions.entered
+    data.version = 1
     expect(loadGame(data).inventions.entered).toEqual({ paleolithique: 0, neolithique: 240 })
   })
 
@@ -171,6 +175,7 @@ describe('sauvegarde', () => {
     const data = JSON.parse(JSON.stringify(saveGame(busyGame())))
     data.inventions.ranks.bronze = 'B'
     delete data.inventions.ranks.metallurgie
+    data.version = 1
     expect(loadGame(data).inventions.ranks.metallurgie).toBe('E')
     // Sans bronze, rien n'est donné.
     delete data.inventions.ranks.bronze
@@ -186,15 +191,18 @@ describe('sauvegarde', () => {
       { id: 90, kind: 'eclaireur', x: 3, y: 3, target: null, path: [], auto: false },
       { id: 91, kind: 'chasseur', x: 3, y: 3, target: null, path: [], auto: false },
     ]
+    data.version = 1
     const old = loadGame(data)
     expect('units' in old).toBe(false)
     expect(old.tribe.population).toBe(g.tribe.population)
     expect(saveGame(old)).toEqual(saveGame(loadGame(saveGame(g))))
   })
 
-  it('refuse une sauvegarde d’une autre version', () => {
+  it('refuse une sauvegarde d’une version plus récente, ou illisible', () => {
     const data = { ...saveGame(createGame(options)), version: SAVE_VERSION + 1 }
-    expect(() => loadGame(data)).toThrow(/autre version/)
+    expect(() => loadGame(data)).toThrow(/plus récente/)
+    for (const version of [0, 1.5, undefined])
+      expect(() => loadGame({ ...data, version: version as number })).toThrow(/illisible/)
   })
 
   it('code les grilles en plages, aller et retour', () => {
@@ -216,6 +224,7 @@ describe('sauvegarde', () => {
       delete p.zone
     }
     for (const c of data.camps) if (c.owner !== PLAYER) delete c.village
+    data.version = 1
     const loaded = loadGame(data)
     expect(loaded.peoples.length).toBeGreaterThan(0)
     for (const c of loaded.camps.filter((c) => c.owner !== PLAYER)) expect(c.village).toBe(true)
