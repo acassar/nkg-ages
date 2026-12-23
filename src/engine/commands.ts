@@ -1,3 +1,4 @@
+import type { ChoiceId } from './content/choices'
 import type { InventionKind } from './content/inventions'
 import type { Speed } from './core/clock'
 import type { BuyableKind } from './content/relations'
@@ -29,6 +30,8 @@ export type Command =
        */
       replace?: boolean
     }
+  /** Répond à l'événement à choix en attente. */
+  | { type: 'choose'; choice: ChoiceId }
   /** Retire une invention de la file (et celles qui en dépendaient). */
   | { type: 'unqueue'; invention: InventionKind }
   /** Une bande du joueur part vers ce point, avec ses gens. */

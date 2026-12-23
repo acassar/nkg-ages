@@ -103,52 +103,6 @@ describe('événements rares : effets', () => {
     expect(home(g).food).toBeGreaterThan(before - g.tribe.population)
   })
 
-  it('une tempête sur une réserve vide passe inaperçue', () => {
-    const g = createGame(options)
-    g.clock.tick = 5 * 12 + 9
-    // Rien à récolter ni à chasser : la réserve reste vide après le repas du mois.
-    home(g).food = 0
-    g.abundance.fill(0)
-    g.deposits = []
-    g.herds = []
-    forced(g, 'tempete')
-    step(g)
-    expect(g.events.some((e) => e.type === 'rare')).toBe(false)
-  })
-
-  it('maladie : la tribu perd des siens, jamais tous', () => {
-    const g = createGame(options)
-    g.clock.tick = 5 * 12
-    g.tribe.population = 1
-    forced(g, 'maladie')
-    step(g)
-    expect(g.tribe.population).toBeGreaterThanOrEqual(1)
-    const big = createGame(options)
-    big.clock.tick = 5 * 12
-    big.tribe.population = 100
-    forced(big, 'maladie')
-    step(big)
-    expect(big.events.find((e) => e.type === 'rare')).toMatchObject({
-      event: 'maladie',
-      amount: -8,
-    })
-  })
-
-  it('migration : un grand troupeau paraît sur la terre ferme, près du camp', () => {
-    const g = createGame(options)
-    g.clock.tick = 5 * 12 + 2
-    const herds = g.herds.length
-    forced(g, 'migration')
-    step(g)
-    expect(g.herds).toHaveLength(herds + 1)
-    const herd = g.herds.at(-1)!
-    const camp = g.camps[0]!
-    expect(Math.hypot(herd.x - camp.x, herd.y - camp.y)).toBeLessThanOrEqual(
-      EVENT_RULES_GLOBAL.herdDistance.max + 2,
-    )
-    expect(new Set(g.herds.map((h) => h.id)).size).toBe(g.herds.length)
-  })
-
   it('filon : un gisement de rang B au moins affleure sur le territoire', () => {
     const g = createGame(options)
     g.clock.tick = 5 * 12

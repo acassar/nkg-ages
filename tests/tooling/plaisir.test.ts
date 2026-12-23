@@ -74,7 +74,17 @@ describe('ce que vit le joueur', () => {
       { type: 'peopleMet', name: 'Ours' },
       { type: 'raid', name: 'Ours', stolen: 3, saved: 0, killed: 2 },
       { type: 'hunterKilled', animal: 'mammouth' },
-      { type: 'rare', event: 'maladie', amount: -3 },
+      {
+        type: 'chosen',
+        event: 'maladie',
+        choice: 'ecarter',
+        expired: false,
+        food: 0,
+        people: -3,
+        silex: 0,
+        research: 0,
+        herd: 0,
+      },
     ]
     state.camps[0]!.larder!.starvingMonths = 1
     observe(game, state, state.tribe.population + 6)
