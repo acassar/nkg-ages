@@ -44,6 +44,27 @@ describe('écran de départ', () => {
     expect(game.selectedCamp).toBe(game.view!.camps.find((c) => c.mine)!.id)
   })
 
+  it('transmet le nom, la couleur et l’emblème du peuple', async () => {
+    const wrapper = mount(StartScreen)
+    await wrapper.find('input[name=seed]').setValue('niaux')
+    // Un nom est proposé d’emblée, et « Autre » en donne un différent.
+    const name = wrapper.find<HTMLInputElement>('input[name=peopleName]')
+    const first = name.element.value
+    expect(first).not.toBe('')
+    await name.element.parentElement!.querySelector('button')!.click()
+    await flushPromises()
+    expect(name.element.value).not.toBe(first)
+    await name.setValue('Peuple des Ocres')
+    await wrapper.find('input[name=color][value=sapin]').setValue(true)
+    await wrapper.find('input[name=emblem][value=lune]').setValue(true)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    const game = useGameStore()
+    expect(game.view?.identity).toMatchObject({ name: 'Peuple des Ocres', color: '#24573a' })
+    const bar = mount(TopBar)
+    expect(bar.find('[data-testid=people-name]').text()).toBe('Peuple des Ocres')
+  }, 30_000)
+
   it('transmet la taille du monde, le nombre de voisins et les événements rares', async () => {
     const wrapper = mount(StartScreen)
     await wrapper.find('input[name=seed]').setValue('lascaux')
@@ -160,7 +181,7 @@ describe('écran de jeu', () => {
     game.selectCamp(camp.id)
     await flushPromises()
     expect(wrapper.find('[data-testid=camp-selection]').text()).toContain(
-      `Bande de ${camp.members}`,
+      `${camp.name} · ${camp.members} personnes`,
     )
     expect(wrapper.find('[data-testid=band-state]').text()).toContain('terres abondantes')
     // Trop petite pour se scinder : le bouton le dit.

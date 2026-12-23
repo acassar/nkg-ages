@@ -114,7 +114,9 @@ import { RIVER_RULES } from './content/rivers'
 import { EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from './content/events'
 import { pickEvent } from './events/events'
 import { bestRank, rollRank } from './rarity/rarity'
-import { findStarts, type SiteGrids, type StartSite } from './world/starts'
+import { BAND_NAMES, VILLAGE_NAMES } from './content/identity'
+import { identityOf, pickName, type Identity } from './tribe/identity'
+import { findStarts, MIN_LANDMASS, type SiteGrids, type StartSite } from './world/starts'
 import { inBounds, type World } from './world/world'
 
 export interface NewGameOptions {
@@ -142,6 +144,13 @@ export interface NewGameOptions {
    * des commandes, avant chaque mois. Le mode spectateur l'active ; le bench aussi.
    */
   autopilot?: boolean
+  /** Nom, couleur et emblème du peuple du joueur (voir content/identity). */
+  identity?: Partial<Identity>
+  /**
+   * Taille minimale (en cellules) de la masse de terre d'un départ (MIN_LANDMASS par défaut).
+   * 0 : les îlots sont admis, comme dans les parties commencées avant cette règle.
+   */
+  landmass?: number
   /** Nombre de peuples voisins au plus (par défaut PEOPLE_RULES.count ; 0 : la tribu est seule). */
   peoples?: number
 }
@@ -173,6 +182,8 @@ export interface People {
  */
 export interface Camp extends Partial<Mover> {
   id: number
+  /** Nom d'un campement du joueur : « du Renard » (bande) ou « Pierrefeu » (village). */
+  name?: string
   owner: number
   x: number
   y: number
@@ -257,6 +268,8 @@ export interface Outcome {
 
 export interface GameState {
   options: NewGameOptions
+  /** Le peuple du joueur : déduit des options, rien à sauvegarder. */
+  identity: Identity
   world: World
   starts: StartSite[]
   clock: ClockState
@@ -317,7 +330,8 @@ export function createGame(options: NewGameOptions): GameState {
     : (starts[clampIndex(options.startIndex, starts.length)] as StartSite)
 
   const state: GameState = {
-    options,
+    options: { ...options, landmass: options.landmass ?? MIN_LANDMASS },
+    identity: identityOf(options.identity),
     world,
     starts,
     clock: createClock(),
@@ -354,6 +368,7 @@ export function createGame(options: NewGameOptions): GameState {
   const cx = site.x + 0.5
   const cy = site.y + 0.5
   state.camps.push(newBand(state, cx, cy, state.tribe.population, createTribe().food))
+  nameCamps(state)
   refreshBands(state)
   const owner = state.territory.owner
   ensureNearStart(state.deposits, world, owner, PLAYER, site, createRng(`depart:${world.seed}`))
@@ -368,7 +383,13 @@ export function createGame(options: NewGameOptions): GameState {
 /** Installe les peuples voisins sur des sites viables, loin du joueur et les uns des autres. */
 function placePeoples(state: GameState, player: StartSite, count: number): void {
   if (count <= 0) return
-  const sites = findStarts(state.world, createRng(`sites-peuples:${state.world.seed}`), count + 8)
+  const sites = findStarts(
+    state.world,
+    createRng(`sites-peuples:${state.world.seed}`),
+    count + 8,
+    undefined,
+    state.options.landmass,
+  )
   const taken: { x: number; y: number }[] = [player]
   for (const site of sites) {
     if (state.peoples.length >= count) break
@@ -436,10 +457,32 @@ export function huntersOf(state: GameState): number {
   return hunters
 }
 
+/** Ce campement porte-t-il déjà un nom de village (il l'a été, ou l'est) ? */
+function isSettled(camp: Camp): boolean {
+  return camp.village === true || camp.convoy !== undefined
+}
+
+/** Donne à un campement du joueur un nom que les autres ne portent pas. */
+function nameCamp(state: GameState, camp: Camp): void {
+  const taken = new Set(
+    state.camps.filter((c) => c !== camp && c.owner === PLAYER).map((c) => c.name ?? ''),
+  )
+  const names = isSettled(camp) ? VILLAGE_NAMES : BAND_NAMES
+  camp.name = pickName(names, taken, `${state.world.seed}:${camp.id}`)
+}
+
+/** Nomme les campements du joueur qui n'ont pas encore de nom (sauvegardes d'avant les noms). */
+export function nameCamps(state: GameState): void {
+  for (const camp of state.camps)
+    if (camp.owner === PLAYER && camp.name === undefined) nameCamp(state, camp)
+}
+
 /** Une bande du joueur, prête à marcher, avec tant de rations. */
 function newBand(state: GameState, x: number, y: number, members: number, food: number): Camp {
   return {
     id: state.nextId++,
+    // Présent dès la création : tous les campements gardent la même forme (vitesse du moteur).
+    name: undefined,
     owner: PLAYER,
     x,
     y,
@@ -466,6 +509,8 @@ export function bandsOwnedBy(state: GameState, owner: number): Camp[] {
 function peopleBand(state: GameState, owner: number, x: number, y: number, members: number): Camp {
   return {
     id: state.nextId++,
+    // Présent dès la création : tous les campements gardent la même forme (vitesse du moteur).
+    name: undefined,
     owner,
     x,
     y,
@@ -817,7 +862,10 @@ function abandonLands(state: GameState, village: Camp): void {
  * devient la terre du village, d'où il poussera. Un convoi redevient ce qu'il était (cité).
  */
 function settle(state: GameState, site: Camp): void {
+  // Une bande qui se fixe prend un nom de village ; un village en route garde le sien.
+  const founding = !isSettled(site)
   site.village = true
+  if (founding) nameCamp(state, site)
   if (site.convoy === 'city') site.city = true
   delete site.convoy
   site.roaming = false
@@ -927,7 +975,13 @@ function worldWithStarts(options: NewGameOptions): {
     const count = options.randomStart ? 12 : START_CHOICES
     const water = waterFood(world)
     const grids = { food: foodRichness(world, undefined, water), fertility: fertilityOf(world) }
-    const starts = findStarts(world, createRng(`departs:${seed}`), count, grids)
+    const starts = findStarts(
+      world,
+      createRng(`departs:${seed}`),
+      count,
+      grids,
+      options.landmass ?? MIN_LANDMASS,
+    )
     if (starts.length > 0) return { world, starts, water, grids }
   }
   throw new Error(`Aucun départ viable pour la graine « ${options.seed} »`)
@@ -1015,6 +1069,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       const young = newBand(state, band.x + side, band.y, leaving, food)
       young.roaming = band.roaming
       state.camps.push(young)
+      nameCamp(state, young)
       // La nouvelle bande part d'elle-même vers d'autres terres, si elle en connaît : même
       // moins riches, elles valent mieux que celles qu'elle partage avec sa mère.
       const site = migrationSite(state, young, 0)
@@ -1095,6 +1150,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       colonists.roaming = false
       colonists.share = VILLAGE_RULES.colonists
       state.camps.push(colonists)
+      nameCamp(state, colonists)
       refreshBands(state)
       return { ok: true }
     }

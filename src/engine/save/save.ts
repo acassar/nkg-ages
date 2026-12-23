@@ -11,6 +11,7 @@ import {
   refreshFertility,
   refreshYear,
   larderOf,
+  nameCamps,
   syncMembers,
   type Camp,
   type GameState,
@@ -183,7 +184,8 @@ export function saveGame(state: GameState): SaveData {
  */
 export function loadGame(data: SaveData): GameState {
   if (data?.version !== SAVE_VERSION) throw new Error('Sauvegarde d’une autre version du jeu')
-  const state = createGame(data.options)
+  // Une partie d'avant la règle des masses de terre garde ses départs (et ses merveilles).
+  const state = createGame({ ...data.options, landmass: data.options.landmass ?? 0 })
   const size = state.world.width * state.world.height
   if (data.world !== undefined && data.world !== worldPrint(state))
     throw new Error('Sauvegarde d’un monde que cette version du jeu ne génère plus')
@@ -299,6 +301,7 @@ export function loadGame(data: SaveData): GameState {
     larderOf(c).food = people > 0 ? (food * (c.members ?? 0)) / people : food / camps.length
   }
 
+  nameCamps(state)
   state.events = []
   return state
 }

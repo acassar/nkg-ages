@@ -4,6 +4,7 @@ import type {
   DepositView,
   GameView,
   HerdView,
+  IdentityView,
   WonderView,
   WorldSnapshot,
 } from '@/views/types'
@@ -11,6 +12,8 @@ import type { Camera } from './camera'
 
 /** Ce que la carte affiche par-dessus le terrain. */
 export interface OverlayState {
+  /** Encre et emblème du peuple du joueur (absent : le rouge d'origine). */
+  identity?: IdentityView
   deposits: readonly DepositView[]
   wonders: readonly WonderView[]
   herds: readonly HerdView[]

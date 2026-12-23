@@ -158,6 +158,14 @@
       "title": "Jouabilité",
       "features": [
         {
+          "title": "Plus de départ sur une petite île",
+          "status": "done"
+        },
+        {
+          "title": "Nommer son peuple : couleur, emblème, noms des bandes et villages",
+          "status": "done"
+        },
+        {
           "title": "Tempo plus lent, alertes",
           "status": "done"
         },
@@ -323,6 +331,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-23",
+      "text": "É1 : départs hors des petites îles. Plus aucun départ, du joueur ou d'un voisin, sur une masse de moins de 2 000 cellules (3,5 % des départs tombaient sur un îlot sans issue) ; une partie déjà commencée garde son monde tel quel. Nommer son peuple : nom, couleur des frontières et emblème à l'écran de départ ; chaque bande et chaque village porte un nom, sur la carte et dans les alertes"
+    },
     {
       "date": "2026-11-30",
       "text": "É1 : lot D de l'arbre des savoirs terminé. Araire (Âge des métaux, vers -4000, demande l'élevage) : champs +15 à +60 %, les collines se labourent comme la plaine ; l'Antiquité demande de nouveau 4 savoirs des métaux sur 5. Monnaie (Antiquité, après l'écriture) : échanges de silex +20 à +80 %, et l'on achète cuivre et étain aux voisins contre des vivres"

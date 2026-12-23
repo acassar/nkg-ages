@@ -2,6 +2,7 @@
 import { SPEED_VALUES } from '@/client'
 import { useGameStore } from '../stores/game'
 import { useSoundStore } from '../stores/sound'
+import EmblemIcon from './EmblemIcon.vue'
 
 const game = useGameStore()
 const sound = useSoundStore()
@@ -10,6 +11,9 @@ const sound = useSoundStore()
 <template>
   <header v-if="game.view" class="topbar parchment">
     <div class="date">
+      <span class="people" data-testid="people-name" :style="{ color: game.view.identity.color }"
+        ><EmblemIcon :path="game.view.identity.emblem" />{{ game.view.identity.name }}</span
+      >
       <span class="era">{{ game.view.eraName }}</span>
       <span class="day" data-testid="date">vers {{ game.view.dateLabel }}</span>
       <span
@@ -174,6 +178,14 @@ const sound = useSoundStore()
   flex-direction: column;
   line-height: 1.1;
   min-width: 170px;
+}
+.people {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--serif);
+  font-size: 15px;
+  white-space: nowrap;
 }
 .era {
   font-size: 12px;

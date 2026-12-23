@@ -3,7 +3,7 @@ import { BIOME_IDS, type RankLetter } from '@/views/types'
 /** Palette « carte d'explorateur » : encres et lavis d'aquarelle. Couleurs RVB 0..1. */
 export type Rgb = readonly [number, number, number]
 
-const hex = (value: string): Rgb => {
+export const hex = (value: string): Rgb => {
   const n = parseInt(value.slice(1), 16)
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
 }
@@ -65,4 +65,9 @@ export function paletteArray(): Float32Array {
   const out = new Float32Array(10 * 3)
   for (let i = 0; i < 10; i++) out.set(BIOME_COLORS[i] ?? PAPER, i * 3)
   return out
+}
+
+/** L'encre du peuple du joueur, choisie à l'écran de départ (« #rrggbb »). */
+export function playerInk(color: string | undefined): Rgb {
+  return color ? hex(color) : PLAYER_INK
 }

@@ -39,6 +39,8 @@ export type MapFilter = 'aucun' | 'vivres' | 'champs'
 
 export interface CampView {
   id: number
+  /** Nom d'un campement du joueur (« Bande du Renard », « Pierrefeu ») ; null pour un voisin. */
+  name: string | null
   x: number
   y: number
   mine: boolean
@@ -119,7 +121,16 @@ export interface BandView {
   radius: number
 }
 
+/** Le peuple du joueur : son nom, son encre et le tracé de son emblème (carré de 24). */
+export interface IdentityView {
+  name: string
+  /** Couleur « #rrggbb ». */
+  color: string
+  emblem: string
+}
+
 export interface GameView {
+  identity: IdentityView
   tick: number
   speed: Speed
   paused: boolean

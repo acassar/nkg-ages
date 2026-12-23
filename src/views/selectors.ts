@@ -96,8 +96,11 @@ import {
   type Larder,
   type Rect,
   unionRect,
+  EMBLEMS,
+  PEOPLE_COLORS,
 } from '@/engine'
 import { alertsOf } from './alerts'
+import { campPhrase, campTitle } from './names'
 import { cuesOf } from './sounds'
 import {
   BIOME_IDS,
@@ -186,6 +189,11 @@ export function buildGameView(state: GameState, full = false): GameView {
   const { dateLabel, eraName, historyGap } = historyView(state, state.clock.tick)
   const whole: Rect = { x: 0, y: 0, w: state.world.width, h: state.world.height }
   return {
+    identity: {
+      name: state.identity.name,
+      color: PEOPLE_COLORS[state.identity.color].hex,
+      emblem: EMBLEMS[state.identity.emblem].path,
+    },
     tick: state.clock.tick,
     speed: state.clock.speed,
     paused: state.clock.paused,
@@ -197,6 +205,10 @@ export function buildGameView(state: GameState, full = false): GameView {
       .filter((c) => c.owner === PLAYER || known(state, c.x, c.y))
       .map((c) => ({
         id: c.id,
+        name:
+          c.owner === PLAYER
+            ? campTitle(c, state.inventions.ranks.agriculture !== undefined)
+            : null,
         x: c.x,
         y: c.y,
         mine: c.owner === PLAYER,
@@ -335,17 +347,17 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'bandGaveUp':
       return 'La bande s’arrête : aucun chemin connu assez court ne mène à sa destination.'
     case 'relocated':
-      return event.city
-        ? 'La cité s’est réinstallée sur son nouveau site : ses terres vont repousser.'
-        : 'Le village s’est réinstallé sur son nouveau site : ses terres vont repousser.'
+      return `${nameIn(state, event.campId) ?? (event.city ? 'La cité' : 'Le village')} s’est ${event.city ? 'réinstallée' : 'réinstallé'} sur son nouveau site : ses terres vont repousser.`
     case 'victory':
       return `Victoire : la tribu a atteint l'objectif du ${FIRST_ERA.name.toLowerCase()}.`
     case 'defeat':
       return 'Défaite : la tribu a disparu.'
-    case 'famine':
-      return state.camps.filter((c) => c.owner === PLAYER).length > 1
-        ? 'Famine : la réserve d’une de vos bandes est vide, elle perd des siens chaque mois.'
+    case 'famine': {
+      const camp = state.camps.find((c) => c.id === event.campId)
+      return camp && state.camps.filter((c) => c.owner === PLAYER).length > 1
+        ? `Famine : la réserve de ${campPhrase(camp)} est vide, les siens meurent chaque mois.`
         : 'Famine : les réserves sont vides, la tribu perd des siens chaque mois.'
+    }
     case 'eraReached': {
       const era = ERAS.find((e) => e.id === event.era)!
       return `Nouvelle ère : la tribu entre ${eraWith(era, 'dans')}, de nouveaux savoirs s’ouvrent.`
@@ -393,8 +405,13 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'hunterKilled':
       return `Chasse : un chasseur de la bande est mort face aux ${ANIMAL_RULES[event.animal].name.toLowerCase()}.`
     case 'herdTamed':
-      return `Élevage : un village apprivoise un troupeau de ${ANIMAL_RULES[event.animal].name.toLowerCase()}, qui paîtra autour de lui.`
+      return `Élevage : ${nameIn(state, event.campId) ?? 'un village'} apprivoise un troupeau de ${ANIMAL_RULES[event.animal].name.toLowerCase()}, qui paîtra autour de lui.`
   }
+}
+
+/** Le nom d'un campement du joueur, s'il existe encore. */
+function nameIn(state: GameState, campId: number): string | null {
+  return state.camps.find((c) => c.id === campId)?.name ?? null
 }
 
 /** Rédige un événement rare : son nom, son rang de rareté, puis ce qu'il change. */
