@@ -66,6 +66,7 @@ function loop(now: number) {
   if ((dirty || props.benchmark) && renderer && game.view) {
     const t0 = performance.now()
     renderer.render(camera, {
+      identity: game.view.identity,
       deposits: game.view.deposits,
       wonders: game.view.wonders,
       herds: game.view.herds,

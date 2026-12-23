@@ -44,7 +44,7 @@ describe('alertes', () => {
     const alert = alertsOf(state).find((a) => a.id.startsWith('famine'))
     expect(alert).toMatchObject({
       id: `famine-${second.id}`,
-      text: 'Famine : bande de 10 perd des siens chaque mois',
+      text: `Famine : la bande ${second.name} perd des siens chaque mois`,
       target: { x: second.x, y: second.y },
     })
     expect(ids(state)).not.toContain(`famine-${first.id}`)
