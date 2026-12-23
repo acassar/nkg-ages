@@ -91,6 +91,7 @@ import {
   Visibility,
   type GameEvent,
   type Camp,
+  type CampRef,
   type GameState,
   type InventionKind,
   type Larder,
@@ -99,8 +100,8 @@ import {
   EMBLEMS,
   PEOPLE_COLORS,
 } from '@/engine'
-import { alertsOf } from './alerts'
-import { campPhrase, campTitle } from './names'
+import { alertsOf, idleReason } from './alerts'
+import { campTitle } from './names'
 import { cuesOf } from './sounds'
 import {
   BIOME_IDS,
@@ -111,6 +112,8 @@ import {
   type InventionView,
   type TreeView,
   type SeasonView,
+  type JournalCategory,
+  type JournalEntryView,
   type GameView,
   type GridPatch,
   type TribeView,
@@ -222,6 +225,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         colonists: colonistsOf(state, c),
         relocation: relocationOf(state, c),
         larder: larderView(state, c),
+        idle: idleReason(state, c)?.text ?? null,
       })),
     fog: patchOf(fogOf(state), state.world.width, full ? whole : state.fog.dirty),
     territory: territoryPatch(
@@ -230,6 +234,8 @@ export function buildGameView(state: GameState, full = false): GameView {
     ),
     abundance: abundancePatch(state, full ? whole : state.abundanceDirty),
     notices: state.events.map((e) => noticeOf(state, e)),
+    journal: journalViews(state, full ? state.journal : state.fresh),
+    journalFull: full,
     cues: cuesOf(state.events),
     tribe: tribeView(state),
     deposits: depositViews(state),
@@ -341,23 +347,61 @@ function roundGap(gap: number): number {
   return Math.round(gap / HISTORY_GAP_STEP) * HISTORY_GAP_STEP
 }
 
+/** Lignes du journal, datées et rédigées. */
+function journalViews(state: GameState, entries: GameState['journal']): JournalEntryView[] {
+  return entries.map((entry) => ({
+    id: entry.id,
+    date: `${SEASON_RULES[seasonOf(dateOfTick(entry.tick, startYear()).month)].name.toLowerCase()}, ${historyView(state, entry.tick).dateLabel}`,
+    category: categoryOf(entry.event),
+    kind: entry.event.type,
+    text: noticeOf(state, entry.event),
+    target: entry.at ? { ...entry.at } : null,
+  }))
+}
+
+function categoryOf(event: GameEvent): JournalCategory {
+  switch (event.type) {
+    case 'famine':
+    case 'raid':
+    case 'hunterKilled':
+    case 'bandGaveUp':
+    case 'defeat':
+      return 'danger'
+    case 'rare':
+      return EVENT_RULES[event.event].harmful ? 'danger' : 'monde'
+    case 'invented':
+    case 'discovered':
+    case 'eraReached':
+      return 'savoir'
+    case 'peopleMet':
+    case 'peopleGone':
+    case 'year':
+    case 'winter':
+      return 'monde'
+    case 'relocated':
+    case 'herdTamed':
+    case 'achievement':
+    case 'victory':
+    case 'meatLost':
+      return 'tribu'
+  }
+}
+
 /** Rédige un événement du moteur pour le joueur. */
 function noticeOf(state: GameState, event: GameEvent): string {
   switch (event.type) {
     case 'bandGaveUp':
       return 'La bande s’arrête : aucun chemin connu assez court ne mène à sa destination.'
     case 'relocated':
-      return `${nameIn(state, event.campId) ?? (event.city ? 'La cité' : 'Le village')} s’est ${event.city ? 'réinstallée' : 'réinstallé'} sur son nouveau site : ses terres vont repousser.`
+      return `${event.camp?.name ?? (event.city ? 'La cité' : 'Le village')} s’est ${event.city ? 'réinstallée' : 'réinstallé'} sur son nouveau site : ses terres vont repousser.`
     case 'victory':
       return `Victoire : la tribu a atteint l'objectif du ${FIRST_ERA.name.toLowerCase()}.`
     case 'defeat':
       return 'Défaite : la tribu a disparu.'
-    case 'famine': {
-      const camp = state.camps.find((c) => c.id === event.campId)
-      return camp && state.camps.filter((c) => c.owner === PLAYER).length > 1
-        ? `Famine : la réserve de ${campPhrase(camp)} est vide, les siens meurent chaque mois.`
+    case 'famine':
+      return event.several
+        ? `Famine : la réserve de ${campIn(event.camp) ?? 'l’une de vos bandes'} est vide, les siens meurent chaque mois.`
         : 'Famine : les réserves sont vides, la tribu perd des siens chaque mois.'
-    }
     case 'eraReached': {
       const era = ERAS.find((e) => e.id === event.era)!
       return `Nouvelle ère : la tribu entre ${eraWith(era, 'dans')}, de nouveaux savoirs s’ouvrent.`
@@ -373,8 +417,7 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'invented': {
       const rules = INVENTION_RULES[event.invention]
       const stat = statAt(rules.range, event.rank)
-      const best = state.inventions.ranks[event.invention]
-      const kept = best && best !== event.rank ? ` (le rang ${best} obtenu avant est gardé)` : ''
+      const kept = event.kept ? ` (le rang ${event.kept} obtenu avant est gardé)` : ''
       return `Invention : ${rules.name} de rang ${event.rank}, ${rules.stat.toLowerCase()} ${formatStat(stat, rules.unit)}${kept}.`
     }
     case 'rare':
@@ -405,13 +448,14 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'hunterKilled':
       return `Chasse : un chasseur de la bande est mort face aux ${ANIMAL_RULES[event.animal].name.toLowerCase()}.`
     case 'herdTamed':
-      return `Élevage : ${nameIn(state, event.campId) ?? 'un village'} apprivoise un troupeau de ${ANIMAL_RULES[event.animal].name.toLowerCase()}, qui paîtra autour de lui.`
+      return `Élevage : ${event.camp?.name ?? 'un village'} apprivoise un troupeau de ${ANIMAL_RULES[event.animal].name.toLowerCase()}, qui paîtra autour de lui.`
   }
 }
 
-/** Le nom d'un campement du joueur, s'il existe encore. */
-function nameIn(state: GameState, campId: number): string | null {
-  return state.camps.find((c) => c.id === campId)?.name ?? null
+/** « Pierrefeu » ou « la bande du Renard » ; null pour un événement d'avant les noms. */
+function campIn(camp: CampRef | undefined): string | null {
+  if (!camp) return null
+  return camp.village ? camp.name : `la bande ${camp.name}`
 }
 
 /** Rédige un événement rare : son nom, son rang de rareté, puis ce qu'il change. */

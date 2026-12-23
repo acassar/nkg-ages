@@ -243,15 +243,15 @@
         },
         {
           "title": "Pictogrammes plus grands, une couleur par ressource",
-          "status": "todo"
+          "status": "done"
         },
         {
           "title": "Rareté en étoiles (bronze, argent, or, violette)",
-          "status": "todo"
+          "status": "done"
         },
         {
-          "title": "Filtres de carte : ressources et autres informations",
-          "status": "doing"
+          "title": "Carte sans filtres : les moissons se montrent quand on cherche où s’installer",
+          "status": "done"
         },
         {
           "title": "Arbre des savoirs : ères, branches, file de 3",
@@ -291,7 +291,11 @@
         },
         {
           "title": "Historique des informations : journal daté, clic pour revoir le lieu",
-          "status": "todo"
+          "status": "done"
+        },
+        {
+          "title": "Pause automatique, camps en attente signalés, Tab d’un camp à l’autre",
+          "status": "done"
         },
         {
           "title": "Sons des événements importants, réglage du volume",
@@ -334,6 +338,10 @@
     {
       "date": "2026-12-23",
       "text": "É1 : départs hors des petites îles. Plus aucun départ, du joueur ou d'un voisin, sur une masse de moins de 2 000 cellules (3,5 % des départs tombaient sur un îlot sans issue) ; une partie déjà commencée garde son monde tel quel. Nommer son peuple : nom, couleur des frontières et emblème à l'écran de départ ; chaque bande et chaque village porte un nom, sur la carte et dans les alertes"
+    },
+    {
+      "date": "2026-12-23",
+      "text": "Jeu : on suit ce qui se passe. Journal daté (touche J), filtrable, un clic montre le lieu ; plusieurs messages à la fois ; pause automatique au choix (raid, famine, savoir trouvé, file vide) ; les colons à l’arrêt sont signalés ; Tab passe d’un camp à l’autre, I au camp qui attend ; pictogrammes plus grands à la couleur de la ressource, rareté en étoiles ; plus de filtre de carte, les moissons se montrent quand des colons cherchent leur site"
     },
     {
       "date": "2026-11-30",

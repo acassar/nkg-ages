@@ -5,11 +5,13 @@ import {
   campEfficiency,
   cannotStart,
   campCapacity,
+  cannotBuildVillage,
   INVENTION_KINDS,
   larderOf,
   PLAYER,
   RELATION_RULES,
   seasonOf,
+  type Camp,
   type GameState,
 } from '@/engine'
 import { campPhrase } from './names'
@@ -26,6 +28,27 @@ export const ALERT_RULES = {
 } as const
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/**
+ * Pourquoi un campement du joueur attend un ordre, ou null s'il a de quoi faire. Une bande qui
+ * cueille sur de bonnes terres travaille : elle n'est pas désœuvrée.
+ */
+export function idleReason(
+  state: GameState,
+  camp: Camp,
+): { kind: 'convoi' | 'colons' | 'terres'; text: string } | null {
+  if (camp.owner !== PLAYER || camp.village || camp.target) return null
+  if (camp.convoy)
+    return { kind: 'convoi', text: 'Village en route à l’arrêt : menez-le à son nouveau site' }
+  if (cannotBuildVillage(state, camp.id) === null)
+    return {
+      kind: 'colons',
+      text: 'Colons à l’arrêt : fondez un village ici, ou menez-les plus loin',
+    }
+  if (!camp.roaming && bandAbundance(state, camp) < BAND_RULES.exhausted)
+    return { kind: 'terres', text: 'Terres épuisées : déplacez la bande' }
+  return null
+}
 
 /**
  * Ce qui demande l'attention du joueur maintenant, du plus grave au plus anodin.
@@ -125,6 +148,26 @@ export function alertsOf(state: GameState): AlertView[] {
       text: `${Math.round(spoiled)} rations gâtées le mois dernier`,
       target: null,
     })
+
+  // Des colons ou un village en route qui attendent un ordre : le temps passe pour rien.
+  // Une seule ligne pour tous les colons ; la touche I les passe en revue.
+  // (Les terres épuisées ont leur propre alerte, plus bas.)
+  for (const kind of ['convoi', 'colons'] as const) {
+    const waiting = mine.filter((c) => idleReason(state, c)?.kind === kind)
+    const first = waiting[0]
+    if (!first) continue
+    alerts.push({
+      id: `attente-${kind}`,
+      level: 'warning',
+      text:
+        waiting.length === 1
+          ? idleReason(state, first)!.text
+          : kind === 'colons'
+            ? `${waiting.length} bandes de colons à l’arrêt (touche I pour les passer en revue)`
+            : `${waiting.length} villages en route à l’arrêt (touche I pour les passer en revue)`,
+      target: at(first),
+    })
+  }
 
   // Les bandes : trop grandes, elles cueillent mal ; sur des terres épuisées, elles doivent partir.
   const bands = bandsOf(state)

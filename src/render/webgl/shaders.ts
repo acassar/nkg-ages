@@ -21,9 +21,8 @@ uniform sampler2D uFog;
 uniform sampler2D uTerritory;
 uniform sampler2D uRivals;
 uniform sampler2D uAbundance;
-uniform sampler2D uFood;    // vivres d'une cellule intacte (filtre « vivres »)
-uniform sampler2D uCrops;   // moisson d'un champ (filtre « champs »)
-uniform int uFilter;        // 0 : terrain seul, 1 : vivres, 2 : champs
+uniform sampler2D uCrops;   // moisson d'un champ
+uniform bool uFields;       // lavis des moissons, quand on cherche où s'installer
 uniform vec3 uPalette[10];
 uniform vec3 uPaper;
 uniform vec3 uInk;
@@ -148,12 +147,10 @@ void main() {
   vec3 c = mix(paper, sepia, seen);
   c = mix(c, color, visible);
 
-  // Filtre de rendement, sur les terres déjà vues : un lavis du papier pâle (rien) au vert
-  // profond (riche), comme les cartes thématiques. Les vivres comptent l'usure des terres.
-  if (uFilter > 0) {
-    float v = uFilter == 1
-      ? texture(uFood, wp / uWorld).r * texture(uAbundance, wp / uWorld).r
-      : texture(uCrops, wp / uWorld).r;
+  // Lavis des moissons, sur les terres déjà vues : du papier pâle (rien) au vert profond
+  // (riche), comme les cartes thématiques.
+  if (uFields) {
+    float v = texture(uCrops, wp / uWorld).r;
     vec3 ramp = mix(vec3(0.96, 0.92, 0.80), vec3(0.85, 0.78, 0.35), smoothstep(0.0, 0.35, v));
     ramp = mix(ramp, vec3(0.42, 0.62, 0.25), smoothstep(0.3, 0.65, v));
     ramp = mix(ramp, vec3(0.10, 0.36, 0.20), smoothstep(0.6, 1.0, v));

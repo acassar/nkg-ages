@@ -40,6 +40,38 @@ export const RANK_COLORS: Readonly<Record<RankLetter, Rgb>> = {
   S: hex('#e3b31b'),
 }
 
+/** Une couleur par ressource : avec le pictogramme, elle dit ce que c'est. */
+export const RESOURCE_COLORS: Readonly<Record<string, Rgb>> = {
+  baies: hex('#9c2f52'),
+  poisson: hex('#2b6b93'),
+  silex: hex('#55524d'),
+  cuivre: hex('#b4571f'),
+  etain: hex('#b9c6cc'),
+}
+
+/** Couleur d'une ressource inconnue : on ne la perd jamais de vue. */
+export const FALLBACK_RESOURCE_COLOR = hex('#6b5a43')
+
+const BRONZE = hex('#b4713c')
+const SILVER = hex('#dfe3e6')
+const GOLD = hex('#f2c230')
+const VIOLET = hex('#a45ee5')
+
+/**
+ * La rareté en étoiles au-dessus d'un gisement : leur métal puis leur nombre montent avec le
+ * rang, de l'étoile de bronze (E) aux trois étoiles violettes qui brillent (S).
+ */
+export const RARITY_STARS: Readonly<
+  Record<RankLetter, { count: number; color: Rgb; glow?: boolean }>
+> = {
+  E: { count: 1, color: BRONZE },
+  D: { count: 2, color: BRONZE },
+  C: { count: 2, color: SILVER },
+  B: { count: 3, color: SILVER },
+  A: { count: 3, color: GOLD },
+  S: { count: 3, color: VIOLET, glow: true },
+}
+
 /** Luminance relative (WCAG) d'une couleur. */
 export function luminance([r, g, b]: Rgb): number {
   const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)

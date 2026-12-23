@@ -10,15 +10,7 @@ import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders'
 const PLAYER_OWNER = 1
 
 type TextureName =
-  | 'uElevation'
-  | 'uBiome'
-  | 'uRiver'
-  | 'uFog'
-  | 'uTerritory'
-  | 'uRivals'
-  | 'uAbundance'
-  | 'uFood'
-  | 'uCrops'
+  'uElevation' | 'uBiome' | 'uRiver' | 'uFog' | 'uTerritory' | 'uRivals' | 'uAbundance' | 'uCrops'
 
 const TEXTURES: readonly TextureName[] = [
   'uElevation',
@@ -28,12 +20,10 @@ const TEXTURES: readonly TextureName[] = [
   'uTerritory',
   'uRivals',
   'uAbundance',
-  'uFood',
   'uCrops',
 ]
 
 /** Numéro de chaque filtre dans le shader. */
-const FILTERS: Record<MapFilter, number> = { aucun: 0, vivres: 1, champs: 2 }
 
 /**
  * Rendu WebGL2 sans bibliothèque : un seul triangle plein écran, le shader fait tout.
@@ -80,7 +70,6 @@ export class WebGlMapRenderer implements MapRenderer {
     this.upload('uRivals', world.width, world.height, empty, true)
     // Terres intactes au départ : la vue n'envoie ensuite que ce que les bandes ont usé.
     this.upload('uAbundance', world.width, world.height, empty.fill(255), true)
-    this.upload('uFood', world.width, world.height, world.food, true)
     this.upload('uCrops', world.width, world.height, world.crops, true)
   }
 
@@ -119,7 +108,7 @@ export class WebGlMapRenderer implements MapRenderer {
     gl.uniform3fv(this.uniform('uPlayerInk'), playerInk(overlay.identity?.color))
     gl.uniform3fv(this.uniform('uRivalInk'), RIVAL_INK)
     gl.uniform1f(this.uniform('uRevealAll'), this.options.revealAll ? 1 : 0)
-    gl.uniform1i(this.uniform('uFilter'), FILTERS[this.filter])
+    gl.uniform1i(this.uniform('uFields'), this.filter === 'champs' ? 1 : 0)
     TEXTURES.forEach((name, unit) => {
       gl.activeTexture(gl.TEXTURE0 + unit)
       gl.bindTexture(gl.TEXTURE_2D, this.textures.get(name) ?? null)

@@ -34,8 +34,8 @@ export interface WorldSnapshot {
   yieldScale: { food: number; crops: number }
 }
 
-/** Filtre de carte : le terrain seul, ou ses rendements en vivres ou en moisson. */
-export type MapFilter = 'aucun' | 'vivres' | 'champs'
+/** Lavis de la carte : le terrain seul, ou les moissons (quand on cherche où s'installer). */
+export type MapFilter = 'aucun' | 'champs'
 
 export interface CampView {
   id: number
@@ -65,6 +65,8 @@ export interface CampView {
   relocation: RelocationView | null
   /** Réserve du campement du joueur (chacun vit de la sienne) ; null pour un voisin. */
   larder: LarderView | null
+  /** Campement du joueur qui attend un ordre, et pourquoi ; null s'il a de quoi faire. */
+  idle: string | null
 }
 
 export interface LarderView {
@@ -159,6 +161,12 @@ export interface GameView {
   abundance: GridPatch | null
   /** Messages pour le joueur, nés depuis la vue précédente (déjà rédigés). */
   notices: string[]
+  /**
+   * Lignes du journal nées depuis la vue précédente ; toutes dans la première vue d'une partie
+   * (ou d'une reprise). `journalFull` distingue les deux.
+   */
+  journal: JournalEntryView[]
+  journalFull: boolean
   /** Sons des événements nés depuis la vue précédente (sans doublon). */
   cues: SoundCue[]
   tribe: TribeView
@@ -183,6 +191,21 @@ export interface GameView {
   peoples: PeopleView[]
   /** Fin de partie, ou null tant qu'elle dure. */
   outcome: OutcomeView | null
+}
+
+/** Famille d'une ligne du journal, pour la filtrer. */
+export type JournalCategory = 'danger' | 'savoir' | 'tribu' | 'monde'
+
+export interface JournalEntryView {
+  id: number
+  /** « automne, 11 950 av. J.-C. » */
+  date: string
+  category: JournalCategory
+  /** Nature de l'événement (« raid », « famine », « invented »…), pour la pause automatique. */
+  kind: string
+  text: string
+  /** Lieu à revoir d'un clic, ou null. */
+  target: { x: number; y: number } | null
 }
 
 export interface SeasonView {

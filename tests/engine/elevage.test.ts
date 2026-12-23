@@ -182,7 +182,12 @@ describe('élevage', () => {
     ]
     step(g)
     expect(g.herds.map((h) => h.tamedBy)).toEqual([undefined, village.id, undefined])
-    expect(g.events).toContainEqual({ type: 'herdTamed', campId: village.id, animal: 'cerf' })
+    expect(g.events).toContainEqual({
+      type: 'herdTamed',
+      campId: village.id,
+      animal: 'cerf',
+      camp: { name: village.name, village: true },
+    })
   })
 
   it('une bande n’apprivoise pas, et ne chasse pas le troupeau d’un village', () => {
@@ -269,7 +274,8 @@ describe('élevage', () => {
           }
         },
       ),
-      { numRuns: 40 },
+      // Le départ qui sortait du disque quand les buts se tiraient dans un carré.
+      { numRuns: 40, examples: [[14.315665010121515, 5.000000000000006, 989646]] },
     )
   })
 

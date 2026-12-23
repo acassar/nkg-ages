@@ -14,6 +14,7 @@ import { loadGame, saveGame } from '@/engine/save/save'
 import { PLAYER } from '@/engine/territory/territory'
 import { identityOf, pickName } from '@/engine/tribe/identity'
 import { buildGameView } from '@/views/selectors'
+import { emit } from '@/engine/game'
 
 const options = { seed: 'noms', randomStart: false, width: 192, height: 96 }
 
@@ -111,6 +112,17 @@ describe('noms des bandes et des villages', () => {
     applyCommand(g, { type: 'buildVillage', campId: camp.id })
     expect(camp.village).toBe(true)
     expect(camp.name).toBe(name)
+  })
+
+  it('le journal garde le nom qu’avait la bande quand la chose est arrivée', () => {
+    const g = createGame(options)
+    split(g)
+    const second = mine(g)[1]
+    const name = second!.name!
+    emit(g, { type: 'famine', campId: second!.id, several: true }, second!)
+    second!.name = 'Autre'
+    const line = buildGameView(g, true).journal.find((e) => e.text.startsWith('Famine'))
+    expect(line?.text).toContain(`la bande ${name} est vide`)
   })
 
   it('se retrouvent après sauvegarde ; une sauvegarde d’avant les noms en reçoit', () => {

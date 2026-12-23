@@ -118,6 +118,7 @@ export {
 } from './game'
 export type {
   GameState,
+  CampRef,
   GameEvent,
   NewGameOptions,
   Camp,

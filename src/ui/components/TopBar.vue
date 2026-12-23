@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { SPEED_VALUES } from '@/client'
 import { useGameStore } from '../stores/game'
 import { useSoundStore } from '../stores/sound'
@@ -6,6 +7,10 @@ import EmblemIcon from './EmblemIcon.vue'
 
 const game = useGameStore()
 const sound = useSoundStore()
+/** Dangers inscrits au journal depuis sa dernière lecture. */
+const unread = computed(
+  () => game.journal.filter((e) => e.id > game.journalRead && e.category === 'danger').length,
+)
 </script>
 
 <template>
@@ -147,11 +152,34 @@ const sound = useSoundStore()
         @input="sound.setVolume(Number(($event.target as HTMLInputElement).value) / 100)"
       />
     </div>
+    <button
+      class="ink-button journal-button"
+      :class="{ on: game.journalOpen }"
+      :aria-pressed="game.journalOpen"
+      data-testid="open-journal"
+      title="Journal de la partie (J)"
+      @click="game.toggleJournal()"
+    >
+      Journal<span v-if="unread" class="unread" data-testid="journal-unread">{{ unread }}</span>
+    </button>
     <button class="ink-button quit" @click="game.quit()">Menu</button>
   </header>
 </template>
 
 <style scoped>
+.journal-button {
+  white-space: nowrap;
+}
+.unread {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 5px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--ink-red);
+  color: var(--paper);
+  font-size: 11px;
+}
 .sound {
   display: flex;
   align-items: center;
