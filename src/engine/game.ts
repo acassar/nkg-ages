@@ -113,6 +113,7 @@ import { RICHNESS_RULES } from './content/richness'
 import { RIVER_RULES } from './content/rivers'
 import { EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from './content/events'
 import { pickEvent } from './events/events'
+import { record, type JournalEntry } from './journal/journal'
 import { bestRank, rollRank } from './rarity/rarity'
 import { findStarts, type SiteGrids, type StartSite } from './world/starts'
 import { inBounds, type World } from './world/world'
@@ -209,13 +210,14 @@ export type PlayerTribe = Pick<TribeState, 'population' | 'materials'>
 /** Ce qui est arrivé pendant les ticks, pour prévenir le joueur ; vidé à chaque envoi. */
 export type GameEvent =
   /** La réserve d'un campement est vide : il commence à perdre des siens. */
-  | { type: 'famine'; campId: number }
+  | { type: 'famine'; campId: number; several?: boolean }
   /** Un chasseur d'un campement est mort à la chasse. */
   | { type: 'hunterKilled'; animal: AnimalKind }
   /** Un village a apprivoisé un troupeau (élevage). */
   | { type: 'herdTamed'; campId: number; animal: AnimalKind }
   /** Une invention est achevée, avec le rang tiré (le meilleur rang est gardé). */
-  | { type: 'invented'; invention: InventionKind; rank: Rank }
+  /** `kept` : un rang meilleur, obtenu avant, reste en service. */
+  | { type: 'invented'; invention: InventionKind; rank: Rank; kept?: Rank }
   /** Un savoir secret se révèle, par la pratique de la tribu ou par la rumeur. */
   | { type: 'discovered'; invention: InventionKind; way: DiscoveryWay }
   /** La tribu entre dans une ère en faisant son savoir clé. */
@@ -303,6 +305,27 @@ export interface GameState {
   outcome: Outcome | null
   nextId: number
   events: GameEvent[]
+  /** Ce qui est arrivé depuis le début (sauvegardé), et les entrées nées depuis le dernier envoi. */
+  journal: JournalEntry<GameEvent>[]
+  fresh: JournalEntry<GameEvent>[]
+}
+
+/** Des nouvelles trop fréquentes pour mériter une ligne au journal : elles ne font que passer. */
+const PASSING: ReadonlySet<GameEvent['type']> = new Set(['winter', 'meatLost'])
+
+/** Annonce un événement et l'inscrit au journal, avec le lieu à revoir s'il y en a un. */
+export function emit(
+  state: GameState,
+  event: GameEvent,
+  at: { x: number; y: number } | null = null,
+): void {
+  state.events.push(event)
+  if (!PASSING.has(event.type)) state.fresh.push(record(state.journal, state.clock.tick, event, at))
+}
+
+/** Lieu du premier campement d'un propriétaire, pour situer une nouvelle qui le concerne. */
+function campOf(state: GameState, owner: number): Camp | null {
+  return state.camps.find((c) => c.owner === owner) ?? null
 }
 
 /** Nombre de départs proposés quand le placement n'est pas aléatoire. */
@@ -351,6 +374,8 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     outcome: null,
     nextId: 1,
     events: [],
+    journal: [],
+    fresh: [],
   }
   const cx = site.x + 0.5
   const cy = site.y + 0.5
@@ -1083,7 +1108,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       const site = villageSite(state, command.campId)!
       // Un village en route a déjà payé sa réinstallation.
       if (!site.convoy) larderOf(site).food -= VILLAGE_RULES.foodCost
-      else state.events.push({ type: 'relocated', campId: site.id, city: site.convoy === 'city' })
+      else emit(state, { type: 'relocated', campId: site.id, city: site.convoy === 'city' }, site)
       settle(state, site)
       return { ok: true }
     }
@@ -1195,7 +1220,7 @@ function marchBands(state: GameState, pace: number): boolean {
   for (const convoy of arrived) {
     if (cannotSettle(state, convoy)) continue
     if (moved) refreshBands(state)
-    state.events.push({ type: 'relocated', campId: convoy.id, city: convoy.convoy === 'city' })
+    emit(state, { type: 'relocated', campId: convoy.id, city: convoy.convoy === 'city' }, convoy)
     settle(state, convoy)
   }
   return moved
@@ -1230,7 +1255,7 @@ function replanBand(state: GameState, band: Camp): void {
       riverCrossCost(state),
     )
   if (!route) {
-    state.events.push({ type: 'bandGaveUp', campId: band.id })
+    emit(state, { type: 'bandGaveUp', campId: band.id }, band)
     stopMover(band as Mover)
     return
   }
@@ -1293,7 +1318,7 @@ function month(state: GameState): void {
   state.inventions.walked = 0
   // La pratique (ou, à défaut, la rumeur) révèle les savoirs encore secrets.
   for (const { kind, way } of tickDiscoveries(state.inventions))
-    state.events.push({ type: 'discovered', invention: kind, way })
+    emit(state, { type: 'discovered', invention: kind, way })
   advanceByPractice(state.inventions)
   const invented = tickInventions(
     state.inventions,
@@ -1303,12 +1328,18 @@ function month(state: GameState): void {
     (kind) => inventionDice(state, kind).dice,
   )
   if (invented) {
-    state.events.push({ type: 'invented', invention: invented.kind, rank: invented.rank })
+    const best = state.inventions.ranks[invented.kind]
+    emit(state, {
+      type: 'invented',
+      invention: invented.kind,
+      rank: invented.rank,
+      ...(best && best !== invented.rank ? { kept: best } : {}),
+    })
     const rules = INVENTION_RULES[invented.kind]
     // Premier savoir clé d'une ère : la tribu y entre.
     if (rules.key && state.inventions.attempts[invented.kind] === 1) {
       state.inventions.entered[rules.era] ??= state.clock.tick
-      state.events.push({ type: 'eraReached', era: rules.era })
+      emit(state, { type: 'eraReached', era: rules.era })
     }
     if (invented.kind === 'irrigation' || invented.kind === 'araire') refreshFertility(state)
   }
@@ -1336,6 +1367,7 @@ export function clearDirty(state: GameState): void {
   state.territory.dirty = null
   state.abundanceDirty = null
   state.events = []
+  state.fresh = []
 }
 
 export function startYear(): number {
@@ -1383,11 +1415,10 @@ function harvest(state: GameState): void {
   const month = state.clock.tick % 12
   const amplitude = climateOf(state)
   if (seasonStarting(month) === 'hiver')
-    state.events.push({ type: 'winter', yieldFactor: seasonalYield(month, amplitude) })
+    emit(state, { type: 'winter', yieldFactor: seasonalYield(month, amplitude) })
   if (month === 0) {
     const year = tribeYear(state)
-    if (Math.abs(year - 1) >= YEAR_RULES.noticeAt)
-      state.events.push({ type: 'year', yieldFactor: year })
+    if (Math.abs(year - 1) >= YEAR_RULES.noticeAt) emit(state, { type: 'year', yieldFactor: year })
   }
   // Les terres cueillies sont celles du joueur, épuisées ou non : une bande qui reste
   // sur place voit sa cueillette fondre, et doit migrer. Chaque cellule nourrit le
@@ -1441,7 +1472,7 @@ function harvest(state: GameState): void {
     const hunters = hunt(state, camp, available, bonus)
     const group: Group = { ...larder, population: camp.members ?? 0 }
     if (tickTribe(group, available, bonus, hunters, larder.lastMeat + crops) === 'famineStarts')
-      state.events.push({ type: 'famine', campId: camp.id })
+      emit(state, { type: 'famine', campId: camp.id, several: camps.length > 1 }, camp)
     // Part de ce qu'offraient ses terres qui a été cueillie : c'est elle qui les épuise.
     // Les terres d'un village ne s'usent pas : elles repoussent, comme les autres.
     const gathered = group.lastProduction / (1 + bonus.gather)
@@ -1706,7 +1737,7 @@ export function raid(state: GameState, people: People): void {
     loseMember(state, camp)
   }
   shiftRelation(people, RELATION_RULES.raidRelief)
-  state.events.push({ type: 'raid', name: people.name, stolen, saved, killed })
+  emit(state, { type: 'raid', name: people.name, stolen, saved, killed }, camp)
 }
 
 /** Le campement du joueur le plus proche des leurs : c'est lui qu'ils pillent. */
@@ -1808,7 +1839,7 @@ function livePeople(state: GameState, people: People, forage: number): void {
     state.territory.owner.forEach((o, i) => {
       if (o === owner) claim(state.territory, i % width, Math.floor(i / width), NO_OWNER)
     })
-    if (people.met) state.events.push({ type: 'peopleGone', name: people.name })
+    if (people.met) emit(state, { type: 'peopleGone', name: people.name }, camps[0] ?? null)
     return
   }
   spreadMembers(camps, tribe.population)
@@ -1931,7 +1962,12 @@ function meetPeoples(state: GameState): void {
         const people = state.peoples.find((p) => p.owner === o)
         if (!people || people.met) continue
         people.met = true
-        state.events.push({ type: 'peopleMet', name: people.name })
+        // On montre leur camp, ou à défaut la terre aperçue.
+        emit(
+          state,
+          { type: 'peopleMet', name: people.name },
+          campOf(state, people.owner) ?? { x: x + 0.5, y: y + 0.5 },
+        )
       }
     }
   }
@@ -1951,6 +1987,7 @@ function fortune(state: GameState): void {
   const camp = state.camps.find((c) => c.owner === PLAYER)
   let amount = 0
   let rank: Rank | undefined
+  let at: { x: number; y: number } | null = camp ?? null
   if (rules.food !== undefined) {
     // Abondance ou tempête touchent chaque réserve selon sa place (ou ce qu'elle tient).
     let change = 0
@@ -1978,18 +2015,21 @@ function fortune(state: GameState): void {
     if (!herd) return
     state.herds.push(herd)
     amount = herd.size
+    at = herd
   } else if (rules.deposit) {
     const spot = heldSpot(state)
     if (!spot) return
     rank = bestRank(rollRank(state.eventRng), rules.deposit.minRank)
     const id = state.deposits.reduce((m, d) => Math.max(m, d.id), 0) + 1
     state.deposits.push({ id, kind: rules.deposit.kind, ...spot, rank })
+    at = { x: spot.x + 0.5, y: spot.y + 0.5 }
   } else if (rules.invention !== undefined && state.inventions.current) {
     const current = state.inventions.current
     current.progress = Math.min(current.work, current.progress + rules.invention * current.work)
     amount = rules.invention
+    at = null
   } else return
-  state.events.push({ type: 'rare', event: kind, amount, ...(rank ? { rank } : {}) })
+  emit(state, { type: 'rare', event: kind, amount, ...(rank ? { rank } : {}) }, at)
 }
 
 /** Un troupeau arrive sur la terre ferme, à quelques jours de marche du camp. */
@@ -2360,7 +2400,7 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
     if (rng.next() < rules.danger * (1 - safety)) {
       loseMember(state, camp)
       camp.hunters--
-      state.events.push({ type: 'hunterKilled', animal: prey.kind })
+      emit(state, { type: 'hunterKilled', animal: prey.kind }, camp)
       continue
     }
     // Dégâts de l'arme du moment, rapportés à ceux des mains nues.
@@ -2373,7 +2413,7 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
       larder.food += kept
       larder.lastMeat += kept
       // Partis réserve pleine, ils ne chassaient que les repas : le surplus n'étonne personne.
-      if (lost >= 1 && !stocked) state.events.push({ type: 'meatLost', amount: lost })
+      if (lost >= 1 && !stocked) emit(state, { type: 'meatLost', amount: lost })
       flee(prey, world, faunaRng, camp, HUNT_RULES.fleeDistance)
     }
   }
@@ -2401,7 +2441,7 @@ function tendHerds(state: GameState): void {
       if (!safePrey(herd)) continue
       herd.tamedBy = camp.id
       kept++
-      state.events.push({ type: 'herdTamed', campId: camp.id, animal: herd.kind })
+      emit(state, { type: 'herdTamed', campId: camp.id, animal: herd.kind }, camp)
     }
   }
 }
@@ -2487,7 +2527,7 @@ function reward(state: GameState): void {
     achievementFacts(state),
     state.clock.tick,
   ))
-    state.events.push({
+    emit(state, {
       type: 'achievement',
       id,
       name: ACHIEVEMENTS.find((a) => a.id === id)!.name,
@@ -2500,7 +2540,7 @@ function judge(state: GameState): void {
   if (state.tribe.population <= 0) {
     state.outcome = { type: 'defeat', tick: state.clock.tick, score: currentScore(state) }
     state.clock.paused = true
-    state.events.push({ type: 'defeat' })
+    emit(state, { type: 'defeat' })
     return
   }
   if (state.outcome) return
@@ -2513,6 +2553,6 @@ function judge(state: GameState): void {
     }
     // Une partie jouée par les IA (spectateur, bench) continue : on la regarde, on ne la joue pas.
     if (!state.options.autopilot && !state.options.spectator) state.clock.paused = true
-    state.events.push({ type: 'victory' })
+    emit(state, { type: 'victory' })
   }
 }

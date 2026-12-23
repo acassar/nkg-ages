@@ -1,7 +1,7 @@
 import type { ClockState } from '../core/clock'
 import type { Rect } from '../core/geometry'
 import type { Herd } from '../fauna/fauna'
-import type { Camp, NewGameOptions, Outcome, People, PlayerTribe } from '../game'
+import type { Camp, GameState, NewGameOptions, Outcome, People, PlayerTribe } from '../game'
 import type { InventionsState } from '../inventions/inventions'
 import type { Deposit } from '../resources/deposits'
 import type { TribeState } from '../tribe/tribe'
@@ -52,6 +52,7 @@ export interface SaveData {
     >
   outcome: Outcome | null
   nextId: number
+  journal: GameState['journal']
   fog: { cells: number[]; version: number; pass: number; lastViewed: Rect[] }
   territory: {
     owner: number[]

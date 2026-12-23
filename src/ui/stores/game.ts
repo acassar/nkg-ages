@@ -1,13 +1,13 @@
 import { defineStore } from 'pinia'
-import { markRaw, ref, shallowRef } from 'vue'
+import { computed, markRaw, ref, shallowRef } from 'vue'
 import {
   createSaveSlot,
   createWorkerClient,
   type Command,
   type GameClient,
   type GameView,
+  type JournalEntryView,
   type InventionKind,
-  type MapFilter,
   type NewGameOptions,
   type SaveData,
   type SaveSlot,
@@ -15,6 +15,14 @@ import {
   type Speed,
   type WorldSnapshot,
 } from '@/client'
+import {
+  autoPauseReason,
+  loadAutoPause,
+  researching,
+  storeAutoPause,
+  type AutoPausePrefs,
+} from '../autoPause'
+import { nextCamp } from '../camps'
 
 let clientFactory: () => GameClient = createWorkerClient
 let slotFactory: () => SaveSlot = () => createSaveSlot()
@@ -31,6 +39,17 @@ export function useSaveSlotFactory(factory: () => SaveSlot): void {
 
 /** Intervalle de la sauvegarde automatique, en temps réel (ms). */
 export const AUTOSAVE_MS = 20_000
+
+/** Message d'un événement, montré un moment en haut de l'écran. */
+export interface Toast {
+  id: number
+  text: string
+}
+/** Messages montrés à la fois au plus, et leur durée (ms). */
+export const TOAST_MAX = 3
+export const TOAST_MS = 6_000
+/** Lignes du journal gardées à l'écran. */
+const JOURNAL_SHOWN = 300
 
 type ViewListener = (view: GameView) => void
 
@@ -51,8 +70,19 @@ export const useGameStore = defineStore('game', () => {
   const relocating = ref<number | null>(null)
   /** Planche des savoirs ouverte (affichage seulement). */
   const treeOpen = ref(false)
-  /** Filtre de carte choisi (affichage seulement). */
-  const mapFilter = ref<MapFilter>('aucun')
+  /** Journal de la partie, du plus ancien au plus récent. */
+  const journal = shallowRef<JournalEntryView[]>([])
+  const journalOpen = ref(false)
+  /** Dernière ligne lue : au-delà, le bouton du journal compte les dangers. */
+  const journalRead = ref(0)
+  const toasts = shallowRef<Toast[]>([])
+  const toastTimers = new Set<ReturnType<typeof setTimeout>>()
+  let toastId = 0
+  /** Quand mettre en pause seul (préférence de ce navigateur). */
+  const autoPause = ref<AutoPausePrefs>(loadAutoPause())
+  /** Faux pour une partie regardée (spectateur, mesures) : rien ne l'arrête. */
+  let pausable = true
+  let wasResearching = false
   const viewListeners = new Set<ViewListener>()
   const slot = slotFactory()
   /** Partie à reprendre, montrée sur l'écran d'accueil. */
@@ -84,12 +114,53 @@ export const useGameStore = defineStore('game', () => {
     else old.dispose()
   }
 
+  function toast(text: string) {
+    const id = ++toastId
+    toasts.value = [...toasts.value, { id, text }].slice(-TOAST_MAX)
+    const timer = setTimeout(() => {
+      toastTimers.delete(timer)
+      dismissToast(id)
+    }, TOAST_MS)
+    toastTimers.add(timer)
+  }
+
+  function dismissToast(id: number) {
+    toasts.value = toasts.value.filter((t) => t.id !== id)
+  }
+
+  function clearToasts() {
+    for (const timer of toastTimers) clearTimeout(timer)
+    toastTimers.clear()
+    toasts.value = []
+  }
+
+  /** Ajoute au journal les lignes pas encore vues ; une partie ouverte le remplace. */
+  function follow(next: GameView) {
+    if (next.journalFull) {
+      journal.value = next.journal
+      journalRead.value = next.journal.at(-1)?.id ?? 0
+      wasResearching = researching(next)
+      return
+    }
+    const last = journal.value.at(-1)?.id ?? 0
+    const fresh = next.journal.filter((e) => e.id > last)
+    if (fresh.length) journal.value = [...journal.value, ...fresh].slice(-JOURNAL_SHOWN)
+    if (journalOpen.value) journalRead.value = journal.value.at(-1)?.id ?? 0
+    const now = researching(next)
+    const reason = pausable ? autoPauseReason(autoPause.value, fresh, wasResearching && !now) : null
+    wasResearching = now
+    if (reason && !next.paused && !next.outcome) {
+      toast(`Pause : ${reason}.`)
+      void setPaused(true)
+    }
+  }
+
   function receive(next: GameView) {
     view.value = markRaw(next)
     // Une tribu disparue ne se reprend pas : on oublie sa sauvegarde.
     if (next.outcome?.type === 'defeat') forgetSave()
-    const notice = next.notices.at(-1)
-    if (notice) report(notice, true)
+    for (const notice of next.notices.slice(-TOAST_MAX)) toast(notice)
+    follow(next)
     for (const listener of viewListeners) listener(next)
   }
 
@@ -116,8 +187,10 @@ export const useGameStore = defineStore('game', () => {
   }
 
   /** `autosave` faux : partie jetable (mesures), qui ne remplace pas la sauvegarde du joueur. */
-  const newGame = (options: NewGameOptions, autosave = true) =>
-    open((c) => c.newGame(options), autosave)
+  const newGame = (options: NewGameOptions, autosave = true) => {
+    pausable = !options.spectator && !options.autopilot
+    return open((c) => c.newGame(options), autosave)
+  }
 
   /** Reprend la partie sauvegardée ; une sauvegarde qui ne se relit pas n'est pas effacée. */
   async function resume() {
@@ -127,6 +200,8 @@ export const useGameStore = defineStore('game', () => {
       forgetSave()
       return report('Aucune partie à reprendre')
     }
+    const options = (save as SaveData).options
+    pausable = !options?.spectator && !options?.autopilot
     await open((c) => c.load(save as SaveData))
     if (!client) slot.setAside()
   }
@@ -137,6 +212,9 @@ export const useGameStore = defineStore('game', () => {
   ) {
     loading.value = true
     report(null)
+    clearToasts()
+    journal.value = []
+    journalOpen.value = false
     try {
       disconnect()
       const current = clientFactory()
@@ -199,7 +277,33 @@ export const useGameStore = defineStore('game', () => {
     send({ type: 'unqueue', invention: invention as InventionKind })
   const toggleTree = (open = !treeOpen.value) => {
     treeOpen.value = open
+    if (open) journalOpen.value = false
   }
+  const toggleJournal = (open = !journalOpen.value) => {
+    journalOpen.value = open
+    if (!open) return
+    treeOpen.value = false
+    journalRead.value = journal.value.at(-1)?.id ?? 0
+  }
+  function setAutoPause(prefs: AutoPausePrefs) {
+    autoPause.value = prefs
+    storeAutoPause(prefs)
+  }
+
+  /** Choisit et montre le campement suivant ; `idle` : parmi ceux qui attendent un ordre. */
+  function cycleCamp(step: 1 | -1, idle = false) {
+    const camp = nextCamp(view.value?.camps ?? [], selectedCamp.value, step, idle)
+    if (!camp) return
+    selectCamp(camp.id)
+    focusOn(camp.x, camp.y)
+  }
+
+  /** La carte montre les moissons quand on cherche où s'installer (colons, déménagement). */
+  const mapWash = computed<'aucun' | 'champs'>(() => {
+    if (relocating.value !== null) return 'champs'
+    const camp = view.value?.camps.find((c) => c.id === selectedCamp.value)
+    return camp?.band?.settlers ? 'champs' : 'aucun'
+  })
   const buildVillage = (campId?: number) => send({ type: 'buildVillage', campId })
   const buildCity = (campId?: number) => send({ type: 'buildCity', campId })
   const gift = (people: number) => send({ type: 'gift', people })
@@ -254,15 +358,13 @@ export const useGameStore = defineStore('game', () => {
     selectedCamp.value = null
     relocating.value = null
     treeOpen.value = false
+    journalOpen.value = false
+    journal.value = []
+    clearToasts()
     report(null)
   }
 
   const dismissError = () => report(null)
-
-  /** Change le filtre de la carte (affichage seulement, la partie n'en sait rien). */
-  function setMapFilter(filter: MapFilter) {
-    mapFilter.value = filter
-  }
 
   return {
     world,
@@ -274,8 +376,16 @@ export const useGameStore = defineStore('game', () => {
     relocating,
     startRelocation,
     treeOpen,
-    mapFilter,
-    setMapFilter,
+    mapWash,
+    journal,
+    journalOpen,
+    journalRead,
+    toggleJournal,
+    toasts,
+    dismissToast,
+    autoPause,
+    setAutoPause,
+    cycleCamp,
     savedGame,
     newGame,
     resume,

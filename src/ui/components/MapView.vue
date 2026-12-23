@@ -12,8 +12,8 @@ import {
   type MapRenderer,
 } from '@/render'
 import { depositAt, describeDeposit, describeWonder } from '../deposits'
-import { intentOf } from '../keyboard'
-import { describeYield, nextFilter } from '../mapFilter'
+import { intentOf, isBrowserShortcut } from '../keyboard'
+import { describeYield } from '../yields'
 import { useGameStore } from '../stores/game'
 import { BIOME_IDS, type GameView, type GridPatch } from '@/views/types'
 
@@ -59,6 +59,7 @@ function loop(now: number) {
     }
   }
   if (dx || dy) {
+    hideHover()
     camera = pan(camera, worldSize(), -dx * PAN_SPEED * dt, -dy * PAN_SPEED * dt)
     dirty = true
   }
@@ -96,6 +97,10 @@ function onKey(event: KeyboardEvent, down: boolean) {
   if (event.target instanceof HTMLInputElement) return
   const intent = intentOf(event.code)
   if (!intent) return
+  // Un relâchement compte toujours : sinon la carte continuerait de glisser.
+  if (down && isBrowserShortcut(event)) return
+  // Sur la planche des savoirs, Tab garde son rôle : passer d'un bouton à l'autre.
+  if (intent.kind === 'camp' && !intent.idle && game.treeOpen) return
   event.preventDefault()
   if (intent.kind === 'pan') {
     if (down) held.add(event.code)
@@ -106,8 +111,12 @@ function onKey(event: KeyboardEvent, down: boolean) {
   if (intent.kind === 'togglePause') void game.togglePause()
   if (intent.kind === 'speed') void game.setSpeed(intent.speed)
   if (intent.kind === 'tree') game.toggleTree()
-  if (intent.kind === 'filter') game.setMapFilter(nextFilter(game.mapFilter))
-  if (intent.kind === 'cancel') game.startRelocation(null)
+  if (intent.kind === 'journal') game.toggleJournal()
+  if (intent.kind === 'camp') game.cycleCamp(event.shiftKey ? -1 : 1, intent.idle)
+  if (intent.kind === 'cancel') {
+    game.startRelocation(null)
+    game.toggleJournal(false)
+  }
 }
 
 // Souris : glisser pour déplacer la carte, molette pour zoomer,
@@ -126,21 +135,36 @@ function onPointerDown(event: PointerEvent) {
   host.value?.setPointerCapture(event.pointerId)
 }
 
-/** Infobulle du gisement survolé. */
+/** Infobulle du gisement survolé, ou du terrain quand une bande attend sa destination. */
 const hover = ref<{ x: number; y: number; text: string } | null>(null)
+/** Le terrain ne se décrit qu'après un instant d'immobilité : il ne suit pas le pointeur. */
+const TERRAIN_DELAY_MS = 350
+let terrainTimer: ReturnType<typeof setTimeout> | null = null
+
+function hideHover() {
+  if (terrainTimer) clearTimeout(terrainTimer)
+  terrainTimer = null
+  hover.value = null
+}
 
 function updateHover(p: { x: number; y: number }) {
+  hideHover()
   const w = game.view && depositAt(game.view.wonders, camera, p.x, p.y)
   const d = game.view && depositAt(game.view.deposits, camera, p.x, p.y)
-  const text = w ? describeWonder(w) : d ? describeDeposit(d) : yieldAt(p)
-  hover.value = text ? { x: p.x, y: p.y, text } : null
+  const text = w ? describeWonder(w) : d ? describeDeposit(d) : null
+  if (text) hover.value = { x: p.x, y: p.y, text }
+  else if (selectedBandId() !== null)
+    terrainTimer = setTimeout(() => {
+      const terrainText = yieldAt(p)
+      hover.value = terrainText ? { x: p.x, y: p.y, text: terrainText } : null
+    }, TERRAIN_DELAY_MS)
 }
 
 function onPointerMove(event: PointerEvent) {
   const p = local(event)
   updateCursor(p)
   if (!drag) return updateHover(p)
-  hover.value = null
+  hideHover()
   const dx = p.x - drag.x
   const dy = p.y - drag.y
   if (!drag.moved && Math.hypot(dx, dy) < 4) return
@@ -192,17 +216,17 @@ function selectedBandId(): number | null {
   return camp?.band || (camp && camp.id === game.relocating) ? camp.id : null
 }
 
-/** Rendement de la cellule sous le pointeur, si un filtre est choisi et la cellule connue. */
+/** Ce qu'offre la cellule connue sous le pointeur. */
 function yieldAt(p: { x: number; y: number }): string | null {
   const world = game.world
-  if (!world || game.mapFilter === 'aucun') return null
+  if (!world) return null
   const w = screenToWorld(camera, p.x, p.y)
   const x = Math.floor(w.x)
   const y = Math.floor(w.y)
   if (x < 0 || y < 0 || x >= world.width || y >= world.height) return null
   const i = y * world.width + x
   if (!props.benchmark && (fogCells === null || fogCells[i] === 0)) return null
-  return describeYield(world, game.mapFilter, i, abundanceCells?.[i] ?? 255)
+  return describeYield(world, i, abundanceCells?.[i] ?? 255)
 }
 
 /** Le pointeur est-il sur de l'eau déjà découverte (où l'on ne peut envoyer personne) ? */
@@ -263,10 +287,9 @@ watch(
 )
 
 watch(
-  () => game.mapFilter,
-  (filter) => {
-    renderer?.setFilter(filter)
-    hover.value = null
+  () => game.mapWash,
+  (wash) => {
+    renderer?.setFilter(wash)
     dirty = true
   },
 )
@@ -276,6 +299,7 @@ watch(
   () => game.focus,
   (target) => {
     if (!target) return
+    hideHover()
     camera = centerOn(camera, worldSize(), target.x, target.y)
     dirty = true
   },
@@ -291,7 +315,7 @@ onMounted(() => {
   if (game.world) renderer.setWorld(game.world)
   if (game.view) renderer.applyView(game.view)
   if (game.view) applyGrids(game.view)
-  renderer.setFilter(game.mapFilter)
+  renderer.setFilter(game.mapWash)
   resize()
   const camp = game.view?.camps.find((c) => c.mine)
   camera = props.benchmark
@@ -327,6 +351,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
+  hideHover()
   for (const cleanup of cleanups) cleanup()
   renderer?.dispose()
 })
@@ -341,6 +366,7 @@ onBeforeUnmount(() => {
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
+    @pointerleave="hideHover"
     @contextmenu="onContextMenu"
     @wheel="onWheel"
   >

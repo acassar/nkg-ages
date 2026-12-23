@@ -10,14 +10,20 @@ import AlertsPanel from '@/ui/components/AlertsPanel.vue'
 import GameScreen from '@/ui/components/GameScreen.vue'
 import GoalsPanel from '@/ui/components/GoalsPanel.vue'
 import HintBox from '@/ui/components/HintBox.vue'
-import MapFilters from '@/ui/components/MapFilters.vue'
+import FieldsLegend from '@/ui/components/FieldsLegend.vue'
 import InventionsPanel from '@/ui/components/InventionsPanel.vue'
 import OutcomeDialog from '@/ui/components/OutcomeDialog.vue'
 import PeoplesPanel from '@/ui/components/PeoplesPanel.vue'
 import SelectionBar from '@/ui/components/SelectionBar.vue'
 import TopBar from '@/ui/components/TopBar.vue'
 import TreePlate from '@/ui/components/TreePlate.vue'
-import { AUTOSAVE_MS, useClientFactory, useGameStore, useSaveSlotFactory } from '@/ui/stores/game'
+import {
+  AUTOSAVE_MS,
+  TOAST_MS,
+  useClientFactory,
+  useGameStore,
+  useSaveSlotFactory,
+} from '@/ui/stores/game'
 import { BIOME_IDS, type GameView, type PeopleView } from '@/views/types'
 
 let scheduler: ManualScheduler
@@ -147,7 +153,7 @@ describe('écran de jeu', () => {
     await game.moveSelectedTo(-5, -5)
     await flushPromises()
     expect(wrapper.find('[data-testid=notice]').text()).toContain('hors du monde')
-    vi.advanceTimersByTime(4100)
+    vi.advanceTimersByTime(TOAST_MS + 100)
     await flushPromises()
     expect(wrapper.find('[data-testid=notice]').exists()).toBe(false)
   })
@@ -322,7 +328,7 @@ describe('écran de jeu', () => {
     push!({ ...game.view!, notices: ['La bande s’arrête : aucun chemin connu.'] })
     await flushPromises()
     expect(wrapper.find('[data-testid=notice]').text()).toContain('La bande s’arrête')
-    vi.advanceTimersByTime(4100)
+    vi.advanceTimersByTime(TOAST_MS + 100)
     await flushPromises()
     expect(wrapper.find('[data-testid=notice]').exists()).toBe(false)
   })
@@ -525,20 +531,24 @@ describe('écran de jeu', () => {
   })
 })
 
-describe('filtres de carte', () => {
-  it('un clic choisit le filtre et montre sa légende ; « Carte » la retire', async () => {
+describe('lavis des moissons', () => {
+  it('se montre seul quand des colons choisis cherchent où s’installer', async () => {
     const game = useGameStore()
     await game.newGame({ seed: 'filtres', randomStart: false, width: 128, height: 64 })
-    const wrapper = mount(MapFilters)
-    expect(wrapper.find('[data-testid=filter-legend]').exists()).toBe(false)
-    await wrapper.find('[data-testid=filter-vivres]').trigger('click')
-    expect(game.mapFilter).toBe('vivres')
-    expect(wrapper.find('[data-testid=filter-vivres]').attributes('aria-checked')).toBe('true')
-    expect(wrapper.find('[data-testid=filter-legend]').text()).toContain('rations par mois')
-    await wrapper.find('[data-testid=filter-champs]').trigger('click')
-    expect(wrapper.find('[data-testid=filter-legend]').text()).toContain('par mois de moisson')
-    await wrapper.find('[data-testid=filter-aucun]').trigger('click')
-    expect(wrapper.find('[data-testid=filter-legend]').exists()).toBe(false)
+    const wrapper = mount(FieldsLegend)
+    expect(game.mapWash).toBe('aucun')
+    expect(wrapper.find('[data-testid=fields-legend]').exists()).toBe(false)
+    const view = game.view!
+    game.view = {
+      ...view,
+      camps: view.camps.map((c) => ({ ...c, band: c.band && { ...c.band, settlers: true } })),
+    }
+    await flushPromises()
+    expect(game.mapWash).toBe('champs')
+    expect(wrapper.find('[data-testid=fields-legend]').text()).toContain('par mois de moisson')
+    game.selectCamp(null)
+    await flushPromises()
+    expect(wrapper.find('[data-testid=fields-legend]').exists()).toBe(false)
   })
 })
 

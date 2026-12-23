@@ -269,7 +269,8 @@ describe('élevage', () => {
           }
         },
       ),
-      { numRuns: 40 },
+      // Le départ qui sortait du disque quand les buts se tiraient dans un carré.
+      { numRuns: 40, examples: [[14.315665010121515, 5.000000000000006, 989646]] },
     )
   })
 

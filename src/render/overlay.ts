@@ -1,7 +1,19 @@
 import { worldToScreen, type Camera } from './camera'
 import type { OverlayState } from './MapRenderer'
 import { iconOf } from './icons'
-import { cssColor, inkOn, INK, PAPER, PLAYER_INK, RANK_COLORS, RIVAL_INK } from './palette'
+import {
+  cssColor,
+  FALLBACK_RESOURCE_COLOR,
+  inkOn,
+  INK,
+  PAPER,
+  PLAYER_INK,
+  RANK_COLORS,
+  RARITY_STARS,
+  RESOURCE_COLORS,
+  RIVAL_INK,
+} from './palette'
+import type { RankLetter } from '@/views/types'
 
 /** En deçà de ce zoom (pixels par cellule), les gisements encombreraient la carte. */
 const DEPOSIT_MIN_ZOOM = 2.5
@@ -83,6 +95,20 @@ export class OverlayPainter {
         ctx.strokeText(String(camp.members), p.x, y)
         ctx.fillStyle = red
         ctx.fillText(String(camp.members), p.x, y)
+      }
+      // Un campement qui attend un ordre porte un point d'exclamation.
+      if (camp.idle) {
+        const x = p.x + 11
+        const y = p.y - 12
+        ctx.beginPath()
+        ctx.arc(x, y, 6.5, 0, Math.PI * 2)
+        ctx.fillStyle = red
+        ctx.fill()
+        ctx.font = 'bold 10px Georgia, serif'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillStyle = paper
+        ctx.fillText('!', x, y + 0.5)
       }
       if (camp.band?.target && camp.id === state.selectedCamp)
         this.paintRoute(camera, p, camp.band.target, camp.band.path)
@@ -182,12 +208,13 @@ export class OverlayPainter {
   }
 
   /**
-   * Gisements : pastille ronde pour la nourriture, losange pour un matériau, teinte de la
-   * rareté, pictogramme de la ressource à l'encre lisible sur cette teinte ; cerclée de rouge quand la tribu l'exploite.
+   * Gisements : pastille ronde pour la nourriture, losange pour un matériau, à la couleur de
+   * la ressource, avec son pictogramme ; la rareté en étoiles au-dessus ; cerclée de rouge
+   * quand la tribu l'exploite.
    */
   private paintDeposits(camera: Camera, state: OverlayState, red: string): void {
     const { ctx } = this
-    const r = Math.min(9, Math.max(6, camera.zoom * 1.1))
+    const r = Math.min(12, Math.max(8, camera.zoom * 1.5))
     for (const d of state.deposits) {
       const p = worldToScreen(camera, d.x, d.y)
       if (p.x < -r || p.y < -r || p.x > camera.viewWidth + r || p.y > camera.viewHeight + r)
@@ -201,14 +228,50 @@ export class OverlayPainter {
         ctx.lineTo(p.x - r * 1.25, p.y)
         ctx.closePath()
       }
-      ctx.fillStyle = cssColor(RANK_COLORS[d.rank])
+      const color = RESOURCE_COLORS[d.kind] ?? FALLBACK_RESOURCE_COLOR
+      ctx.fillStyle = cssColor(color)
       ctx.fill()
       ctx.lineWidth = d.held ? 2.5 : 1
       ctx.strokeStyle = d.held ? red : cssColor(INK, 0.8)
       ctx.stroke()
-      ctx.fillStyle = cssColor(inkOn(RANK_COLORS[d.rank]))
-      iconOf(d.kind)(ctx, p.x, p.y, r * 0.78)
+      ctx.fillStyle = cssColor(inkOn(color))
+      iconOf(d.kind)(ctx, p.x, p.y, r * 0.8)
+      const top = d.category === 'food' ? r : r * 1.25
+      this.paintStars(p.x, p.y - top - r * 0.3, r * 0.48, d.rank)
     }
+  }
+
+  /** La rareté : une à trois petites étoiles côte à côte, cernées d'encre. */
+  private paintStars(x: number, y: number, r: number, rank: RankLetter): void {
+    const { ctx } = this
+    const { count, color, glow } = RARITY_STARS[rank]
+    ctx.fillStyle = cssColor(color)
+    ctx.strokeStyle = cssColor(INK, 0.9)
+    ctx.lineWidth = 0.9
+    if (glow) {
+      ctx.shadowColor = cssColor(color)
+      ctx.shadowBlur = 8
+    }
+    for (let k = 0; k < count; k++) {
+      this.starPath(x + (k - (count - 1) / 2) * r * 1.9, y, r)
+      ctx.fill()
+      ctx.stroke()
+    }
+    ctx.shadowBlur = 0
+  }
+
+  private starPath(x: number, y: number, r: number): void {
+    const { ctx } = this
+    ctx.beginPath()
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5
+      const d = i % 2 ? r * 0.45 : r
+      const px = x + Math.cos(a) * d
+      const py = y + Math.sin(a) * d
+      if (i === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    }
+    ctx.closePath()
   }
 
   /** Merveilles : une étoile à cinq branches, cerclée de rouge quand on la tient, et son nom. */
@@ -222,16 +285,7 @@ export class OverlayPainter {
       const p = worldToScreen(camera, w.x, w.y)
       if (p.x < -120 || p.y < -r || p.x > camera.viewWidth + r || p.y > camera.viewHeight + r)
         continue
-      ctx.beginPath()
-      for (let i = 0; i < 10; i++) {
-        const a = -Math.PI / 2 + (i * Math.PI) / 5
-        const d = i % 2 ? r * 0.45 : r
-        const x = p.x + Math.cos(a) * d
-        const y = p.y + Math.sin(a) * d
-        if (i === 0) ctx.moveTo(x, y)
-        else ctx.lineTo(x, y)
-      }
-      ctx.closePath()
+      this.starPath(p.x, p.y, r)
       ctx.fillStyle = cssColor(RANK_COLORS.S, 0.95)
       ctx.fill()
       ctx.lineWidth = w.held ? 2 : 1

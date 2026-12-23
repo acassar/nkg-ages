@@ -68,6 +68,7 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".inventions.ranks",
     ".inventions.rumor",
     ".inventions.walked",
+    ".journal",
     ".nextId",
     ".options",
     ".options.height",

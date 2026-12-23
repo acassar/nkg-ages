@@ -94,6 +94,7 @@ export function saveGame(state: GameState): SaveData {
     inventions: copy(state.inventions),
     outcome: copy(state.outcome),
     nextId: state.nextId,
+    journal: copy(state.journal),
     fog: {
       cells: encodeRuns(state.fog.cells),
       version: state.fog.version,
@@ -206,6 +207,8 @@ export function loadGame(save: SaveData): GameState {
     larderOf(c).food = people > 0 ? (food * (c.members ?? 0)) / people : food / camps.length
   }
 
+  state.journal = copy(data.journal)
   state.events = []
+  state.fresh = []
   return state
 }

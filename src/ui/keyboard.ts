@@ -7,7 +7,10 @@ export type KeyIntent =
   | { kind: 'pan'; dx: number; dy: number }
   /** Ouvre ou ferme la planche des savoirs. */
   | { kind: 'tree' }
-  | { kind: 'filter' }
+  /** Ouvre ou ferme le journal. */
+  | { kind: 'journal' }
+  /** Passe au campement suivant (`idle` : au prochain qui attend un ordre). */
+  | { kind: 'camp'; idle: boolean }
   /** Annule ce qui attend un clic sur la carte (choix d'un nouveau site). */
   | { kind: 'cancel' }
 
@@ -22,12 +25,24 @@ const PAN: Record<string, [number, number]> = {
   KeyD: [1, 0],
 }
 
+/** Un raccourci du navigateur (Ctrl+R, Cmd+J, Alt+Tab…) lui reste. */
+export function isBrowserShortcut(event: {
+  ctrlKey: boolean
+  metaKey: boolean
+  altKey: boolean
+}): boolean {
+  return event.ctrlKey || event.metaKey || event.altKey
+}
+
 /** `code` est la touche physique : ZQSD en AZERTY = WASD en QWERTY. */
 export function intentOf(code: string): KeyIntent | null {
   if (code === 'Space') return { kind: 'togglePause' }
   // T est à la même place en AZERTY et en QWERTY.
   if (code === 'KeyT') return { kind: 'tree' }
-  if (code === 'KeyR') return { kind: 'filter' }
+  // J, I et Tab sont aussi à la même place sur les deux claviers.
+  if (code === 'KeyJ') return { kind: 'journal' }
+  if (code === 'Tab') return { kind: 'camp', idle: false }
+  if (code === 'KeyI') return { kind: 'camp', idle: true }
   if (code === 'Escape') return { kind: 'cancel' }
   const digit = /^(?:Digit|Numpad)([1-5])$/.exec(code)
   if (digit) return { kind: 'speed', speed: Number(digit[1]) as Speed }

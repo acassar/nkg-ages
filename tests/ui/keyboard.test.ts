@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { intentOf } from '@/ui/keyboard'
+import { intentOf, isBrowserShortcut } from '@/ui/keyboard'
 
 describe('raccourcis clavier', () => {
   it('F ne fait plus rien : les bandes naissent d’une scission', () =>
     expect(intentOf('KeyF')).toBeNull())
   it('E ne fait plus rien : il n’y a plus d’éclaireur à envoyer', () =>
     expect(intentOf('KeyE')).toBeNull())
-  it('R fait défiler les filtres de carte', () =>
-    expect(intentOf('KeyR')).toEqual({ kind: 'filter' }))
+  it('R ne fait plus rien : il n’y a plus de filtre à choisir', () =>
+    expect(intentOf('KeyR')).toBeNull())
+  it('J ouvre le journal, Tab passe au camp suivant, I au camp qui attend', () => {
+    expect(intentOf('KeyJ')).toEqual({ kind: 'journal' })
+    expect(intentOf('Tab')).toEqual({ kind: 'camp', idle: false })
+    expect(intentOf('KeyI')).toEqual({ kind: 'camp', idle: true })
+  })
+  it('laisse ses raccourcis au navigateur (Ctrl+R, Cmd+J, Alt+Tab)', () => {
+    const plain = { ctrlKey: false, metaKey: false, altKey: false }
+    expect(isBrowserShortcut(plain)).toBe(false)
+    for (const key of ['ctrlKey', 'metaKey', 'altKey'] as const)
+      expect(isBrowserShortcut({ ...plain, [key]: true })).toBe(true)
+  })
 
   it('Échap annule le choix d’un nouveau site', () =>
     expect(intentOf('Escape')).toEqual({ kind: 'cancel' }))

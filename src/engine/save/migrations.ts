@@ -47,6 +47,8 @@ function fromVersion1(save: SaveData): void {
   // Un peuple d'avant les relations part de la neutralité.
   save.peoples = (save.peoples ?? []).map((p) => ({ ...p, relation: p.relation ?? 0 }))
   save.achievements ??= {}
+  // Avant le journal, rien n'était gardé : il repart vide.
+  save.journal ??= []
   // Avant les peuples nomades, leurs camps étaient fixes : ils restent sédentaires.
   for (const people of save.peoples)
     if (people.settlesAt === undefined)

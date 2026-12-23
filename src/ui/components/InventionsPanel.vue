@@ -13,11 +13,18 @@ const queue = computed(() =>
     .filter((i) => i.queued !== null)
     .sort((a, b) => a.queued! - b.queued!),
 )
+/** Rien en cours alors qu'on pourrait chercher : le panneau le fait remarquer. */
+const stalled = computed(() => game.view?.alerts.some((a) => a.id === 'recherche') ?? false)
 const era = computed(() => game.view?.tree.eras.find((e) => e.current) ?? null)
 </script>
 
 <template>
-  <aside v-if="game.view" class="inventions parchment" data-testid="inventions">
+  <aside
+    v-if="game.view"
+    class="inventions parchment"
+    :class="{ stalled }"
+    data-testid="inventions"
+  >
     <div class="head">
       <span class="title">Savoirs</span>
       <span v-if="era" class="era" data-testid="knowledge-era">{{ era.name }}</span>
@@ -31,7 +38,7 @@ const era = computed(() => game.view?.tree.eras.find((e) => e.current) ?? null)
         <span :style="{ width: `${Math.round(current.progress! * 100)}%` }" />
       </div>
     </div>
-    <p v-else class="soft idle">Aucune recherche en cours.</p>
+    <p v-else class="soft idle" :class="{ call: stalled }">Aucune recherche en cours.</p>
     <ol v-if="queue.length" class="queue" data-testid="research-queue">
       <li v-for="inv in queue" :key="inv.kind">
         <span>{{ inv.name }}</span>
@@ -63,6 +70,23 @@ const era = computed(() => game.view?.tree.eras.find((e) => e.current) ?? null)
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.inventions.stalled {
+  animation: call 1.6s ease-in-out infinite;
+}
+.idle.call {
+  color: var(--ink-red);
+}
+@keyframes call {
+  50% {
+    box-shadow: 0 0 0 4px rgb(140 47 28 / 55%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inventions.stalled {
+    animation: none;
+    box-shadow: 0 0 0 3px rgb(140 47 28 / 55%);
+  }
 }
 .head,
 .line {
