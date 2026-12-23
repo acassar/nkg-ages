@@ -3,6 +3,7 @@ export type {
   Command,
   CommandResult,
   InventionKind,
+  ChoiceId,
   NewGameOptions,
   SaveData,
 } from './client'

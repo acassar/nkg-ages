@@ -43,6 +43,7 @@ export const DECISIONS: readonly Command['type'][] = [
   'relocateVillage',
   'buildCity',
   'payRaid',
+  'choose',
 ]
 
 /** Périodes mesurées, en années de jeu : le début compte plus que la suite. */
@@ -68,6 +69,7 @@ export function openChoices(state: GameState): Set<string> {
   for (const camp of state.camps)
     if (camp.owner === PLAYER && cannotRaiseColonists(state, camp) === null)
       open.add(`colons:${camp.id}`)
+  if (state.dilemma) open.add(`choix:${state.dilemma.since}`)
   if (cannotBuildCity(state) === null) open.add('cité')
   for (const people of state.peoples) {
     if (!people.met) continue
@@ -137,13 +139,11 @@ export function play(seed: string, years: number): Game {
       once.add(choice)
       game.offers.push({ month, kind })
     }
+    // Avant le robot : un choix qui coûte des vies les compte parmi les morts du mois.
+    const population = state.tribe.population
     bot.play(state)
     // Ce que le robot vient de prendre pourra se rouvrir : une recherche finie, par exemple.
     before = openChoices(state)
-    const population = state.tribe.population
-    const commanded = state.events.filter((e) => e.type === 'raidPaid').length
-    game.raidOutcomes.paid += commanded
-    state.events.length = 0
     step(state)
     observe(game, state, population)
     game.months = month + 1
@@ -169,7 +169,7 @@ export function observe(game: Game, state: GameState, populationBefore: number):
     } else if (e.type === 'raidPaid') game.raidOutcomes.paid++
     else if (e.type === 'raidEscaped') game.raidOutcomes.escaped++
     else if (e.type === 'hunterKilled') game.deaths.hunt++
-    else if (e.type === 'rare' && e.event === 'maladie') game.deaths.sickness -= e.amount
+    else if (e.type === 'chosen' && e.event === 'maladie') game.deaths.sickness -= e.people
   }
   if (state.camps.some((c) => c.owner === PLAYER && (c.larder?.starvingMonths ?? 0) > 0))
     game.famineMonths++

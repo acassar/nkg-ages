@@ -4,6 +4,7 @@ import { cssColor, RARITY_STARS } from '@/render'
 import { useGameStore } from '../stores/game'
 import { useSoundStore } from '../stores/sound'
 import AlertsPanel from './AlertsPanel.vue'
+import DilemmaPanel from './DilemmaPanel.vue'
 import GoalsPanel from './GoalsPanel.vue'
 import HintBox from './HintBox.vue'
 import InventionsPanel from './InventionsPanel.vue'
@@ -57,6 +58,7 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
       <AlertsPanel />
       <PeoplesPanel />
     </div>
+    <DilemmaPanel />
     <HintBox />
     <FieldsLegend />
     <JournalPanel />

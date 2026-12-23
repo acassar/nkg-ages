@@ -314,6 +314,10 @@
           "status": "done"
         },
         {
+          "title": "Événements à choix : maladie, nouveaux venus, tempête, migration",
+          "status": "done"
+        },
+        {
           "title": "Raids visibles : payer, fuir ou se battre ; défaite possible, mode paisible",
           "status": "done"
         }
@@ -350,6 +354,10 @@
     {
       "date": "2026-12-24",
       "text": "Raids : les pillards marchent sur la carte, on peut payer, fuir ou se battre ; on peut y perdre sa tribu, un mode paisible reste au choix"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "É1 : événements à choix (maladie, nouveaux venus, tempête, migration) : chaque réponse a son prix, affiché avant de choisir ; le temps se met en pause, et sans réponse en six mois la tribu décide seule"
     },
     {
       "date": "2026-12-23",

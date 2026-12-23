@@ -36,6 +36,7 @@ export function cueOf(event: GameEvent): SoundCue | null {
     case 'bandGaveUp':
       return 'avertissement'
     case 'rare':
+    case 'dilemma':
       return EVENT_RULES[event.event].harmful ? 'coupDuSort' : 'aubaine'
     case 'raidPaid':
     case 'raidEscaped':
@@ -43,6 +44,8 @@ export function cueOf(event: GameEvent): SoundCue | null {
     case 'year':
     case 'peopleGone':
     case 'meatLost':
+    // La réponse à un choix : le joueur vient de la donner.
+    case 'chosen':
       return null
   }
 }

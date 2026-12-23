@@ -2,6 +2,7 @@ import type { GameView, JournalEntryView } from '@/views/types'
 
 /** Les occasions de mettre le temps en pause tout seul, au choix du joueur. */
 export const AUTO_PAUSE = [
+  { id: 'choix', label: 'une décision à prendre' },
   { id: 'raid', label: 'un raid' },
   { id: 'famine', label: 'une famine' },
   { id: 'savoir', label: 'un savoir trouvé' },
@@ -12,6 +13,7 @@ export type AutoPauseId = (typeof AUTO_PAUSE)[number]['id']
 export type AutoPausePrefs = Record<AutoPauseId, boolean>
 
 export const AUTO_PAUSE_DEFAULTS: AutoPausePrefs = {
+  choix: true,
   raid: true,
   famine: true,
   savoir: false,
@@ -47,6 +49,7 @@ export function researching(view: GameView): boolean {
 /** Événements du journal qui répondent à chaque occasion. */
 const KINDS: Readonly<Record<string, AutoPauseId>> = {
   raidComing: 'raid',
+  dilemma: 'choix',
   raid: 'raid',
   famine: 'famine',
   invented: 'savoir',

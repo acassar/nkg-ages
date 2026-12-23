@@ -3,6 +3,7 @@ import type { Rect } from '../core/geometry'
 import type { Herd } from '../fauna/fauna'
 import type {
   Camp,
+  Dilemma,
   GameState,
   NewGameOptions,
   Outcome,
@@ -27,6 +28,8 @@ export interface SaveData {
   faunaRng: number
   /** Absent des sauvegardes d'avant les événements rares : on repart alors de la graine. */
   eventRng?: number
+  /** Événement à choix en attente (absent d'avant eux). */
+  dilemma?: Dilemma | null
   /** Peuples voisins et leur aléa : absents d'avant les peuples (la tribu y était seule). */
   peoples?: People[]
   /** Succès gagnés (absents des sauvegardes d'avant les succès). */

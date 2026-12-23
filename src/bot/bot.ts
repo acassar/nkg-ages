@@ -21,6 +21,9 @@ import {
   type Camp,
   type RaidParty,
   cannotStart,
+  cannotChoose,
+  storedFood,
+  type ChoiceId,
   INVENTION_KINDS,
   INVENTION_RULES,
   practicedShare,
@@ -50,6 +53,7 @@ export type Send = typeof applyCommand
 export function createBot(_seed: string, send: Send = applyCommand): Bot {
   return {
     play(state) {
+      decide(state, send)
       invent(state, send)
       grow(state, send)
       bands(state, send)
@@ -57,6 +61,32 @@ export function createBot(_seed: string, send: Send = applyCommand): Bot {
       raids(state, send)
     },
   }
+}
+
+/**
+ * Répond aux événements à choix selon ses vivres : les gens d'abord quand la réserve le
+ * permet, la réserve d'abord quand elle est basse.
+ */
+function decide(state: GameState, send: Send): void {
+  const event = state.dilemma?.event
+  if (!event) return
+  // Mois de repas devant soi.
+  const months = storedFood(state) / Math.max(1, state.tribe.population)
+  const choice = ((): ChoiceId | null => {
+    switch (event) {
+      case 'maladie':
+        return months >= 3 && cannotChoose(state, 'veiller') === null ? 'veiller' : 'ecarter'
+      case 'nouveauxVenus':
+        return months >= 3 ? 'accueillir' : 'troquer'
+      case 'tempete':
+        return months >= 4 ? 'abriter' : 'sauver'
+      case 'migration':
+        return months < 3 ? 'battue' : 'suivre'
+      default:
+        return null
+    }
+  })()
+  if (choice) send(state, { type: 'choose', choice })
 }
 
 /**

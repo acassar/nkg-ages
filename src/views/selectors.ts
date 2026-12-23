@@ -92,6 +92,12 @@ import {
   RESOURCE_KINDS,
   RESOURCE_RULES,
   EVENT_RULES,
+  DILEMMAS,
+  CHOICE_RULES,
+  cannotChoose,
+  choiceEffects,
+  type ChoiceRules,
+  type ChoiceEffects,
   startYear,
   Visibility,
   type GameEvent,
@@ -112,6 +118,7 @@ import {
   BIOME_IDS,
   type BandView,
   type CampView,
+  type DilemmaView,
   type LarderView,
   type DepositView,
   type InventionView,
@@ -241,7 +248,8 @@ export function buildGameView(state: GameState, full = false): GameView {
       full ? whole : changed(state.territory.dirty, state.fog.dirty),
     ),
     abundance: abundancePatch(state, full ? whole : state.abundanceDirty),
-    notices: state.events.map((e) => noticeOf(state, e)),
+    // Une question a son propre panneau : pas de message en plus par-dessus.
+    notices: state.events.filter((e) => e.type !== 'dilemma').map((e) => noticeOf(state, e)),
     journal: journalViews(state, full ? state.journal : state.fresh),
     journalFull: full,
     cues: cuesOf(state.events),
@@ -278,6 +286,7 @@ export function buildGameView(state: GameState, full = false): GameView {
       done: state.achievements[a.id] !== undefined,
     })),
     hint: hintOf(state),
+    dilemma: dilemmaView(state),
     alerts: alertsOf(state),
     goal: goalSteps(FIRST_ERA.goal, tallyOf(state)).map((s) => ({
       label: GOAL_LABELS[s.kind],
@@ -377,7 +386,10 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'defeat':
       return 'danger'
     case 'rare':
+    case 'dilemma':
       return EVENT_RULES[event.event].harmful ? 'danger' : 'monde'
+    case 'chosen':
+      return 'tribu'
     case 'invented':
     case 'discovered':
     case 'eraReached':
@@ -461,6 +473,12 @@ function noticeOf(state: GameState, event: GameEvent): string {
     }
     case 'rare':
       return rareNotice(event)
+    case 'dilemma': {
+      const rules = EVENT_RULES[event.event]
+      return `${rules.name} (${rules.rank}) : ${DILEMMAS[event.event]?.story ?? ''} La tribu attend votre décision.`
+    }
+    case 'chosen':
+      return chosenNotice(event)
     case 'winter':
       return `L'hiver arrive : la cueillette tombe à ${Math.round(event.yieldFactor * 100)} % jusqu'au printemps.`
     case 'year': {
@@ -503,6 +521,59 @@ function noticeOf(state: GameState, event: GameEvent): string {
 function campIn(camp: CampRef | undefined): string | null {
   if (!camp) return null
   return camp.village ? camp.name : `la bande ${camp.name}`
+}
+
+const people = (n: number) => `${n} ${n > 1 ? 'personnes' : 'personne'}`
+
+/** Ce qu'un choix change, en bouts de phrase (« 12 rations perdues »). */
+function effectsText(e: ChoiceEffects): string[] {
+  const parts: string[] = []
+  if (e.people > 0) parts.push(`${people(e.people)} de plus`)
+  if (e.people < 0) parts.push(`${people(-e.people)} de moins`)
+  if (e.food > 0) parts.push(`${e.food} rations de plus`)
+  if (e.food < 0) parts.push(`${-e.food} rations de moins`)
+  if (e.silex > 0) parts.push(`${e.silex} silex`)
+  if (e.research > 0) parts.push(`recherche en cours +${Math.round(e.research * 100)} %`)
+  if (e.herd > 0) parts.push(`un troupeau de ${e.herd} bêtes reste près du camp`)
+  return parts
+}
+
+/** Ce qu'annonce un choix avant d'être fait : ses effets, et le risque s'il y en a un. */
+function choiceText(state: GameState, choice: ChoiceRules): string[] {
+  const parts = effectsText(choiceEffects(state, choice))
+  if (choice.hunterRisk !== undefined)
+    parts.push(`${Math.round(choice.hunterRisk * 10)} chances sur 10 de perdre un chasseur`)
+  return parts.length ? parts : ['rien ne change']
+}
+
+function dilemmaView(state: GameState): DilemmaView | null {
+  const pending = state.dilemma
+  const rules = pending && DILEMMAS[pending.event]
+  if (!pending || !rules || state.outcome?.type === 'defeat') return null
+  const event = EVENT_RULES[pending.event]
+  return {
+    id: `${pending.event}-${pending.since}`,
+    title: event.name,
+    rank: event.rank,
+    story: rules.story,
+    choices: rules.choices.map((c) => ({
+      id: c.id,
+      label: c.label,
+      effects: choiceText(state, c),
+      blocked: cannotChoose(state, c.id),
+    })),
+    fallback: rules.choices.find((c) => c.id === rules.fallback)!.label,
+    monthsLeft: Math.max(1, CHOICE_RULES.months - (state.clock.tick - pending.since)),
+  }
+}
+
+function chosenNotice(event: Extract<GameEvent, { type: 'chosen' }>): string {
+  const choice = DILEMMAS[event.event]!.choices.find((c) => c.id === event.choice)!
+  const parts = effectsText(event)
+  const how = event.expired ? ' (faute de réponse)' : ''
+  return `${EVENT_RULES[event.event].name} : ${choice.label.toLowerCase()}${how}. ${
+    parts.length ? `Bilan : ${parts.join(', ')}.` : 'Rien ne change.'
+  }`
 }
 
 /** Rédige un événement rare : son nom, son rang de rareté, puis ce qu'il change. */
