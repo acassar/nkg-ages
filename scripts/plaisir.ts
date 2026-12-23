@@ -8,6 +8,7 @@ import {
   cannotBuildVillage,
   cannotBuy,
   cannotGift,
+  cannotHuntMammoth,
   cannotRaiseColonists,
   cannotSplit,
   cannotStart,
@@ -35,6 +36,7 @@ export const DECISIONS: readonly Command['type'][] = [
   'invent',
   'moveCamp',
   'splitBand',
+  'huntMammoth',
   'gift',
   'trade',
   'buy',
@@ -64,6 +66,9 @@ export function openChoices(state: GameState): Set<string> {
     if (cannotSplit(state, band) === null) open.add(`scission:${band.id}`)
     if (cannotBuildVillage(state, band.id) === null) open.add(`village:${band.id}`)
   }
+  for (const camp of state.camps)
+    if (camp.owner === PLAYER && cannotHuntMammoth(state, camp) === null)
+      open.add(`mammouth:${camp.id}`)
   for (const camp of state.camps)
     if (camp.owner === PLAYER && cannotRaiseColonists(state, camp) === null)
       open.add(`colons:${camp.id}`)
@@ -95,6 +100,8 @@ export interface Game {
   firstMeeting: number | null
   meetings: number
   raids: number
+  /** Grandes chasses tentées et réussies. */
+  mammoths: { tried: number; won: number }
   famineMonths: number
   /** Gens perdus : en tout (baisses d'un mois sur l'autre), et par cause quand on la connaît. */
   deaths: { total: number; raids: number; hunt: number; sickness: number }
@@ -111,6 +118,7 @@ export function play(seed: string, years: number): Game {
     firstMeeting: null,
     meetings: 0,
     raids: 0,
+    mammoths: { tried: 0, won: 0 },
     famineMonths: 0,
     deaths: { total: 0, raids: 0, hunt: 0, sickness: 0 },
   }
@@ -158,7 +166,11 @@ export function observe(game: Game, state: GameState, populationBefore: number):
       game.raids++
       game.deaths.raids += e.killed
     } else if (e.type === 'hunterKilled') game.deaths.hunt++
-    else if (e.type === 'rare' && e.event === 'maladie') game.deaths.sickness -= e.amount
+    else if (e.type === 'mammothHunt') {
+      game.mammoths.tried++
+      game.mammoths.won += e.success ? 1 : 0
+      game.deaths.hunt += e.killed
+    } else if (e.type === 'rare' && e.event === 'maladie') game.deaths.sickness -= e.amount
   }
   if (state.camps.some((c) => c.owner === PLAYER && (c.larder?.starvingMonths ?? 0) > 0))
     game.famineMonths++
@@ -244,6 +256,10 @@ export function summarize(games: readonly Game[]) {
       'parties avec un voisin rencontré (%)': Math.round((met.length / games.length) * 100),
       'première rencontre (an, médiane)': median(met.map((g) => round(g.firstMeeting! / 12))),
       'voisins rencontrés par partie': round(mean(games.map((g) => g.meetings))),
+    },
+    'chasses au mammouth par partie': {
+      tentées: round(mean(games.map((g) => g.mammoths.tried))),
+      réussies: round(mean(games.map((g) => g.mammoths.won))),
     },
     'raids par partie': round(mean(games.map((g) => g.raids))),
     'mois de famine par partie': round(mean(games.map((g) => g.famineMonths))),

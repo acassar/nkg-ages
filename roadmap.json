@@ -304,6 +304,18 @@
         {
           "title": "Anciennes sauvegardes converties à chaque nouveau format",
           "status": "done"
+        },
+        {
+          "title": "Grande chasse au mammouth, sur ordre",
+          "status": "done"
+        },
+        {
+          "title": "Arc et chien",
+          "status": "done"
+        },
+        {
+          "title": "Un voisin à portée : fumées et camps abandonnés",
+          "status": "done"
         }
       ]
     },
@@ -335,6 +347,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "É1 : on peut ordonner la chasse au mammouth (chances selon la lance, l'arc, le chien et le nombre), l'arc et le chien entrent dans l'arbre, et le premier voisin naît à portée, annoncé par ses fumées et des camps abandonnés"
+    },
     {
       "date": "2026-12-23",
       "text": "É1 : les anciennes sauvegardes sont converties (format 2, une étape par version) au lieu d'être refusées ou effacées, avec une copie de secours. Sonde du plaisir (pnpm plaisir) : à la vitesse 1, les 10 premières années laissent 71 s entre deux décisions (médiane), jusqu'à 4 min sans rien ; un voisin n'est rencontré que dans 30 % des parties, aucun raid"

@@ -6,6 +6,10 @@
 import {
   applyCommand,
   cannotBuildCity,
+  cannotHuntMammoth,
+  mammothOdds,
+  larderOf,
+  campCapacity,
   cannotBuildVillage,
   cannotRaiseColonists,
   FERTILITY,
@@ -28,6 +32,8 @@ import type { BiomeId } from '@/engine/content/biomes'
 export const BOT_RULES = {
   /** Offre un présent à un voisin dont la relation tombe sous ce seuil, si les vivres le permettent. */
   giftBelow: RELATION_RULES.raidBelow + 20,
+  /** Attaque le mammouth avec au moins ces chances, quand la réserve a de la place. */
+  mammothChance: 0.5,
 } as const
 
 export interface Bot {
@@ -43,6 +49,7 @@ export function createBot(_seed: string, send: Send = applyCommand): Bot {
     play(state) {
       invent(state, send)
       grow(state, send)
+      mammoth(state, send)
       bands(state, send)
       diplomacy(state, send)
     },
@@ -129,6 +136,16 @@ function colonySite(state: GameState, x: number, y: number): { x: number; y: num
       }
     }
   return best
+}
+
+/** La grande chasse, quand les chances sont bonnes et que la viande trouvera sa place. */
+function mammoth(state: GameState, send: Send): void {
+  for (const camp of state.camps) {
+    if (camp.owner !== PLAYER || cannotHuntMammoth(state, camp) !== null) continue
+    if (mammothOdds(state.inventions, camp.members ?? 0).chance < BOT_RULES.mammothChance) continue
+    if (larderOf(camp).food > campCapacity(state, camp) / 2) continue
+    send(state, { type: 'huntMammoth', campId: camp.id })
+  }
 }
 
 /** Les bandes migrent seules ; une bande qui dépasse sa taille idéale se scinde. */

@@ -6,6 +6,8 @@ import {
   cannotStart,
   campCapacity,
   cannotBuildVillage,
+  cannotHuntMammoth,
+  mammothOdds,
   INVENTION_KINDS,
   larderOf,
   PLAYER,
@@ -24,6 +26,8 @@ export const ALERT_RULES = {
   winterMonths: 3,
   /** Rations gâtées en un mois au-delà desquelles on prévient. */
   spoiledWorth: 5,
+  /** Chances à partir desquelles la chasse au mammouth vaut d'être signalée. */
+  mammothChance: 0.4,
 } as const
 
 /**
@@ -148,6 +152,21 @@ export function alertsOf(state: GameState): AlertView[] {
       level: 'info',
       text: `${Math.round(spoiled)} rations gâtées le mois dernier`,
       target: null,
+    })
+
+  // La grande chasse se présente, avec des chances honnêtes et de la place pour la viande.
+  const hunter = mine.find(
+    (c) =>
+      cannotHuntMammoth(state, c) === null &&
+      mammothOdds(state.inventions, c.members ?? 0).chance >= ALERT_RULES.mammothChance &&
+      larderOf(c).food < campCapacity(state, c) / 2,
+  )
+  if (hunter)
+    alerts.push({
+      id: 'mammouth',
+      level: 'info',
+      text: 'Des mammouths en vue : la grande chasse remplirait la réserve',
+      target: at(hunter),
     })
 
   // Des colons ou un village en route qui attendent un ordre : le temps passe pour rien.

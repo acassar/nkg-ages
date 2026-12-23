@@ -46,6 +46,7 @@ export class OverlayPainter {
     if (camera.zoom >= DEPOSIT_MIN_ZOOM) this.paintDeposits(camera, state, red)
 
     this.paintHerds(camera, state)
+    this.paintSigns(camera, state)
     this.paintWonders(camera, state, red)
     this.paintRelocation(camera, state, red)
 
@@ -172,6 +173,46 @@ export class OverlayPainter {
     ctx.stroke()
   }
 
+  /** Fumées (des volutes, visibles même sur le blanc de la carte) et camps abandonnés. */
+  private paintSigns(camera: Camera, state: OverlayState): void {
+    const { ctx } = this
+    ctx.font = 'italic 12px Georgia, serif'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    for (const sign of state.signs) {
+      const p = worldToScreen(camera, sign.x, sign.y)
+      if (p.x < -90 || p.y < -30 || p.x > camera.viewWidth + 30 || p.y > camera.viewHeight + 30)
+        continue
+      ctx.strokeStyle = cssColor(INK, 0.8)
+      ctx.lineWidth = 1.6
+      if (sign.kind === 'fumee') {
+        for (const dx of [-4, 4]) {
+          ctx.beginPath()
+          ctx.moveTo(p.x + dx, p.y + 6)
+          ctx.bezierCurveTo(p.x + dx - 6, p.y - 2, p.x + dx + 7, p.y - 7, p.x + dx, p.y - 16)
+          ctx.stroke()
+        }
+      } else {
+        // Un foyer froid : un cercle de pierres en pointillé, barré.
+        ctx.beginPath()
+        ctx.setLineDash([2, 3])
+        ctx.arc(p.x, p.y, 7, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.beginPath()
+        ctx.moveTo(p.x - 3, p.y - 3)
+        ctx.lineTo(p.x + 3, p.y + 3)
+        ctx.moveTo(p.x + 3, p.y - 3)
+        ctx.lineTo(p.x - 3, p.y + 3)
+        ctx.stroke()
+      }
+      if (camera.zoom >= DEPOSIT_MIN_ZOOM) {
+        ctx.fillStyle = cssColor(INK, 0.85)
+        ctx.fillText(sign.kind === 'fumee' ? 'fumées' : 'camp abandonné', p.x + 12, p.y)
+      }
+    }
+  }
+
   /** Troupeaux : quelques traces de bêtes à l'encre brune, et leur nombre. */
   private paintHerds(camera: Camera, state: OverlayState): void {
     const { ctx } = this
@@ -184,16 +225,18 @@ export class OverlayPainter {
       if (p.x < -20 || p.y < -20 || p.x > camera.viewWidth + 20 || p.y > camera.viewHeight + 20)
         continue
       const shown = Math.min(herd.size, 4)
+      // Les mammouths se repèrent de loin : des bêtes bien plus grosses, et leur nom.
+      const big = herd.kind === 'mammouth' ? 1.6 : 1
       for (let i = 0; i < shown; i++) {
-        const ox = ((i % 2) - 0.5) * 7
-        const oy = (Math.floor(i / 2) - 0.5) * 6
+        const ox = ((i % 2) - 0.5) * 7 * big
+        const oy = (Math.floor(i / 2) - 0.5) * 6 * big
         ctx.beginPath()
-        ctx.ellipse(p.x + ox, p.y + oy, 3.2, 2, 0, 0, Math.PI * 2)
+        ctx.ellipse(p.x + ox, p.y + oy, 3.2 * big, 2 * big, 0, 0, Math.PI * 2)
         ctx.fillStyle = brown
         ctx.fill()
       }
       ctx.fillStyle = brown
-      ctx.fillText(String(herd.size), p.x + 9, p.y)
+      ctx.fillText(big > 1 ? `${herd.size} mammouths` : String(herd.size), p.x + 9 * big, p.y)
       // Troupeau gardé par un village : un enclos de pieux en pointillé autour des bêtes.
       if (herd.tame) {
         ctx.beginPath()

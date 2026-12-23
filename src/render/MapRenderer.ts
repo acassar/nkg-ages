@@ -4,6 +4,7 @@ import type {
   DepositView,
   GameView,
   HerdView,
+  SignView,
   WonderView,
   WorldSnapshot,
 } from '@/views/types'
@@ -14,6 +15,7 @@ export interface OverlayState {
   deposits: readonly DepositView[]
   wonders: readonly WonderView[]
   herds: readonly HerdView[]
+  signs: readonly SignView[]
   camps: readonly CampView[]
   /** Campement choisi d'un clic, entouré sur la carte (null : aucun). */
   selectedCamp?: number | null

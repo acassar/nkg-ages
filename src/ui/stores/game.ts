@@ -311,6 +311,7 @@ export const useGameStore = defineStore('game', () => {
   const buy = (people: number, kind: 'cuivre' | 'etain') => send({ type: 'buy', people, kind })
 
   const splitBand = (campId: number) => send({ type: 'splitBand', campId })
+  const huntMammoth = (campId: number) => send({ type: 'huntMammoth', campId })
   const raiseColonists = (campId: number) => send({ type: 'raiseColonists', campId })
   const setRoaming = (campId: number, roaming: boolean) =>
     send({ type: 'setRoaming', campId, roaming })
@@ -406,6 +407,7 @@ export const useGameStore = defineStore('game', () => {
     trade,
     buy,
     splitBand,
+    huntMammoth,
     raiseColonists,
     setRoaming,
     moveSelectedTo,

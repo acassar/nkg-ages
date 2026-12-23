@@ -69,6 +69,7 @@ function loop(now: number) {
       deposits: game.view.deposits,
       wonders: game.view.wonders,
       herds: game.view.herds,
+      signs: game.view.signs,
       camps: game.view.camps,
       selectedCamp: game.selectedCamp,
       relocating: game.relocating,

@@ -194,6 +194,41 @@ describe('écran de jeu', () => {
     expect(game.view!.camps.find((c) => c.id === camp.id)!.band!.target).not.toBeNull()
   })
 
+  it('des mammouths en vue proposent la grande chasse, qui passe par le client', async () => {
+    const game = useGameStore()
+    await game.newGame({ seed: 'colons', randomStart: false, width: 128, height: 64 })
+    const wrapper = mount(SelectionBar)
+    const camp = game.view!.camps.find((c) => c.mine)!
+    game.selectCamp(camp.id)
+    await flushPromises()
+    expect(wrapper.find('[data-testid=hunt-mammoth]').exists()).toBe(false)
+    const mammoth = {
+      hunters: 12,
+      chance: 55,
+      low: 40,
+      high: 70,
+      meat: 150,
+      room: 80,
+      deathsSuccess: 0.4,
+      deathsFailure: 1.4,
+      blocked: null,
+    }
+    const view = game.view!
+    game.view = {
+      ...view,
+      camps: view.camps.map((c) => (c.id === camp.id ? { ...c, mammoth } : c)),
+    }
+    await flushPromises()
+    const button = wrapper.find('[data-testid=hunt-mammoth]')
+    expect(button.text()).toContain('55 %')
+    expect(button.attributes('title')).toContain('de 40 à 70 %')
+    expect(button.attributes('title')).toContain('place que pour 80')
+    // Le moteur n'a pas de mammouth ici : il refuse, et l'interface le dit.
+    await button.trigger('click')
+    await flushPromises()
+    expect(game.error).toMatch(/mammouth/)
+  })
+
   it('un village choisi montre « Lever des colons », qui passe par le client', async () => {
     const game = useGameStore()
     await game.newGame({ seed: 'colons', randomStart: false, width: 128, height: 64 })

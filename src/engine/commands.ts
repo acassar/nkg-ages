@@ -33,6 +33,8 @@ export type Command =
   | { type: 'unqueue'; invention: InventionKind }
   /** Une bande du joueur part vers ce point, avec ses gens. */
   | { type: 'moveCamp'; campId: number; x: number; y: number }
+  /** La grande chasse : ce campement attaque les mammouths qu'il voit. */
+  | { type: 'huntMammoth'; campId: number }
   /** Une bande trop grande se scinde : la moitié des gens part fonder une autre bande. */
   | { type: 'splitBand'; campId: number }
   /** Une bande migre seule quand ses terres s'épuisent (ou reste où on la met). */

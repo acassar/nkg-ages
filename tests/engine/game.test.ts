@@ -218,7 +218,7 @@ describe('commandes', () => {
       ok: false,
       reason: 'Il faut 15 silex',
     })
-    expect(applyCommand(g, { type: 'invent', invention: 'arc' as never })).toEqual({
+    expect(applyCommand(g, { type: 'invent', invention: 'catapulte' as never })).toEqual({
       ok: false,
       reason: 'Invention inconnue',
     })
