@@ -1,4 +1,4 @@
-import type { GameView, JournalEntryView } from '@/views/types'
+import type { GameView, JournalEntryView, JournalKind } from '@/views/types'
 
 /** Les occasions de mettre le temps en pause tout seul, au choix du joueur. */
 export const AUTO_PAUSE = [
@@ -45,7 +45,7 @@ export function researching(view: GameView): boolean {
 }
 
 /** Événements du journal qui répondent à chaque occasion. */
-const KINDS: Readonly<Record<string, AutoPauseId>> = {
+const KINDS: Readonly<Partial<Record<JournalKind, AutoPauseId>>> = {
   raid: 'raid',
   famine: 'famine',
   invented: 'savoir',

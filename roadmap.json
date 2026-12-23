@@ -329,6 +329,10 @@
   "log": [
     {
       "date": "2026-12-23",
+      "text": "Correction : Tab ne change de camp que depuis la carte ; sur un bouton, il passe à l’élément suivant"
+    },
+    {
+      "date": "2026-12-23",
       "text": "Jeu : on suit ce qui se passe. Journal daté (touche J), filtrable, un clic montre le lieu ; plusieurs messages à la fois ; pause automatique au choix (raid, famine, savoir trouvé, file vide) ; les colons à l’arrêt sont signalés ; Tab passe d’un camp à l’autre, I au camp qui attend ; pictogrammes plus grands à la couleur de la ressource, rareté en étoiles ; plus de filtre de carte, les moissons se montrent quand des colons cherchent leur site"
     },
     {

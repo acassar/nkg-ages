@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { intentOf, isBrowserShortcut } from '@/ui/keyboard'
+import { intentOf, isBrowserShortcut, tabCyclesCamps } from '@/ui/keyboard'
 
 describe('raccourcis clavier', () => {
   it('F ne fait plus rien : les bandes naissent d’une scission', () =>
@@ -12,6 +12,12 @@ describe('raccourcis clavier', () => {
     expect(intentOf('KeyJ')).toEqual({ kind: 'journal' })
     expect(intentOf('Tab')).toEqual({ kind: 'camp', idle: false })
     expect(intentOf('KeyI')).toEqual({ kind: 'camp', idle: true })
+  })
+  it('laisse Tab aux boutons et aux champs : il ne change de camp que depuis la carte', () => {
+    const body = new EventTarget()
+    expect(tabCyclesCamps(body, body)).toBe(true)
+    expect(tabCyclesCamps(null, body)).toBe(true)
+    expect(tabCyclesCamps(new EventTarget(), body)).toBe(false)
   })
   it('laisse ses raccourcis au navigateur (Ctrl+R, Cmd+J, Alt+Tab)', () => {
     const plain = { ctrlKey: false, metaKey: false, altKey: false }

@@ -185,13 +185,34 @@ export interface GameView {
 /** Famille d'une ligne du journal, pour la filtrer. */
 export type JournalCategory = 'danger' | 'savoir' | 'tribu' | 'monde'
 
+/** Natures d'événements qu'une ligne du journal peut raconter. */
+export type JournalKind =
+  | 'famine'
+  | 'hunterKilled'
+  | 'herdTamed'
+  | 'invented'
+  | 'discovered'
+  | 'eraReached'
+  | 'victory'
+  | 'defeat'
+  | 'rare'
+  | 'winter'
+  | 'year'
+  | 'peopleMet'
+  | 'raid'
+  | 'peopleGone'
+  | 'meatLost'
+  | 'achievement'
+  | 'bandGaveUp'
+  | 'relocated'
+
 export interface JournalEntryView {
   id: number
   /** « automne, 11 950 av. J.-C. » */
   date: string
   category: JournalCategory
-  /** Nature de l'événement (« raid », « famine », « invented »…), pour la pause automatique. */
-  kind: string
+  /** Nature de l'événement, pour la pause automatique. */
+  kind: JournalKind
   text: string
   /** Lieu à revoir d'un clic, ou null. */
   target: { x: number; y: number } | null
