@@ -96,6 +96,11 @@ export {
   cannotGift,
   cannotTrade,
   cannotBuy,
+  cannotPayRaid,
+  campDefense,
+  planRaid,
+  launchRaid,
+  raidMonths,
   buyPrice,
   tradeFood,
   closeCamps,
@@ -125,6 +130,7 @@ export type {
   Outcome,
   People,
   PlayerTribe,
+  RaidParty,
 } from './game'
 export { goalSteps, goalReached, scoreOf } from './score/score'
 export type { Tally, GoalStep } from './score/score'
@@ -144,6 +150,8 @@ export { EVENT_KINDS, EVENT_RULES, EVENT_RULES_GLOBAL } from './content/events'
 export type { EventKind } from './content/events'
 export { PEOPLE_RULES, PEOPLE_NAMES } from './content/peoples'
 export { RELATION_RULES, MOODS, BUYABLE_KINDS, type BuyableKind } from './content/relations'
+export { RAID_RULES } from './content/raids'
+export { repelOdds, tributeFor } from './raids/raids'
 export { WORLD_SIZES, GAME_SETUP } from './content/setup'
 export { PEOPLE_COLORS, EMBLEMS, IDENTITY_RULES, PEOPLE_NAME_IDEAS } from './content/identity'
 export type { PeopleColor, Emblem } from './content/identity'

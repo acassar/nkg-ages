@@ -96,6 +96,7 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".peoples[].tribe.population",
     ".peoples[].tribe.starvingMonths",
     ".peoples[].zone",
+    ".raids",
     ".rng",
     ".territory",
     ".territory.frontiers",
@@ -115,6 +116,6 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".wonders[].y",
     ".world",
   ],
-  "version": 3,
+  "version": 4,
 }
 `;

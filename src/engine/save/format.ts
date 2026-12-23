@@ -1,7 +1,15 @@
 import type { ClockState } from '../core/clock'
 import type { Rect } from '../core/geometry'
 import type { Herd } from '../fauna/fauna'
-import type { Camp, GameState, NewGameOptions, Outcome, People, PlayerTribe } from '../game'
+import type {
+  Camp,
+  GameState,
+  NewGameOptions,
+  Outcome,
+  People,
+  PlayerTribe,
+  RaidParty,
+} from '../game'
 import type { InventionsState } from '../inventions/inventions'
 import type { Deposit } from '../resources/deposits'
 import type { TribeState } from '../tribe/tribe'
@@ -29,6 +37,8 @@ export interface SaveData {
   /** Éclaireurs et chasseurs d'avant les bandes seules : relus sans effet (ils comptaient déjà parmi les gens). */
   units?: unknown[]
   camps: Camp[]
+  /** Pillards en marche (absents des sauvegardes d'avant les raids visibles). */
+  raids?: RaidParty[]
   /** Avant les réserves par bande, la tribu tenait aussi les vivres de tous (`food`…). */
   tribe: PlayerTribe & Partial<TribeState>
   deposits: Deposit[]

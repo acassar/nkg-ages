@@ -86,6 +86,7 @@ export function saveGame(state: GameState): SaveData {
     peopleRng: state.peopleRng.state,
     world: worldPrint(state),
     camps: copy(state.camps),
+    raids: copy(state.raids),
     tribe: copy(state.tribe),
     deposits: copy(state.deposits),
     wonders: copy(state.wonders),
@@ -139,6 +140,7 @@ export function loadGame(save: SaveData): GameState {
   if (data.peopleRng !== undefined) state.peopleRng = createRng(data.peopleRng)
   state.achievements = copy(data.achievements ?? {})
   state.camps = copy(data.camps)
+  state.raids = copy(data.raids ?? [])
   state.tribe = {
     population: data.tribe.population,
     materials: copy(data.tribe.materials ?? {}),

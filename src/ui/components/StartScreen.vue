@@ -27,6 +27,7 @@ const color = ref<PeopleColor>('vermillon')
 const emblem = ref<Emblem>('soleil')
 const colors = Object.entries(PEOPLE_COLORS) as [PeopleColor, (typeof PEOPLE_COLORS)[PeopleColor]][]
 const emblems = Object.entries(EMBLEMS) as [Emblem, (typeof EMBLEMS)[Emblem]][]
+const peaceful = ref(false)
 const sizes = Object.entries(WORLD_SIZES) as [WorldSize, (typeof WORLD_SIZES)[WorldSize]][]
 const peopleChoices = Array.from(
   { length: GAME_SETUP.maxPeoples - GAME_SETUP.minPeoples + 1 },
@@ -55,6 +56,7 @@ function start() {
     secrets: secrets.value,
     spectator: spectator.value,
     identity: { name: peopleName.value, color: color.value, emblem: emblem.value },
+    peaceful: peaceful.value,
   })
 }
 </script>
@@ -129,6 +131,10 @@ function start() {
       <label class="check">
         <input v-model="rareEvents" type="checkbox" name="rareEvents" />
         <span>Événements rares (abondance, tempêtes, filons…)</span>
+      </label>
+      <label class="check">
+        <input v-model="peaceful" type="checkbox" name="peaceful" />
+        <span>Mode paisible (les voisins ne lancent jamais de raid)</span>
       </label>
       <label class="check">
         <input v-model="secrets" type="checkbox" name="secrets" />

@@ -46,6 +46,7 @@ export function researching(view: GameView): boolean {
 
 /** Événements du journal qui répondent à chaque occasion. */
 const KINDS: Readonly<Record<string, AutoPauseId>> = {
+  raidComing: 'raid',
   raid: 'raid',
   famine: 'famine',
   invented: 'savoir',

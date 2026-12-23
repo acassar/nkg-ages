@@ -2,7 +2,12 @@ import {
   Biome,
   climateOf,
   tribeYear,
+  campDefense,
   cannotGift,
+  cannotPayRaid,
+  raidMonths,
+  repelOdds,
+  tributeFor,
   cannotTrade,
   cannotBuy,
   buyPrice,
@@ -118,6 +123,7 @@ import {
   type GridPatch,
   type TribeView,
   type WorldSnapshot,
+  type RaidView,
 } from './types'
 
 // Les identifiants exposés aux vues doivent rester ceux du moteur.
@@ -204,6 +210,7 @@ export function buildGameView(state: GameState, full = false): GameView {
     eraName,
     historyGap,
     season: seasonView(state, month),
+    raids: raidViews(state),
     camps: state.camps
       .filter((c) => c.owner === PLAYER || known(state, c.x, c.y))
       .map((c) => ({
@@ -364,6 +371,7 @@ function categoryOf(event: GameEvent): JournalCategory {
   switch (event.type) {
     case 'famine':
     case 'raid':
+    case 'raidComing':
     case 'hunterKilled':
     case 'bandGaveUp':
     case 'defeat':
@@ -376,6 +384,8 @@ function categoryOf(event: GameEvent): JournalCategory {
       return 'savoir'
     case 'peopleMet':
     case 'peopleGone':
+    case 'raidPaid':
+    case 'raidEscaped':
     case 'year':
     case 'winter':
       return 'monde'
@@ -386,6 +396,34 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'meatLost':
       return 'tribu'
   }
+}
+
+/** Les pillards en marche, avec ce qu'on peut leur opposer. */
+function raidViews(state: GameState): RaidView[] {
+  return state.raids.flatMap((party) => {
+    const camp = state.camps.find((c) => c.id === party.campId)
+    const people = state.peoples.find((p) => p.owner === party.owner)
+    if (!camp || !people) return []
+    const odds = repelOdds(campDefense(state, camp), party.size)
+    return [
+      {
+        id: party.id,
+        x: party.x,
+        y: party.y,
+        people: people.name,
+        size: party.size,
+        months: raidMonths(state, party),
+        targetId: camp.id,
+        target: { x: camp.x, y: camp.y },
+        defense: odds >= 0.65 ? 'solide' : odds >= 0.35 ? 'incertaine' : 'faible',
+        canFlee: !camp.village,
+        tribute: {
+          cost: `${tributeFor(party.size)} rations`,
+          blocked: cannotPayRaid(state, party),
+        },
+      } satisfies RaidView,
+    ]
+  })
 }
 
 /** Rédige un événement du moteur pour le joueur. */
@@ -433,13 +471,21 @@ function noticeOf(state: GameState, event: GameEvent): string {
     }
     case 'peopleMet':
       return `Rencontre : une de vos bandes aperçoit les terres du ${event.name}.`
+    case 'raidComing':
+      return `Pillards en vue : ${event.size} guerriers du ${event.name} marchent vers vous, ils arrivent dans ${event.months} mois.`
     case 'raid': {
-      if (event.killed > 0)
-        return `Raid du ${event.name} : la réserve était vide, ${event.killed} des vôtres ${event.killed > 1 ? 'sont tués' : 'est tué'}.`
-      if (event.stolen === 0) return `Raid du ${event.name} : vos chasseurs les repoussent.`
-      const saved = event.saved > 0 ? ` (vos chasseurs en sauvent ${event.saved})` : ''
-      return `Raid du ${event.name} : ${event.stolen} rations volées${saved}.`
+      if (event.repelled) return `Raid du ${event.name} : vos gens les mettent en fuite.`
+      const dead =
+        event.killed > 0
+          ? `${event.killed} des vôtres ${event.killed > 1 ? 'sont tués' : 'est tué'}`
+          : null
+      const loot = event.stolen > 0 ? `${event.stolen} rations volées` : null
+      return `Raid du ${event.name} : ${[loot, dead].filter(Boolean).join(', ') || 'ils ne trouvent rien à prendre'}.`
     }
+    case 'raidPaid':
+      return `Le ${event.name} accepte votre tribut de ${event.food} rations et rentre chez lui.`
+    case 'raidEscaped':
+      return `Les pillards du ${event.name} abandonnent la poursuite.`
     case 'peopleGone':
       return `Le ${event.name} a disparu : ses terres sont désertes.`
     case 'achievement':

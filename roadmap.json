@@ -312,6 +312,10 @@
         {
           "title": "Anciennes sauvegardes converties à chaque nouveau format",
           "status": "done"
+        },
+        {
+          "title": "Raids visibles : payer, fuir ou se battre ; défaite possible, mode paisible",
+          "status": "done"
         }
       ]
     },
@@ -343,6 +347,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "Raids : les pillards marchent sur la carte, on peut payer, fuir ou se battre ; on peut y perdre sa tribu, un mode paisible reste au choix"
+    },
     {
       "date": "2026-12-23",
       "text": "É1 : départs hors des petites îles. Plus aucun départ, du joueur ou d'un voisin, sur une masse de moins de 2 000 cellules (3,5 % des départs tombaient sur un îlot sans issue) ; une partie déjà commencée garde son monde tel quel. Nommer son peuple : nom, couleur des frontières et emblème à l'écran de départ ; chaque bande et chaque village porte un nom, sur la carte et dans les alertes"
