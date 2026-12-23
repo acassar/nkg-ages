@@ -34,6 +34,14 @@ export function isBrowserShortcut(event: {
   return event.ctrlKey || event.metaKey || event.altKey
 }
 
+/**
+ * Tab ne passe d'un camp à l'autre que si rien n'a le focus (la carte) : sur un bouton ou un
+ * champ, il garde son rôle au clavier.
+ */
+export function tabCyclesCamps(target: EventTarget | null, body: EventTarget): boolean {
+  return target === null || target === body
+}
+
 /** `code` est la touche physique : ZQSD en AZERTY = WASD en QWERTY. */
 export function intentOf(code: string): KeyIntent | null {
   if (code === 'Space') return { kind: 'togglePause' }
