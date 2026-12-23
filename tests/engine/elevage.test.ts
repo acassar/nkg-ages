@@ -98,7 +98,7 @@ describe('élevage et roue : données', () => {
   it('une sauvegarde qui avait déjà les routes reçoit la roue', () => {
     const g = createGame(options)
     g.inventions.ranks.routes = 'C'
-    const copy = loadGame(JSON.parse(JSON.stringify(saveGame(g))))
+    const copy = loadGame({ ...JSON.parse(JSON.stringify(saveGame(g))), version: 1 })
     expect(copy.inventions.ranks.roue).toBe('E')
   })
 })

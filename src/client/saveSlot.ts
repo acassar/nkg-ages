@@ -16,11 +16,18 @@ export interface SaveSlot {
   read(): SaveData | null
   summary(): SaveSummary | null
   write(save: SaveData, dateLabel: string): boolean
+  /**
+   * Met de côté une copie de la sauvegarde qu'on n'a pas su relire : rien de ce qui suit
+   * (nouvelle partie comprise) ne l'efface.
+   */
+  setAside(): void
   clear(): void
 }
 
 const KEY = 'nkg-ages:sauvegarde'
 const SUMMARY_KEY = 'nkg-ages:sauvegarde:resume'
+/** Copie de secours : illisible, ou d'un format d'avant sa conversion. */
+export const BACKUP_KEY = 'nkg-ages:sauvegarde:secours'
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -52,12 +59,24 @@ export function createSaveSlot(
       return null
     }
   }
+  const setAside = () => {
+    try {
+      const text = storage?.getItem(KEY)
+      if (text) storage?.setItem(BACKUP_KEY, text)
+    } catch {
+      // Stockage plein ou refusé : l'originale reste en place.
+    }
+  }
   return {
+    setAside,
     read: () => get<SaveData>(KEY),
     summary: () => get<SaveSummary>(SUMMARY_KEY),
     write(save, dateLabel) {
       if (!storage) return false
       const summary: SaveSummary = { seed: save.options.seed, dateLabel, savedAt: now() }
+      // La première écriture dans un nouveau format garde la partie telle qu'elle était.
+      const before = get<SaveData>(KEY)
+      if (before && before.version < save.version) setAside()
       try {
         storage.setItem(KEY, JSON.stringify(save))
         storage.setItem(SUMMARY_KEY, JSON.stringify(summary))

@@ -1,7 +1,5 @@
 import type { ClockState } from '../core/clock'
-import type { Rect } from '../core/geometry'
 import { createRng } from '../core/random'
-import type { Herd } from '../fauna/fauna'
 import { countKnown } from '../fog/fog'
 import { depletedCells } from '../bands/bands'
 import { BAND_RULES } from '../content/bands'
@@ -12,78 +10,14 @@ import {
   refreshYear,
   larderOf,
   syncMembers,
-  type Camp,
   type GameState,
-  type NewGameOptions,
-  type Outcome,
-  type People,
-  type PlayerTribe,
 } from '../game'
-import { allDiscovered, type InventionsState } from '../inventions/inventions'
-import { ERAS } from '../content/eras'
-import { INVENTION_KINDS, INVENTION_RULES } from '../content/inventions'
-import type { Deposit } from '../resources/deposits'
-import { createLarder, type TribeState } from '../tribe/tribe'
+import type { InventionsState } from '../inventions/inventions'
+import type { SaveData } from './format'
+import { SAVE_VERSION, upgradeSave } from './migrations'
 
-/** Version du format : une sauvegarde d'un autre format est refusée plutôt que mal relue. */
-export const SAVE_VERSION = 1
-
-/**
- * Sauvegarde d'une partie : données simples, transformables en JSON.
- * Le monde n'y est pas : il se régénère à l'identique depuis les options (graine).
- */
-export interface SaveData {
-  version: number
-  options: NewGameOptions
-  clock: ClockState
-  rng: number
-  faunaRng: number
-  /** Absent des sauvegardes d'avant les événements rares : on repart alors de la graine. */
-  eventRng?: number
-  /** Peuples voisins et leur aléa : absents d'avant les peuples (la tribu y était seule). */
-  peoples?: People[]
-  /** Succès gagnés (absents des sauvegardes d'avant les succès). */
-  achievements?: Record<string, number>
-  peopleRng?: number
-  /** Empreinte du monde : si la génération a changé depuis, la sauvegarde n'a plus de sens. */
-  world?: number
-  /** Éclaireurs et chasseurs d'avant les bandes seules : relus sans effet (ils comptaient déjà parmi les gens). */
-  units?: unknown[]
-  camps: Camp[]
-  /** Avant les réserves par bande, la tribu tenait aussi les vivres de tous (`food`…). */
-  tribe: PlayerTribe & Partial<TribeState>
-  deposits: Deposit[]
-  herds: Herd[]
-  /** Abondance des terres en plages (absente d'avant les bandes : tout est intact). */
-  abundance?: number[]
-  /** Cellules tenues par les zones des bandes (absentes d'avant les bandes). */
-  bandCells?: number[]
-  /** La file de recherches et les pratiques sont absentes des sauvegardes d'avant elles. */
-  inventions: Omit<
-    InventionsState,
-    'queue' | 'practice' | 'practiced' | 'walked' | 'discovered' | 'rumor' | 'entered'
-  > &
-    Partial<
-      Pick<
-        InventionsState,
-        'queue' | 'practice' | 'practiced' | 'walked' | 'discovered' | 'rumor' | 'entered'
-      >
-    >
-  outcome: Outcome | null
-  nextId: number
-  fog: { cells: number[]; version: number; pass: number; lastViewed: Rect[] }
-  territory: {
-    owner: number[]
-    version: number
-    ownedCount: number
-    /** Frontières par propriétaire ; `frontier` : celle du joueur, d'avant les peuples. */
-    frontiers?: number[][]
-    frontier?: number[]
-    playerWeight: number
-    ownerCells?: number[]
-    ownerWeight?: number[]
-  }
-}
+export { SAVE_VERSION }
+export type { SaveData }
 
 /** Copie profonde d'un objet de données (sans fonctions ni tableaux typés). */
 function copy<T>(value: T): T {
@@ -153,6 +87,7 @@ export function saveGame(state: GameState): SaveData {
     camps: copy(state.camps),
     tribe: copy(state.tribe),
     deposits: copy(state.deposits),
+    wonders: copy(state.wonders),
     herds: copy(state.herds),
     abundance: encodeRuns(state.abundance),
     bandCells: [...state.bandCells],
@@ -181,12 +116,15 @@ export function saveGame(state: GameState): SaveData {
  * Reprend une partie : le monde est régénéré depuis la graine, puis tout ce qui a bougé
  * est remis en place. La suite de la partie est identique à celle de l'original.
  */
-export function loadGame(data: SaveData): GameState {
-  if (data?.version !== SAVE_VERSION) throw new Error('Sauvegarde d’une autre version du jeu')
-  const state = createGame(data.options)
+export function loadGame(save: SaveData): GameState {
+  const data = upgradeSave(save)
+  const print = data.world
+  // Le monde de cette graine n'est pas forcément le premier essayé par la génération.
+  const state = createGame(
+    data.options,
+    print === undefined ? undefined : (world) => worldPrint({ world }) === print,
+  )
   const size = state.world.width * state.world.height
-  if (data.world !== undefined && data.world !== worldPrint(state))
-    throw new Error('Sauvegarde d’un monde que cette version du jeu ne génère plus')
   // Une sauvegarde d'avant les pas reprend au début du mois.
   state.clock = { ...copy(data.clock), step: (data.clock as Partial<ClockState>).step ?? 0 }
   // L'année se déduit de la graine et du calendrier : rien à reprendre de la sauvegarde.
@@ -195,45 +133,20 @@ export function loadGame(data: SaveData): GameState {
   state.rng = createRng(data.rng)
   state.faunaRng = createRng(data.faunaRng)
   if (data.eventRng !== undefined) state.eventRng = createRng(data.eventRng)
-  // Un peuple d'une sauvegarde d'avant les relations part de la neutralité.
-  state.peoples = copy(data.peoples ?? []).map((p) => ({ ...p, relation: p.relation ?? 0 }))
+  state.peoples = copy(data.peoples ?? [])
   if (data.peopleRng !== undefined) state.peopleRng = createRng(data.peopleRng)
   state.achievements = copy(data.achievements ?? {})
   state.camps = copy(data.camps)
-  // Une partie d'avant les peuples nomades : leurs camps étaient fixes, ils restent sédentaires.
-  for (const people of state.peoples)
-    if (people.settlesAt === undefined)
-      for (const camp of state.camps) if (camp.owner === people.owner) camp.village = true
   state.tribe = {
     population: data.tribe.population,
     materials: copy(data.tribe.materials ?? {}),
   }
   state.deposits = copy(data.deposits)
+  // Les merveilles dépendent du départ, que les règles peuvent avoir changé depuis : on les
+  // garde. Une sauvegarde de la version 1 reprend celles du monde régénéré.
+  if (data.wonders) state.wonders = copy(data.wonders)
   state.herds = copy(data.herds)
-  // Avant la file de recherches et les pratiques, les sauvegardes n'en avaient pas.
-  state.inventions = {
-    ...copy(data.inventions),
-    queue: copy(data.inventions.queue ?? []),
-    practice: copy(data.inventions.practice ?? {}),
-    practiced: copy(data.inventions.practiced ?? {}),
-    walked: data.inventions.walked ?? 0,
-    // Avant les savoirs secrets, tout l'arbre était visible : on ne cache rien à une partie
-    // déjà commencée.
-    discovered: copy(data.inventions.discovered ?? allDiscovered()),
-    rumor: copy(data.inventions.rumor ?? {}),
-    // Avant le calendrier historique, on ne datait pas l'entrée dans les ères : la partie
-    // reprend au début de l'ère où elle est (voir plus bas).
-    entered: copy(data.inventions.entered ?? {}),
-  }
-  // Avant la métallurgie, le bronze s'inventait sans elle : on la donne à qui a le bronze.
-  const ranks = state.inventions.ranks
-  if (ranks.bronze && !ranks.metallurgie) ranks.metallurgie = 'E'
-  // Avant le lot C, la métallurgie et l'écriture se faisaient sans poterie ni calendrier.
-  if (ranks.metallurgie && !ranks.poterie) ranks.poterie = 'E'
-  if (ranks.ecriture && !ranks.calendrier) ranks.calendrier = 'E'
-  // Avant le lot D, les routes se faisaient sans la roue.
-  if (ranks.routes && !ranks.roue) ranks.roue = 'E'
-  if (data.inventions.entered === undefined) datePastEras(state.inventions, data.clock.tick)
+  state.inventions = copy(data.inventions) as InventionsState
   // L'irrigation porte les limons plus loin : la fertilité en dépend.
   refreshFertility(state)
   state.outcome = copy(data.outcome)
@@ -288,29 +201,11 @@ export function loadGame(data: SaveData): GameState {
   const camps = state.camps.filter((c) => c.owner === PLAYER)
   const people = camps.reduce((sum, c) => sum + (c.members ?? 0), 0)
   for (const c of camps) {
-    // Sauvegarde d'avant la récolte automatique : la part de chasseurs réglée n'existe plus.
-    delete (c as { hunting?: number }).hunting
-    if (c.larder) {
-      // Un champ ajouté depuis la sauvegarde garde sa valeur de départ au lieu de manquer.
-      c.larder = { ...createLarder(0), ...c.larder }
-      continue
-    }
+    if (c.larder) continue
     const food = data.tribe.food ?? 0
     larderOf(c).food = people > 0 ? (food * (c.members ?? 0)) / people : food / camps.length
   }
 
   state.events = []
   return state
-}
-
-/**
- * Sauvegarde d'avant le calendrier historique : chaque ère dont le savoir clé est fait est
- * datée du moment du chargement. La date reprend donc au début de l'ère atteinte.
- */
-function datePastEras(inventions: InventionsState, tick: number): void {
-  inventions.entered = { [ERAS[0]!.id]: 0 }
-  for (const kind of INVENTION_KINDS) {
-    const rules = INVENTION_RULES[kind]
-    if (rules.key && inventions.ranks[kind]) inventions.entered[rules.era] = tick
-  }
 }

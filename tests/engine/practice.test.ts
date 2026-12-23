@@ -267,6 +267,7 @@ describe('pratique et avantage dans la partie', () => {
     expect(copy.inventions.practice).toEqual(g.inventions.practice)
     expect(copy.inventions.practiced).toEqual(g.inventions.practiced)
     const old = JSON.parse(JSON.stringify(saveGame(g)))
+    old.version = 1
     delete old.inventions.practice
     delete old.inventions.practiced
     delete old.inventions.walked

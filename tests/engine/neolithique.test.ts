@@ -280,7 +280,7 @@ describe('sauvegardes d’avant le lot C', () => {
     g.inventions.ranks.metallurgie = 'B'
     g.inventions.ranks.bronze = 'E'
     g.inventions.ranks.ecriture = 'E'
-    const data = JSON.parse(JSON.stringify(saveGame(g)))
+    const data = { ...JSON.parse(JSON.stringify(saveGame(g))), version: 1 }
     const copy = loadGame(data)
     expect(copy.inventions.ranks.poterie).toBe('E')
     expect(copy.inventions.ranks.calendrier).toBe('E')

@@ -726,12 +726,12 @@ describe('sauvegarde automatique', () => {
     expect(slot.read()).toBeNull()
   })
 
-  it('une sauvegarde illisible est oubliée avec un message', async () => {
+  it('une sauvegarde illisible est gardée, avec un message', async () => {
     const game = useGameStore()
     slot.write({ version: -1, options: { seed: 'vieille' } } as never, 'hier')
     await game.resume()
     expect(game.world).toBeNull()
-    expect(game.error).toMatch(/autre version/)
-    expect(slot.read()).toBeNull()
+    expect(game.error).toMatch(/illisible/)
+    expect(slot.read()).not.toBeNull()
   })
 })

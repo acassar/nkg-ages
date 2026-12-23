@@ -38,6 +38,9 @@ jeu et affiche les vues que celui-ci lui renvoie. Seul le moteur applique les r�
   aux futurs robots d'équilibrage et aux sauvegardes rejouables.
 - **Déterminisme** : tout l'aléatoire passe par `core/random.ts` (graine). Même graine et mêmes
   commandes donnent la même partie, ce que vérifient les tests de scénario.
+- **Sauvegardes** (`engine/save/`) : le monde se régénère depuis la graine, le reste est écrit.
+  Tout changement de format augmente `SAVE_VERSION`, ajoute une étape à `migrations.ts` et un
+  exemple dans `tests/fixtures/saves` ; les tests le réclament.
 - **Monde continu, calcul sur grille** : le moteur raisonne sur une grille invisible
   (512 × 256 par défaut) ; le rendu la déforme et la lisse au pixel pour un monde organique.
 - **Mises à jour partielles** : le moteur note les zones modifiées (brouillard, territoire),

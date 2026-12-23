@@ -75,7 +75,7 @@ describe('client de jeu par Worker', () => {
     const other = setup().client
     const { view } = await other.load(JSON.parse(JSON.stringify(save)))
     expect(view.tick).toBe(save!.clock.tick)
-    await expect(other.load({ ...save!, version: 0 })).rejects.toThrow(/autre version/)
+    await expect(other.load({ ...save!, version: 0 })).rejects.toThrow(/illisible/)
   })
 
   it('transmet le refus d’une commande', async () => {

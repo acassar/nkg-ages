@@ -194,6 +194,7 @@ describe('savoirs secrets dans la partie', () => {
     const back = loadGame(data).inventions
     expect(back.discovered).toEqual({ harpon: true })
     expect(back.rumor).toEqual({ lance: 7 })
+    data.version = 1
     delete data.inventions.discovered
     delete data.inventions.rumor
     const old = loadGame(data).inventions

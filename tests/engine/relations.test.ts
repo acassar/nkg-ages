@@ -152,6 +152,7 @@ describe('relations', () => {
     expect(loadGame(data).peoples[0]!.relation).toBe(42)
     const old = JSON.parse(JSON.stringify(data))
     delete old.peoples[0].relation
+    old.version = 1
     expect(loadGame(old).peoples[0]!.relation).toBe(0)
   })
 })

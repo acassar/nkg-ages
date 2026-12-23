@@ -3,3 +3,4 @@ dist
 ci-out
 docs/roadmap.svg
 public/roadmap.svg
+tests/fixtures/saves

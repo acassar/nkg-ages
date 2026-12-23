@@ -1,0 +1,67 @@
+import type { ClockState } from '../core/clock'
+import type { Rect } from '../core/geometry'
+import type { Herd } from '../fauna/fauna'
+import type { Camp, NewGameOptions, Outcome, People, PlayerTribe } from '../game'
+import type { InventionsState } from '../inventions/inventions'
+import type { Deposit } from '../resources/deposits'
+import type { TribeState } from '../tribe/tribe'
+import type { Wonder } from '../wonders/wonders'
+
+/**
+ * Sauvegarde d'une partie : données simples, transformables en JSON.
+ * Le monde n'y est pas : il se régénère à l'identique depuis les options (graine).
+ */
+export interface SaveData {
+  version: number
+  options: NewGameOptions
+  clock: ClockState
+  rng: number
+  faunaRng: number
+  /** Absent des sauvegardes d'avant les événements rares : on repart alors de la graine. */
+  eventRng?: number
+  /** Peuples voisins et leur aléa : absents d'avant les peuples (la tribu y était seule). */
+  peoples?: People[]
+  /** Succès gagnés (absents des sauvegardes d'avant les succès). */
+  achievements?: Record<string, number>
+  peopleRng?: number
+  /** Empreinte du monde : si la génération a changé depuis, la sauvegarde n'a plus de sens. */
+  world?: number
+  /** Éclaireurs et chasseurs d'avant les bandes seules : relus sans effet (ils comptaient déjà parmi les gens). */
+  units?: unknown[]
+  camps: Camp[]
+  /** Avant les réserves par bande, la tribu tenait aussi les vivres de tous (`food`…). */
+  tribe: PlayerTribe & Partial<TribeState>
+  deposits: Deposit[]
+  /** Absentes des sauvegardes de la version 1. */
+  wonders?: Wonder[]
+  herds: Herd[]
+  /** Abondance des terres en plages (absente d'avant les bandes : tout est intact). */
+  abundance?: number[]
+  /** Cellules tenues par les zones des bandes (absentes d'avant les bandes). */
+  bandCells?: number[]
+  /** La file de recherches et les pratiques sont absentes des sauvegardes d'avant elles. */
+  inventions: Omit<
+    InventionsState,
+    'queue' | 'practice' | 'practiced' | 'walked' | 'discovered' | 'rumor' | 'entered'
+  > &
+    Partial<
+      Pick<
+        InventionsState,
+        'queue' | 'practice' | 'practiced' | 'walked' | 'discovered' | 'rumor' | 'entered'
+      >
+    >
+  outcome: Outcome | null
+  nextId: number
+  fog: { cells: number[]; version: number; pass: number; lastViewed: Rect[] }
+  territory: {
+    owner: number[]
+    version: number
+    ownedCount: number
+    /** Frontières par propriétaire ; `frontier` : celle du joueur, d'avant les peuples. */
+    frontiers?: number[][]
+    frontier?: number[]
+    playerWeight: number
+    ownerCells?: number[]
+    ownerWeight?: number[]
+  }
+}
