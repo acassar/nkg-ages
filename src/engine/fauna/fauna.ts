@@ -56,7 +56,7 @@ export function herdCanStand(world: World, x: number, y: number): boolean {
 export function wander(herd: Herd, world: World, rng: Rng, pasture?: Pasture): void {
   const { speed } = ANIMAL_RULES[herd.kind]
   if (pasture && Math.hypot(herd.goal.x - pasture.x, herd.goal.y - pasture.y) > pasture.roam)
-    herd.goal = pickGoal(herd, world, rng, pasture.x, pasture.y, pasture.roam)
+    herd.goal = pickGoal(herd, world, rng, pasture.x, pasture.y, pasture.roam, true)
   const dx = herd.goal.x - herd.x
   const dy = herd.goal.y - herd.y
   const dist = Math.hypot(dx, dy)
@@ -96,7 +96,7 @@ export function flee(
 
 function nextGoal(herd: Herd, world: World, rng: Rng, pasture?: Pasture) {
   return pasture
-    ? pickGoal(herd, world, rng, pasture.x, pasture.y, pasture.roam)
+    ? pickGoal(herd, world, rng, pasture.x, pasture.y, pasture.roam, true)
     : pickGoal(herd, world, rng, herd.x, herd.y, 6)
 }
 
@@ -107,10 +107,13 @@ function pickGoal(
   x: number,
   y: number,
   radius: number,
+  /** Le but reste dans le disque (un pâturage), pas seulement dans le carré qui le borde. */
+  round = false,
 ): { x: number; y: number } {
   for (let attempt = 0; attempt < 6; attempt++) {
     const gx = x + rng.range(-radius, radius)
     const gy = y + rng.range(-radius, radius)
+    if (round && Math.hypot(gx - x, gy - y) > radius) continue
     if (herdCanStand(world, gx, gy)) return { x: gx, y: gy }
   }
   return { x: herd.x, y: herd.y }

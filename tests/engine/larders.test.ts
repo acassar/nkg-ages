@@ -81,7 +81,7 @@ describe('réserve par bande', () => {
     larderOf(b).food = 0
     step(g)
     const famines = g.events.filter((e) => e.type === 'famine')
-    expect(famines).toEqual([{ type: 'famine', campId: b.id }])
+    expect(famines).toEqual([{ type: 'famine', campId: b.id, several: true }])
     expect(larderOf(a).starvingMonths).toBe(0)
     expect(larderOf(b).starvingMonths).toBe(1)
     expect(b.members).toBeLessThan(10)

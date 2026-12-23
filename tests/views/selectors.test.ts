@@ -316,7 +316,7 @@ describe('vues de partie', () => {
     expect(lance.blocked).toBe('Il faut 15 silex')
     g.inventions.ranks.lance = 'S'
     g.inventions.current = { kind: 'panier', progress: 45, work: 90 }
-    g.events.push({ type: 'invented', invention: 'lance', rank: 'B' })
+    g.events.push({ type: 'invented', invention: 'lance', rank: 'B', kept: 'S' })
     view = buildGameView(g)
     const [l, p] = view.inventions
     expect(l).toMatchObject({ rank: 'S', stat: 'Dégâts 7 ± 3' })

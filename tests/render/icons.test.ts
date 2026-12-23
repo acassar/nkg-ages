@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { RESOURCE_KINDS } from '@/engine/content/resources'
 import { FALLBACK_ICON, iconOf, RESOURCE_ICONS } from '@/render/icons'
-import { inkOn, luminance, RANK_COLORS, type Rgb } from '@/render/palette'
+import {
+  inkOn,
+  luminance,
+  RANK_COLORS,
+  RARITY_STARS,
+  RESOURCE_COLORS,
+  type Rgb,
+} from '@/render/palette'
 import { RANKS } from '@/engine/content/rarity'
 
 /** Contexte 2D factice : compte les tracés, sans navigateur. */
@@ -63,5 +70,23 @@ describe('couleurs de rareté', () => {
   it('garde le pictogramme lisible sur chaque teinte (contraste 3:1 au moins)', () => {
     for (const color of Object.values(RANK_COLORS))
       expect(contrast(inkOn(color), color)).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('étoiles de rareté', () => {
+  it('ne redescend jamais d’un rang au suivant : plus d’étoiles ou un métal plus précieux', () => {
+    const order = RANKS.map((rank) => RARITY_STARS[rank])
+    for (let i = 1; i < order.length; i++) {
+      const [before, after] = [order[i - 1]!, order[i]!]
+      expect(after.count).toBeGreaterThanOrEqual(before.count)
+      expect(after.count > before.count || after.color !== before.color).toBe(true)
+    }
+    expect(RARITY_STARS.S.glow).toBe(true)
+  })
+
+  it('donne une couleur propre à chaque ressource, lisible avec son pictogramme', () => {
+    const colors = RESOURCE_KINDS.map((kind) => RESOURCE_COLORS[kind]!)
+    for (const color of colors) expect(contrast(inkOn(color), color)).toBeGreaterThanOrEqual(3)
+    expect(new Set(colors.map(String)).size).toBe(RESOURCE_KINDS.length)
   })
 })

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
-import { cssColor, inkOn, RANK_COLORS } from '@/render'
+import { cssColor, RARITY_STARS } from '@/render'
 import { useGameStore } from '../stores/game'
 import { useSoundStore } from '../stores/sound'
 import AlertsPanel from './AlertsPanel.vue'
 import GoalsPanel from './GoalsPanel.vue'
 import HintBox from './HintBox.vue'
 import InventionsPanel from './InventionsPanel.vue'
-import MapFilters from './MapFilters.vue'
+import FieldsLegend from './FieldsLegend.vue'
+import JournalPanel from './JournalPanel.vue'
 import MapView from './MapView.vue'
 import OutcomeDialog from './OutcomeDialog.vue'
 import PeoplesPanel from './PeoplesPanel.vue'
@@ -35,11 +36,11 @@ onBeforeUnmount(() => stopSound?.())
 
 defineProps<{ benchmark?: boolean }>()
 
-/** Légende des rangs de rareté, aux couleurs des pastilles de la carte. */
+/** Légende de la rareté : les étoiles que la carte pose au-dessus des gisements. */
 const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
   rank,
-  background: cssColor(RANK_COLORS[rank]),
-  color: cssColor(inkOn(RANK_COLORS[rank])),
+  stars: '★'.repeat(RARITY_STARS[rank].count),
+  color: cssColor(RARITY_STARS[rank].color),
 }))
 </script>
 
@@ -55,22 +56,28 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
       <PeoplesPanel />
     </div>
     <HintBox />
-    <MapFilters />
-    <p v-if="game.error" class="notice parchment" role="alert" data-testid="notice">
-      {{ game.error }}
-      <button class="close" aria-label="Fermer" @click="game.dismissError()">×</button>
-    </p>
+    <FieldsLegend />
+    <JournalPanel />
+    <div class="notices" role="status">
+      <p v-if="game.error" class="notice refusal parchment" role="alert" data-testid="notice">
+        {{ game.error }}
+        <button class="close" aria-label="Fermer" @click="game.dismissError()">×</button>
+      </p>
+      <p v-for="t in game.toasts" :key="t.id" class="notice parchment" data-testid="notice">
+        <button class="open" title="Ouvrir le journal (J)" @click="game.toggleJournal(true)">
+          {{ t.text }}
+        </button>
+        <button class="close" aria-label="Fermer" @click="game.dismissToast(t.id)">×</button>
+      </p>
+    </div>
     <p class="hint parchment">
       Clic : choisir une bande · clic droit : l’y envoyer · glisser ou ZQSD : carte · molette : zoom
-      · Espace : pause · 1 à 5 : vitesse · T : savoirs · R : filtre ·
+      · Espace : pause · 1 à 5 : vitesse · T : savoirs · J : journal · Tab : camp suivant · I : camp
+      en attente ·
       <span class="legend" data-testid="rarity-legend" title="Rareté des gisements, de E à S"
         >rareté
-        <span
-          v-for="r in ranks"
-          :key="r.rank"
-          class="rank"
-          :style="{ background: r.background, color: r.color }"
-          >{{ r.rank }}</span
+        <span v-for="r in ranks" :key="r.rank" class="rank"
+          >{{ r.rank }} <span class="stars" :style="{ color: r.color }">{{ r.stars }}</span></span
         ></span
       >
     </p>
@@ -101,17 +108,38 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
   pointer-events: auto;
   flex-shrink: 0;
 }
-.notice {
+.notices {
   position: absolute;
   top: 72px;
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: min(640px, calc(100% - 32px));
+  pointer-events: none;
+}
+.notice {
+  position: relative;
   margin: 0;
-  padding: 8px 36px 8px 14px;
+  padding: 6px 32px 6px 14px;
+  border-radius: 3px;
+  pointer-events: auto;
+}
+.notice.refusal {
   border-color: var(--ink-red);
   color: var(--ink-red);
-  border-radius: 3px;
-  max-width: calc(100% - 32px);
+}
+.open {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .close {
   position: absolute;
@@ -138,11 +166,11 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
   white-space: nowrap;
 }
 .rank {
-  display: inline-block;
-  min-width: 15px;
-  margin-left: 2px;
-  text-align: center;
+  margin-left: 7px;
   font-weight: bold;
-  border-radius: 2px;
+}
+.stars {
+  -webkit-text-stroke: 0.6px var(--ink);
+  font-size: 14px;
 }
 </style>
