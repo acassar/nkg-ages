@@ -71,6 +71,8 @@ export interface SaveData {
     >
   outcome: Outcome | null
   nextId: number
+  /** Absent des sauvegardes d'avant le journal : il repart vide. */
+  journal?: GameState['journal']
   fog: { cells: number[]; version: number; pass: number; lastViewed: Rect[] }
   territory: {
     owner: number[]
@@ -159,6 +161,7 @@ export function saveGame(state: GameState): SaveData {
     inventions: copy(state.inventions),
     outcome: copy(state.outcome),
     nextId: state.nextId,
+    journal: copy(state.journal),
     fog: {
       cells: encodeRuns(state.fog.cells),
       version: state.fog.version,
@@ -299,7 +302,9 @@ export function loadGame(data: SaveData): GameState {
     larderOf(c).food = people > 0 ? (food * (c.members ?? 0)) / people : food / camps.length
   }
 
+  state.journal = copy(data.journal ?? [])
   state.events = []
+  state.fresh = []
   return state
 }
 

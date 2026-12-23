@@ -97,7 +97,7 @@ import {
   type Rect,
   unionRect,
 } from '@/engine'
-import { alertsOf } from './alerts'
+import { alertsOf, idleReason } from './alerts'
 import { cuesOf } from './sounds'
 import {
   BIOME_IDS,
@@ -108,6 +108,8 @@ import {
   type InventionView,
   type TreeView,
   type SeasonView,
+  type JournalCategory,
+  type JournalEntryView,
   type GameView,
   type GridPatch,
   type TribeView,
@@ -210,6 +212,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         colonists: colonistsOf(state, c),
         relocation: relocationOf(state, c),
         larder: larderView(state, c),
+        idle: idleReason(state, c)?.text ?? null,
       })),
     fog: patchOf(fogOf(state), state.world.width, full ? whole : state.fog.dirty),
     territory: territoryPatch(
@@ -218,6 +221,8 @@ export function buildGameView(state: GameState, full = false): GameView {
     ),
     abundance: abundancePatch(state, full ? whole : state.abundanceDirty),
     notices: state.events.map((e) => noticeOf(state, e)),
+    journal: journalViews(state, full ? state.journal : state.fresh),
+    journalFull: full,
     cues: cuesOf(state.events),
     tribe: tribeView(state),
     deposits: depositViews(state),
@@ -329,6 +334,46 @@ function roundGap(gap: number): number {
   return Math.round(gap / HISTORY_GAP_STEP) * HISTORY_GAP_STEP
 }
 
+/** Lignes du journal, datées et rédigées. */
+function journalViews(state: GameState, entries: GameState['journal']): JournalEntryView[] {
+  return entries.map((entry) => ({
+    id: entry.id,
+    date: `${SEASON_RULES[seasonOf(dateOfTick(entry.tick, startYear()).month)].name.toLowerCase()}, ${historyView(state, entry.tick).dateLabel}`,
+    category: categoryOf(entry.event),
+    kind: entry.event.type,
+    text: noticeOf(state, entry.event),
+    target: entry.at ? { ...entry.at } : null,
+  }))
+}
+
+function categoryOf(event: GameEvent): JournalCategory {
+  switch (event.type) {
+    case 'famine':
+    case 'raid':
+    case 'hunterKilled':
+    case 'bandGaveUp':
+    case 'defeat':
+      return 'danger'
+    case 'rare':
+      return EVENT_RULES[event.event].harmful ? 'danger' : 'monde'
+    case 'invented':
+    case 'discovered':
+    case 'eraReached':
+      return 'savoir'
+    case 'peopleMet':
+    case 'peopleGone':
+    case 'year':
+    case 'winter':
+      return 'monde'
+    case 'relocated':
+    case 'herdTamed':
+    case 'achievement':
+    case 'victory':
+    case 'meatLost':
+      return 'tribu'
+  }
+}
+
 /** Rédige un événement du moteur pour le joueur. */
 function noticeOf(state: GameState, event: GameEvent): string {
   switch (event.type) {
@@ -343,7 +388,7 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'defeat':
       return 'Défaite : la tribu a disparu.'
     case 'famine':
-      return state.camps.filter((c) => c.owner === PLAYER).length > 1
+      return event.several
         ? 'Famine : la réserve d’une de vos bandes est vide, elle perd des siens chaque mois.'
         : 'Famine : les réserves sont vides, la tribu perd des siens chaque mois.'
     case 'eraReached': {
@@ -361,8 +406,7 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'invented': {
       const rules = INVENTION_RULES[event.invention]
       const stat = statAt(rules.range, event.rank)
-      const best = state.inventions.ranks[event.invention]
-      const kept = best && best !== event.rank ? ` (le rang ${best} obtenu avant est gardé)` : ''
+      const kept = event.kept ? ` (le rang ${event.kept} obtenu avant est gardé)` : ''
       return `Invention : ${rules.name} de rang ${event.rank}, ${rules.stat.toLowerCase()} ${formatStat(stat, rules.unit)}${kept}.`
     }
     case 'rare':

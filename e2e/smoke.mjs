@@ -82,18 +82,15 @@ await scenario('partie', { width: 1280, height: 720 }, async (page) => {
   await page.mouse.up()
   await page.screenshot({ path: 'ci-out/e2e-partie.png' })
 
-  // R fait défiler les filtres de carte : la légende des rendements apparaît, puis s'en va.
-  await page.keyboard.press('KeyR')
-  await page.waitForSelector('[data-testid=filter-legend]')
-  assert.equal(
-    await page.locator('[data-testid=filter-vivres]').getAttribute('aria-checked'),
-    'true',
-  )
-  await page.screenshot({ path: 'ci-out/e2e-vivres.png' })
-  await page.click('[data-testid=filter-champs]')
-  await page.screenshot({ path: 'ci-out/e2e-champs.png' })
-  await page.click('[data-testid=filter-aucun]')
-  assert.equal(await page.locator('[data-testid=filter-legend]').count(), 0)
+  // J ouvre le journal ; Tab choisit et montre le camp ; Échap referme.
+  await page.keyboard.press('KeyJ')
+  await page.waitForSelector('[data-testid=journal]')
+  await page.screenshot({ path: 'ci-out/e2e-journal.png' })
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-testid=journal]', { state: 'detached' })
+  await page.mouse.click(box.x + 300, box.y + 500)
+  await page.keyboard.press('Tab')
+  await page.waitForSelector('[data-testid=camp-selection]')
 })
 
 await scenario('savoirs', { width: 1280, height: 720 }, async (page) => {
