@@ -355,8 +355,9 @@ function campOf(state: GameState, owner: number): Camp | null {
 export const START_CHOICES = 3
 const MAX_WORLD_RETRIES = 8
 
-export function createGame(options: NewGameOptions): GameState {
-  const { world, starts, water, grids } = worldWithStarts(options)
+/** `wanted` : le monde qu'une sauvegarde attend, parmi ceux que la graine peut donner. */
+export function createGame(options: NewGameOptions, wanted?: (world: World) => boolean): GameState {
+  const { world, starts, water, grids } = worldWithStarts(options, wanted)
   const rng = createRng(`partie:${world.seed}`)
   const site = options.randomStart
     ? rng.pick(starts)
@@ -998,7 +999,10 @@ function knownCell(state: GameState, x: number, y: number): boolean {
  * Génère le monde ; si une graine ne donne aucun départ viable (très rare),
  * on la dérive jusqu'à en trouver un. La graine retenue est celle du monde.
  */
-function worldWithStarts(options: NewGameOptions): {
+function worldWithStarts(
+  options: NewGameOptions,
+  wanted?: (world: World) => boolean,
+): {
   world: World
   starts: StartSite[]
   water: Float32Array
@@ -1007,6 +1011,7 @@ function worldWithStarts(options: NewGameOptions): {
   for (let attempt = 0; attempt < MAX_WORLD_RETRIES; attempt++) {
     const seed = attempt === 0 ? options.seed : `${options.seed}#${attempt}`
     const world = generateWorld({ seed, width: options.width, height: options.height })
+    if (wanted && !wanted(world)) continue
     const count = options.randomStart ? 12 : START_CHOICES
     const water = waterFood(world)
     const grids = { food: foodRichness(world, undefined, water), fertility: fertilityOf(world) }
@@ -1018,7 +1023,14 @@ function worldWithStarts(options: NewGameOptions): {
       options.landmass ?? MIN_LANDMASS,
     )
     if (starts.length > 0) return { world, starts, water, grids }
+    // Un monde attendu par une sauvegarde reste le bon, même si les règles du départ ont
+    // changé depuis : tout ce qui dépend du départ est relu dans la sauvegarde.
+    if (wanted) {
+      const middle = { x: Math.floor(world.width / 2), y: Math.floor(world.height / 2), score: 0 }
+      return { world, starts: [middle], water, grids }
+    }
   }
+  if (wanted) throw new Error('Sauvegarde d’un monde que cette version du jeu ne génère plus')
   throw new Error(`Aucun départ viable pour la graine « ${options.seed} »`)
 }
 

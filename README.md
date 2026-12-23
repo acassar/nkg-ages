@@ -55,6 +55,7 @@ couche ne connaît que celle du dessous, et la CI refuse tout import qui franchi
 | `pnpm e2e`          | test de fumée dans Chromium, bureau et téléphone (après `pnpm build`) |
 | `pnpm bench:map`    | mesure de la carte dans Chromium (après `pnpm build`)                 |
 | `pnpm sonde`        | équilibrage : un robot joue 40 parties, années de chaque étape        |
+| `pnpm plaisir`      | rythme : temps sans décision, choix, rencontres, raids, morts         |
 | `pnpm roadmap`      | régénère la roadmap graphique depuis `roadmap.json`                   |
 
 ## Roadmap

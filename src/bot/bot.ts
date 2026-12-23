@@ -35,13 +35,16 @@ export interface Bot {
   play(state: GameState): void
 }
 
-export function createBot(_seed: string): Bot {
+/** Par où passent les commandes du robot : la sonde s'y glisse pour les compter. */
+export type Send = typeof applyCommand
+
+export function createBot(_seed: string, send: Send = applyCommand): Bot {
   return {
     play(state) {
-      invent(state)
-      grow(state)
-      bands(state)
-      diplomacy(state)
+      invent(state, send)
+      grow(state, send)
+      bands(state, send)
+      diplomacy(state, send)
     },
   }
 }
@@ -51,7 +54,7 @@ export function createBot(_seed: string): Bot {
  * long (la pratique en a peut-être déjà fait une part ; à égalité, l'ordre du contenu), puis
  * on perfectionne.
  */
-function invent(state: GameState): void {
+function invent(state: GameState, send: Send): void {
   if (state.inventions.current) return
   const inv = state.inventions
   const fresh = INVENTION_KINDS.map((k, i) => ({
@@ -65,7 +68,7 @@ function invent(state: GameState): void {
   const again = INVENTION_KINDS.filter((k) => inv.ranks[k])
   for (const invention of [...fresh, ...again]) {
     if (cannotStart(state.inventions, invention, state.tribe.materials) !== null) continue
-    applyCommand(state, { type: 'invent', invention })
+    send(state, { type: 'invent', invention })
     return
   }
 }
@@ -74,14 +77,14 @@ function invent(state: GameState): void {
  * Villages et cités dès qu'on le peut ; un village assez grand lève des colons, que l'on
  * mène vers la terre connue la plus fertile hors de portée des autres villages.
  */
-function grow(state: GameState): void {
-  if (cannotBuildCity(state) === null) applyCommand(state, { type: 'buildCity' })
+function grow(state: GameState, send: Send): void {
+  if (cannotBuildCity(state) === null) send(state, { type: 'buildCity' })
   // Une bande ne se fixe qu'avec de quoi tenir trois mois après avoir bâti : sinon le
   // village naissant a faim jusqu'à sa première moisson.
   for (const band of bandsOf(state)) {
     const spare = (band.larder?.food ?? 0) - VILLAGE_RULES.foodCost
     if (spare >= (band.members ?? 0) * 3 && cannotBuildVillage(state, band.id) === null)
-      applyCommand(state, { type: 'buildVillage', campId: band.id })
+      send(state, { type: 'buildVillage', campId: band.id })
   }
   if (!state.inventions.ranks.agriculture) return
   // Pas de nouveaux colons tant que d'autres cherchent encore où s'installer.
@@ -92,11 +95,11 @@ function grow(state: GameState): void {
       cannotRaiseColonists(state, village) === null &&
       colonySite(state, village.x, village.y)
     )
-      applyCommand(state, { type: 'raiseColonists', campId: village.id })
+      send(state, { type: 'raiseColonists', campId: village.id })
   for (const band of bandsOf(state)) {
     if (band.target || !/Trop près/.test(cannotBuildVillage(state, band.id) ?? '')) continue
     const site = colonySite(state, band.x, band.y)
-    if (site) applyCommand(state, { type: 'moveCamp', campId: band.id, ...site })
+    if (site) send(state, { type: 'moveCamp', campId: band.id, ...site })
   }
 }
 
@@ -129,21 +132,20 @@ function colonySite(state: GameState, x: number, y: number): { x: number; y: num
 }
 
 /** Les bandes migrent seules ; une bande qui dépasse sa taille idéale se scinde. */
-function bands(state: GameState): void {
+function bands(state: GameState, send: Send): void {
   for (const band of bandsOf(state)) {
     // Des colons (l'agriculture connue) vont où le joueur les mène : grow() s'en charge.
     if (!band.roaming && !state.inventions.ranks.agriculture)
-      applyCommand(state, { type: 'setRoaming', campId: band.id, roaming: true })
+      send(state, { type: 'setRoaming', campId: band.id, roaming: true })
     if ((band.members ?? 0) > BAND_RULES.comfortSize)
-      applyCommand(state, { type: 'splitBand', campId: band.id })
+      send(state, { type: 'splitBand', campId: band.id })
   }
 }
 
 /** Un présent aux voisins qui deviennent hostiles. */
-function diplomacy(state: GameState): void {
+function diplomacy(state: GameState, send: Send): void {
   for (const people of state.peoples) {
     if (!people.met || people.relation >= BOT_RULES.giftBelow) continue
-    if (cannotGift(state, people) === null)
-      applyCommand(state, { type: 'gift', people: people.owner })
+    if (cannotGift(state, people) === null) send(state, { type: 'gift', people: people.owner })
   }
 }

@@ -210,7 +210,8 @@ export function buildGameView(state: GameState, full = false): GameView {
         id: c.id,
         name:
           c.owner === PLAYER
-            ? campTitle(c, state.inventions.ranks.agriculture !== undefined)
+            ? // Avec l'agriculture, toute bande peut fonder un village : ce sont des « Colons ».
+              campTitle(c, state.inventions.ranks.agriculture !== undefined)
             : null,
         x: c.x,
         y: c.y,

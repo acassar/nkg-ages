@@ -133,6 +133,8 @@ describe('noms des bandes et des villages', () => {
     expect(back.identity).toEqual(g.identity)
     expect(mine(back).map((c) => c.name)).toEqual(mine(g).map((c) => c.name))
 
+    // Format 2 : ni règle des masses de terre, ni noms.
+    data.version = 2
     delete data.options.identity
     delete data.options.landmass
     for (const camp of data.camps) delete camp.name
