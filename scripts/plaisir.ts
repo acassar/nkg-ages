@@ -1,0 +1,257 @@
+/**
+ * Mesures de la sonde du plaisir : ce que vit un joueur, plutôt que ce qu'il construit.
+ * Le robot joue ; on relève quand il décide, les choix que le jeu ouvre, les rencontres,
+ * les raids et les morts. Les durées sont celles de la vitesse 1.
+ */
+import {
+  cannotBuildCity,
+  cannotBuildVillage,
+  cannotBuy,
+  cannotGift,
+  cannotRaiseColonists,
+  cannotSplit,
+  cannotStart,
+  cannotTrade,
+  applyCommand,
+  bandsOf,
+  BUYABLE_KINDS,
+  createGame,
+  INVENTION_KINDS,
+  MONTHS_PER_SECOND,
+  PLAYER,
+  step,
+  type Command,
+  type GameState,
+} from '../src/engine'
+import { BOT_RULES, createBot } from '../src/bot/bot'
+
+export const SECONDS_PER_MONTH = 1 / MONTHS_PER_SECOND[1]
+
+/** Au-delà de ce vide, le joueur n'a fait que regarder (but : une décision toutes les 30 à 60 s). */
+export const IDLE_SECONDS = 60
+
+/** Commandes du robot qui sont des décisions (le reste n'est que réglage). */
+export const DECISIONS: readonly Command['type'][] = [
+  'invent',
+  'moveCamp',
+  'splitBand',
+  'gift',
+  'trade',
+  'buy',
+  'buildVillage',
+  'raiseColonists',
+  'relocateVillage',
+  'buildCity',
+]
+
+/** Périodes mesurées, en années de jeu : le début compte plus que la suite. */
+export const PERIODS: readonly (readonly [number, number])[] = [
+  [0, 10],
+  [10, 30],
+  [30, 60],
+]
+
+/** Les choix que le jeu propose à cet instant, un nom par choix (« village:12 »). */
+export function openChoices(state: GameState): Set<string> {
+  const open = new Set<string>()
+  const { inventions, tribe } = state
+  if (
+    !inventions.current &&
+    INVENTION_KINDS.some((k) => cannotStart(inventions, k, tribe.materials) === null)
+  )
+    open.add('recherche')
+  for (const band of bandsOf(state)) {
+    if (cannotSplit(state, band) === null) open.add(`scission:${band.id}`)
+    if (cannotBuildVillage(state, band.id) === null) open.add(`village:${band.id}`)
+  }
+  for (const camp of state.camps)
+    if (camp.owner === PLAYER && cannotRaiseColonists(state, camp) === null)
+      open.add(`colons:${camp.id}`)
+  if (cannotBuildCity(state) === null) open.add('cité')
+  for (const people of state.peoples) {
+    if (!people.met) continue
+    // Un présent ne devient un choix que quand le voisin se fâche.
+    if (people.relation < BOT_RULES.giftBelow && cannotGift(state, people) === null)
+      open.add(`présent:${people.owner}`)
+    if (cannotTrade(state, people) === null) open.add(`échange:${people.owner}`)
+    if (BUYABLE_KINDS.some((k) => cannotBuy(state, people, k) === null))
+      open.add(`achat:${people.owner}`)
+  }
+  return open
+}
+
+/** La famille d'un choix : « village:12 » → « village ». */
+export const familyOf = (choice: string) => choice.split(':')[0]!
+
+export interface Game {
+  seed: string
+  /** Mois joués (moins que prévu après une défaite). */
+  months: number
+  defeat: boolean
+  /** Mois de chaque décision du robot. */
+  decisions: number[]
+  /** Mois où un choix s'est ouvert (un échange ou un achat ne compte qu'à sa première fois). */
+  offers: { month: number; kind: string }[]
+  firstMeeting: number | null
+  meetings: number
+  raids: number
+  famineMonths: number
+  /** Gens perdus : en tout (baisses d'un mois sur l'autre), et par cause quand on la connaît. */
+  deaths: { total: number; raids: number; hunt: number; sickness: number }
+}
+
+export function play(seed: string, years: number): Game {
+  const state = createGame({ seed, randomStart: true })
+  const game: Game = {
+    seed,
+    months: 0,
+    defeat: false,
+    decisions: [],
+    offers: [],
+    firstMeeting: null,
+    meetings: 0,
+    raids: 0,
+    famineMonths: 0,
+    deaths: { total: 0, raids: 0, hunt: 0, sickness: 0 },
+  }
+  const bot = createBot(seed, (s, command) => {
+    const result = applyCommand(s, command)
+    if (result.ok && DECISIONS.includes(command.type)) game.decisions.push(game.months)
+    return result
+  })
+  let before = new Set<string>()
+  const once = new Set<string>()
+  for (let month = 0; month < years * 12; month++) {
+    game.months = month
+    const open = openChoices(state)
+    for (const choice of open) {
+      const kind = familyOf(choice)
+      // L'échange revient chaque mois : ce n'est une nouveauté que la première fois.
+      const recurring = kind === 'échange' || kind === 'achat'
+      if (recurring ? once.has(choice) : before.has(choice)) continue
+      once.add(choice)
+      game.offers.push({ month, kind })
+    }
+    bot.play(state)
+    // Ce que le robot vient de prendre pourra se rouvrir : une recherche finie, par exemple.
+    before = openChoices(state)
+    const population = state.tribe.population
+    step(state)
+    observe(game, state, population)
+    game.months = month + 1
+    state.events.length = 0
+    if (state.outcome?.type === 'defeat') {
+      game.defeat = true
+      break
+    }
+  }
+  return game
+}
+
+/** Relève ce qui est arrivé pendant le mois qui vient de se jouer. */
+export function observe(game: Game, state: GameState, populationBefore: number): void {
+  for (const e of state.events) {
+    if (e.type === 'peopleMet') {
+      game.meetings++
+      game.firstMeeting ??= game.months
+    } else if (e.type === 'raid') {
+      game.raids++
+      game.deaths.raids += e.killed
+    } else if (e.type === 'hunterKilled') game.deaths.hunt++
+    else if (e.type === 'rare' && e.event === 'maladie') game.deaths.sickness -= e.amount
+  }
+  if (state.camps.some((c) => c.owner === PLAYER && (c.larder?.starvingMonths ?? 0) > 0))
+    game.famineMonths++
+  game.deaths.total += Math.max(0, populationBefore - state.tribe.population)
+}
+
+export interface Idle {
+  /** Nombre de vides entre deux décisions, médiane et 90e centile, en secondes. */
+  median: number
+  p90: number
+  longest: number
+  /** Part du temps passée dans un vide de plus de IDLE_SECONDS. */
+  idleShare: number
+  /** Décisions par minute. */
+  perMinute: number
+}
+
+/**
+ * Temps sans décision entre les mois `from` et `to` : les vides entre deux mois où le joueur
+ * décide, bords compris. Plusieurs décisions le même mois n'en font qu'une.
+ */
+export function idleTime(decisions: readonly number[], from: number, to: number): Idle {
+  const inside = [...new Set(decisions.filter((m) => m >= from && m < to))].sort((a, b) => a - b)
+  const marks = [from, ...inside, to]
+  const gaps = marks
+    .slice(1)
+    .map((m, i) => (m - marks[i]!) * SECONDS_PER_MONTH)
+    .filter((g) => g > 0)
+    .sort((a, b) => a - b)
+  const seconds = (to - from) * SECONDS_PER_MONTH
+  const at = (q: number) => gaps[Math.min(gaps.length - 1, Math.floor(q * gaps.length))] ?? 0
+  return {
+    median: at(0.5),
+    p90: at(0.9),
+    longest: gaps.at(-1) ?? 0,
+    idleShare: seconds > 0 ? gaps.filter((g) => g > IDLE_SECONDS).reduce(sum, 0) / seconds : 0,
+    perMinute: seconds > 0 ? (inside.length * 60) / seconds : 0,
+  }
+}
+
+const sum = (a: number, b: number) => a + b
+const mean = (values: number[]) => (values.length > 0 ? values.reduce(sum, 0) / values.length : 0)
+const median = (values: number[]) =>
+  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? null
+const round = (n: number) => Math.round(n * 10) / 10
+
+/** Le tableau de la sonde : des moyennes par partie, période par période. */
+export function summarize(games: readonly Game[]) {
+  const periods: Record<string, Record<string, number>> = {}
+  for (const [start, end] of PERIODS) {
+    const from = start * 12
+    // Les parties finies avant la période ne la tirent pas vers le bas.
+    const alive = games.filter((g) => g.months > from)
+    if (alive.length === 0) continue
+    const spans = alive.map((g) => {
+      const to = Math.min(end * 12, g.months)
+      const offers = g.offers.filter((o) => o.month >= from && o.month < to)
+      return {
+        idle: idleTime(g.decisions, from, to),
+        offers: (offers.length * 60) / ((to - from) * SECONDS_PER_MONTH),
+      }
+    })
+    periods[`ans ${start} à ${end}`] = {
+      'vide médian (s)': round(mean(spans.map((s) => s.idle.median))),
+      'vide p90 (s)': round(mean(spans.map((s) => s.idle.p90))),
+      'plus long vide (s)': round(mean(spans.map((s) => s.idle.longest))),
+      'temps en vide > 60 s (%)': Math.round(mean(spans.map((s) => s.idle.idleShare)) * 100),
+      'décisions / min': round(mean(spans.map((s) => s.idle.perMinute))),
+      'choix ouverts / min': round(mean(spans.map((s) => s.offers))),
+    }
+  }
+  const offers: Record<string, number> = {}
+  for (const g of games)
+    for (const o of g.offers) offers[o.kind] = (offers[o.kind] ?? 0) + 1 / games.length
+  for (const kind of Object.keys(offers)) offers[kind] = round(offers[kind]!)
+  const met = games.filter((g) => g.firstMeeting !== null)
+  return {
+    parties: games.length,
+    défaites: games.filter((g) => g.defeat).length,
+    périodes: periods,
+    'choix ouverts par partie': offers,
+    rencontres: {
+      'parties avec un voisin rencontré (%)': Math.round((met.length / games.length) * 100),
+      'première rencontre (an, médiane)': median(met.map((g) => round(g.firstMeeting! / 12))),
+      'voisins rencontrés par partie': round(mean(games.map((g) => g.meetings))),
+    },
+    'raids par partie': round(mean(games.map((g) => g.raids))),
+    'mois de famine par partie': round(mean(games.map((g) => g.famineMonths))),
+    'morts par partie': {
+      total: round(mean(games.map((g) => g.deaths.total))),
+      'aux raids': round(mean(games.map((g) => g.deaths.raids))),
+      'à la chasse': round(mean(games.map((g) => g.deaths.hunt))),
+      'de maladie': round(mean(games.map((g) => g.deaths.sickness))),
+    },
+  }
+}

@@ -284,6 +284,7 @@ describe('arbre des savoirs dans la partie', () => {
     const data = JSON.parse(JSON.stringify(saveGame(g)))
     expect(loadGame(data).inventions.queue).toEqual(['feu'])
     delete data.inventions.queue
+    data.version = 1
     expect(loadGame(data).inventions.queue).toEqual([])
   })
 })

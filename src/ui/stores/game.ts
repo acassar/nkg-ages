@@ -192,17 +192,18 @@ export const useGameStore = defineStore('game', () => {
     return open((c) => c.newGame(options), autosave)
   }
 
-  /** Reprend la partie sauvegardée ; une sauvegarde illisible est oubliée. */
+  /** Reprend la partie sauvegardée ; une sauvegarde qui ne se relit pas n'est pas effacée. */
   async function resume() {
     const save = slot.read()
     if (!save) {
+      slot.setAside()
       forgetSave()
       return report('Aucune partie à reprendre')
     }
     const options = (save as SaveData).options
     pausable = !options?.spectator && !options?.autopilot
     await open((c) => c.load(save as SaveData))
-    if (!client) forgetSave()
+    if (!client) slot.setAside()
   }
 
   async function open(

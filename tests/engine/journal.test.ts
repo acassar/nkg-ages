@@ -58,6 +58,7 @@ describe('journal', () => {
     const data = JSON.parse(JSON.stringify(saveGame(g)))
     expect(loadGame(data).journal).toEqual(g.journal)
     delete data.journal
+    data.version = 1
     const old = loadGame(data)
     expect(old.journal).toEqual([])
     expect(old.fresh).toEqual([])
