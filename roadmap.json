@@ -312,6 +312,10 @@
         {
           "title": "Anciennes sauvegardes converties à chaque nouveau format",
           "status": "done"
+        },
+        {
+          "title": "Événements à choix : maladie, nouveaux venus, tempête, migration",
+          "status": "done"
         }
       ]
     },
@@ -343,6 +347,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "É1 : événements à choix (maladie, nouveaux venus, tempête, migration) : chaque réponse a son prix, affiché avant de choisir ; le temps se met en pause, et sans réponse en six mois la tribu décide seule"
+    },
     {
       "date": "2026-12-23",
       "text": "Correction : Tab ne change de camp que depuis la carte ; sur un bouton, il passe à l’élément suivant"

@@ -86,6 +86,9 @@ export {
   campEfficiency,
   tribeEfficiency,
   cannotSplit,
+  cannotChoose,
+  choiceEffects,
+  storedFood,
   huntersIn,
   defendersIn,
   plannedHunters,
@@ -123,6 +126,8 @@ export type {
   NewGameOptions,
   Camp,
   Outcome,
+  Dilemma,
+  ChoiceEffects,
   People,
   PlayerTribe,
 } from './game'
@@ -142,6 +147,8 @@ export { WONDER_RULES, WONDER_KINDS, WONDER_PLACEMENT } from './content/wonders'
 export type { WonderKind } from './content/wonders'
 export { EVENT_KINDS, EVENT_RULES, EVENT_RULES_GLOBAL } from './content/events'
 export type { EventKind } from './content/events'
+export { DILEMMAS, CHOICE_RULES } from './content/choices'
+export type { ChoiceId, ChoiceRules, DilemmaRules } from './content/choices'
 export { PEOPLE_RULES, PEOPLE_NAMES } from './content/peoples'
 export { RELATION_RULES, MOODS, BUYABLE_KINDS, type BuyableKind } from './content/relations'
 export { WORLD_SIZES, GAME_SETUP } from './content/setup'

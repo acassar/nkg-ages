@@ -62,14 +62,14 @@ describe('pause automatique', () => {
   })
 
   it('au choix : savoir trouvé, file vide', () => {
-    const prefs = { raid: false, famine: false, savoir: true, file: true }
+    const prefs = { choix: false, raid: false, famine: false, savoir: true, file: true }
     expect(autoPauseReason(prefs, [entry(1, 'raid'), entry(2, 'discovered')], true)).toBe(
       'un savoir trouvé, la file de recherches vide',
     )
   })
 
   it('retient le choix, et se remet d’une préférence illisible', () => {
-    storeAutoPause({ ...AUTO_PAUSE_DEFAULTS, raid: false })
+    storeAutoPause({ ...AUTO_PAUSE_DEFAULTS, choix: false, raid: false })
     expect(loadAutoPause().raid).toBe(false)
     localStorage.setItem('nkg-ages.pause-auto', '{pas du json')
     expect(loadAutoPause()).toEqual(AUTO_PAUSE_DEFAULTS)
@@ -153,7 +153,7 @@ describe('panneau du journal', () => {
 
   it('le bouton du journal compte les dangers pas encore lus', async () => {
     const { game, send } = await pushable()
-    game.setAutoPause({ raid: false, famine: false, savoir: false, file: false })
+    game.setAutoPause({ choix: false, raid: false, famine: false, savoir: false, file: false })
     const bar = mount(TopBar)
     await send({ journal: [entry(1, 'raid'), entry(2, 'invented', { category: 'savoir' })] })
     expect(bar.find('[data-testid=journal-unread]').text()).toBe('1')

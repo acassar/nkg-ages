@@ -189,8 +189,32 @@ export interface GameView {
   alerts: AlertView[]
   /** Peuples voisins rencontrés et encore en vie. */
   peoples: PeopleView[]
+  /** Événement qui attend une réponse, ou null. */
+  dilemma: DilemmaView | null
   /** Fin de partie, ou null tant qu'elle dure. */
   outcome: OutcomeView | null
+}
+
+export interface DilemmaView {
+  /** Change à chaque nouvelle question. */
+  id: string
+  title: string
+  /** Rang de rareté de l'événement. */
+  rank: string
+  story: string
+  choices: ChoiceView[]
+  /** Ce que la tribu fera seule, et dans combien de mois. */
+  fallback: string
+  monthsLeft: number
+}
+
+export interface ChoiceView {
+  id: string
+  label: string
+  /** Ce que le choix change, déjà rédigé. */
+  effects: string[]
+  /** Pourquoi il est impossible pour l'instant, ou null. */
+  blocked: string | null
 }
 
 /** Famille d'une ligne du journal, pour la filtrer. */
@@ -216,6 +240,8 @@ export type JournalKind =
   | 'achievement'
   | 'bandGaveUp'
   | 'relocated'
+  | 'dilemma'
+  | 'chosen'
 
 export interface JournalEntryView {
   id: number
