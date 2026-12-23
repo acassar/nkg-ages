@@ -10,9 +10,9 @@ import { nextCamp } from '@/ui/camps'
 import JournalPanel from '@/ui/components/JournalPanel.vue'
 import TopBar from '@/ui/components/TopBar.vue'
 import { TOAST_MAX, useClientFactory, useGameStore, useSaveSlotFactory } from '@/ui/stores/game'
-import type { CampView, GameView, JournalEntryView } from '@/views/types'
+import type { CampView, GameView, JournalEntryView, JournalKind } from '@/views/types'
 
-const entry = (id: number, kind: string, extra: Partial<JournalEntryView> = {}) => ({
+const entry = (id: number, kind: JournalKind, extra: Partial<JournalEntryView> = {}) => ({
   id,
   date: 'été, 11 000 av. J.-C.',
   category: 'danger' as const,

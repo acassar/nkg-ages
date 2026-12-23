@@ -12,7 +12,7 @@ import {
   type MapRenderer,
 } from '@/render'
 import { depositAt, describeDeposit, describeWonder } from '../deposits'
-import { intentOf, isBrowserShortcut } from '../keyboard'
+import { intentOf, isBrowserShortcut, tabCyclesCamps } from '../keyboard'
 import { describeYield } from '../yields'
 import { useGameStore } from '../stores/game'
 import { BIOME_IDS, type GameView, type GridPatch } from '@/views/types'
@@ -100,8 +100,13 @@ function onKey(event: KeyboardEvent, down: boolean) {
   if (!intent) return
   // Un relâchement compte toujours : sinon la carte continuerait de glisser.
   if (down && isBrowserShortcut(event)) return
-  // Sur la planche des savoirs, Tab garde son rôle : passer d'un bouton à l'autre.
-  if (intent.kind === 'camp' && !intent.idle && game.treeOpen) return
+  // Sur la planche des savoirs ou un bouton, Tab garde son rôle : passer à l'élément suivant.
+  if (
+    intent.kind === 'camp' &&
+    !intent.idle &&
+    (game.treeOpen || !tabCyclesCamps(event.target, document.body))
+  )
+    return
   event.preventDefault()
   if (intent.kind === 'pan') {
     if (down) held.add(event.code)
