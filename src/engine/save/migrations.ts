@@ -13,13 +13,13 @@ import { createLarder } from '../tribe/tribe'
 import type { SaveData } from './format'
 
 /** Version du format écrit par ce jeu. */
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 /** Convertit, sur place, une sauvegarde d'une version vers la suivante. */
 type Migration = (save: SaveData) => void
 
 /** `MIGRATIONS[0]` convertit la version 1 en version 2, et ainsi de suite. */
-export const MIGRATIONS: readonly Migration[] = [fromVersion1, fromVersion2]
+export const MIGRATIONS: readonly Migration[] = [fromVersion1, fromVersion2, fromVersion3]
 
 /**
  * Rend la sauvegarde au format actuel, sans toucher à l'originale. Refuse ce qui n'est pas
@@ -105,4 +105,9 @@ function datePastEras(inventions: InventionsState, tick: number): void {
  */
 function fromVersion2(save: SaveData): void {
   save.options.landmass ??= 0
+}
+
+/** La version 4 a les événements à choix : aucun n'attend dans une partie d'avant eux. */
+function fromVersion3(save: SaveData): void {
+  save.dilemma = null
 }

@@ -88,3 +88,62 @@ describe('campements qui attendent un ordre', () => {
     expect(idleReason(g, band)?.kind).toBe('convoi')
   })
 })
+
+describe('événements à choix vus par le joueur', () => {
+  it('montre la question, ses prix et ce que la tribu fera sinon', () => {
+    const g = game()
+    g.clock.tick = 24
+    g.tribe.population = 40
+    g.camps[0]!.larder!.food = 10
+    g.dilemma = { event: 'maladie', since: 22 }
+    const { dilemma } = buildGameView(g)
+    expect(dilemma).toMatchObject({
+      title: 'Maladie',
+      rank: 'C',
+      fallback: 'Les tenir à l’écart',
+      monthsLeft: 4,
+    })
+    expect(dilemma!.choices).toEqual([
+      {
+        id: 'veiller',
+        label: 'Veiller les malades',
+        effects: ['2 personnes de moins', '60 rations de moins'],
+        blocked: 'Il faut 60 rations en réserve',
+      },
+      {
+        id: 'ecarter',
+        label: 'Les tenir à l’écart',
+        effects: ['5 personnes de moins'],
+        blocked: null,
+      },
+    ])
+    g.dilemma = { event: 'migration', since: 24 }
+    expect(buildGameView(g).dilemma!.choices[0]!.effects).toContain(
+      '4 chances sur 10 de perdre un chasseur',
+    )
+    g.dilemma = null
+    expect(buildGameView(g).dilemma).toBeNull()
+  })
+
+  it('raconte la question puis la réponse au journal', () => {
+    const g = game()
+    emit(g, { type: 'dilemma', event: 'tempete' })
+    emit(g, {
+      type: 'chosen',
+      event: 'tempete',
+      choice: 'sauver',
+      expired: true,
+      food: -3,
+      people: -2,
+      silex: 0,
+      research: 0,
+      herd: 0,
+    })
+    const [asked, answered] = buildGameView(g, true).journal
+    expect(asked).toMatchObject({ category: 'danger', kind: 'dilemma' })
+    expect(asked!.text).toContain('La tribu attend votre décision')
+    expect(answered!.text).toBe(
+      'Tempête : sauver les réserves (faute de réponse). Bilan : 2 personnes de moins, 3 rations de moins.',
+    )
+  })
+})

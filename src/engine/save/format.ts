@@ -1,7 +1,15 @@
 import type { ClockState } from '../core/clock'
 import type { Rect } from '../core/geometry'
 import type { Herd } from '../fauna/fauna'
-import type { Camp, GameState, NewGameOptions, Outcome, People, PlayerTribe } from '../game'
+import type {
+  Camp,
+  Dilemma,
+  GameState,
+  NewGameOptions,
+  Outcome,
+  People,
+  PlayerTribe,
+} from '../game'
 import type { InventionsState } from '../inventions/inventions'
 import type { Deposit } from '../resources/deposits'
 import type { TribeState } from '../tribe/tribe'
@@ -19,6 +27,8 @@ export interface SaveData {
   faunaRng: number
   /** Absent des sauvegardes d'avant les événements rares : on repart alors de la graine. */
   eventRng?: number
+  /** Événement à choix en attente (absent d'avant eux). */
+  dilemma?: Dilemma | null
   /** Peuples voisins et leur aléa : absents d'avant les peuples (la tribu y était seule). */
   peoples?: People[]
   /** Succès gagnés (absents des sauvegardes d'avant les succès). */
