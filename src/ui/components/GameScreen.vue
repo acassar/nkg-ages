@@ -13,6 +13,7 @@ import JournalPanel from './JournalPanel.vue'
 import MapView from './MapView.vue'
 import OutcomeDialog from './OutcomeDialog.vue'
 import PeoplesPanel from './PeoplesPanel.vue'
+import RaidPanel from './RaidPanel.vue'
 import SelectionBar from './SelectionBar.vue'
 import TopBar from './TopBar.vue'
 import TreePlate from './TreePlate.vue'
@@ -52,6 +53,7 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
     <InventionsPanel />
     <SelectionBar />
     <div class="side">
+      <RaidPanel />
       <GoalsPanel />
       <AlertsPanel />
       <PeoplesPanel />

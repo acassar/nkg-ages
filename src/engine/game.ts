@@ -43,6 +43,8 @@ import { bandSight, herdsSeenBy, safePrey } from './bands/sight'
 import { PEOPLE_NAMES, PEOPLE_RULES } from './content/peoples'
 import { BUYABLE_KINDS, MOODS, RELATION_RULES, type BuyableKind } from './content/relations'
 import { CITY_RULES } from './content/cities'
+import { RAID_RULES } from './content/raids'
+import { assault, defenseOf, raidChance, raidSize, tributeFor } from './raids/raids'
 import { ACHIEVEMENTS } from './content/achievements'
 import { unlockAchievements, type AchievementFacts } from './achievements/achievements'
 import { WONDER_PLACEMENT, WONDER_RULES } from './content/wonders'
@@ -161,6 +163,8 @@ export interface NewGameOptions {
   landmass?: number
   /** Nombre de peuples voisins au plus (par défaut PEOPLE_RULES.count ; 0 : la tribu est seule). */
   peoples?: number
+  /** Mode paisible : les voisins ne lancent jamais de raid. */
+  peaceful?: boolean
 }
 
 /** Un peuple voisin : il vit sous le brouillard, sur ses terres (propriétaire `owner`). */
@@ -182,6 +186,21 @@ export interface People {
   settlesAt?: number
   /** Cellules que tiennent les zones de ses bandes (elles les rendent en partant). */
   zone?: number[]
+  /** Tick de son dernier départ en raid : il ne repart pas de sitôt. */
+  lastRaid?: number
+}
+
+/** Une troupe de pillards en marche contre un campement du joueur. */
+export interface RaidParty extends Mover {
+  id: number
+  /** Peuple d'où elle vient. */
+  owner: number
+  /** Campement qu'elle vise : elle le suit s'il se déplace. */
+  campId: number
+  /** Nombre de pillards. */
+  size: number
+  /** Tick du départ. */
+  since: number
 }
 
 /**
@@ -268,8 +287,22 @@ export type GameEvent =
   | { type: 'year'; yieldFactor: number }
   /** Le joueur aperçoit pour la première fois un peuple voisin. */
   | { type: 'peopleMet'; name: string }
-  /** Un peuple hostile a pillé la réserve (`stolen` rations ; `killed` : personnes perdues). */
-  | { type: 'raid'; name: string; stolen: number; saved: number; killed: number }
+  /** Des pillards d'un peuple sont en marche vers un campement. */
+  | { type: 'raidComing'; name: string; size: number; months: number }
+  /** Les pillards ont frappé (`stolen` rations ; `killed` : personnes perdues). */
+  | {
+      type: 'raid'
+      name: string
+      stolen: number
+      saved: number
+      killed: number
+      /** La défense les a mis en fuite. */
+      repelled?: boolean
+    }
+  /** Un tribut a renvoyé les pillards chez eux. */
+  | { type: 'raidPaid'; name: string; food: number }
+  /** Les pillards abandonnent la poursuite. */
+  | { type: 'raidEscaped'; name: string }
   /** Un peuple déjà rencontré a disparu. */
   | { type: 'peopleGone'; name: string }
   /** La réserve était pleine : une part de la viande rapportée est perdue. */
@@ -322,6 +355,8 @@ export interface GameState {
   peoples: People[]
   peopleRng: Rng
   camps: Camp[]
+  /** Pillards en marche contre le joueur. */
+  raids: RaidParty[]
   fog: FogState
   territory: TerritoryState
   tribe: PlayerTribe
@@ -408,6 +443,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     peoples: [],
     peopleRng: createRng(`peuples:${world.seed}`),
     camps: [],
+    raids: [],
     fog: createFog(world.width, world.height),
     territory: createTerritory(world.width, world.height, grids.food, water),
     waterFood: water,
@@ -1202,6 +1238,21 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       shiftRelation(people, RELATION_RULES.tradeRelation)
       return { ok: true }
     }
+    case 'payRaid': {
+      const party = state.raids.find((r) => r.id === command.raidId)
+      const reason = cannotPayRaid(state, party)
+      const people = party && state.peoples.find((p) => p.owner === party.owner)
+      if (reason || !party || !people)
+        return { ok: false, reason: reason ?? 'Aucun pillard à payer' }
+      const food = tributeFor(party.size)
+      larderOf(richestCamp(state)!).food -= food
+      people.tribe.food += food
+      people.lastRaid = state.clock.tick
+      shiftRelation(people, RAID_RULES.tributeRelation)
+      dropRaid(state, party)
+      emit(state, { type: 'raidPaid', name: people.name, food }, party)
+      return { ok: true }
+    }
     case 'buildVillage': {
       const reason = cannotBuildVillage(state, command.campId)
       if (reason) return { ok: false, reason }
@@ -1283,6 +1334,9 @@ export function advance(state: GameState): void {
   const pace = 1 + inventionMean(state.inventions, 'portage') / 100
   if (marchBands(state, pace)) refreshBands(state)
   marchPeoples(state)
+  marchRaids(state)
+  // Un assaut a pu emporter la tribu : le temps s'arrête là.
+  if ((state.outcome as Outcome | null)?.type === 'defeat') return
   for (const herd of state.herds) wander(herd, state.world, state.faunaRng, pastureOf(state, herd))
   state.clock.step++
   if (state.clock.step >= STEPS_PER_MONTH) {
@@ -1809,54 +1863,222 @@ export function closeCamps(state: GameState, owner: number): number {
 }
 
 /**
- * Raid d'un peuple hostile : il emporte des vivres, d'autant plus qu'il est nombreux ; les
- * chasseurs des campements en sauvent une part. Une réserve vide coûte une vie à la place.
+ * Un peuple qui n'est pas amical peut partir piller : sa troupe se met en marche vers le
+ * campement du joueur le plus proche des siens, et apparaît à quelque distance de lui.
+ * Jamais en mode paisible, ni les premières années, ni deux troupes à la fois.
  */
-export function raid(state: GameState, people: People): void {
-  if (state.peopleRng.next() >= RELATION_RULES.raidChance) return
-  const camp = raidTarget(state, people)
-  if (!camp) return
-  const larder = larderOf(camp)
-  const defense = Math.min(
-    RELATION_RULES.maxDefense,
-    defendersIn(camp) * RELATION_RULES.defensePerHunter,
+export function planRaid(state: GameState, people: People): void {
+  if (state.options.peaceful || state.raids.length > 0) return
+  if (state.clock.tick < RAID_RULES.graceYears * 12) return
+  if (people.tribe.population < RAID_RULES.minPopulation) return
+  if (
+    people.lastRaid !== undefined &&
+    state.clock.tick - people.lastRaid < RAID_RULES.cooldownMonths
   )
-  const wanted = Math.min(
-    people.tribe.population * RELATION_RULES.raidFoodPerPerson,
-    larder.food * RELATION_RULES.raidMaxShare,
-  )
-  const stolen = Math.floor(wanted * (1 - defense))
-  const saved = Math.floor(wanted) - stolen
-  let killed = 0
-  if (stolen > 0) {
-    larder.food -= stolen
-    people.tribe.food += stolen
-  } else if (larder.food < 1 && (camp.members ?? 0) > 1 && state.peopleRng.next() >= defense) {
-    // Réserve vraiment vide : ils prennent une vie, à moins que les chasseurs ne les arrêtent.
-    // Une petite réserve que la défense protège entièrement ne coûte rien.
-    killed = 1
-    loseMember(state, camp)
-  }
-  shiftRelation(people, RELATION_RULES.raidRelief)
-  emit(state, { type: 'raid', name: people.name, stolen, saved, killed }, camp)
+    return
+  const chance = raidChance(people.relation, RELATION_RULES.raidBelow)
+  if (chance > 0 && state.peopleRng.next() < chance) launchRaid(state, people)
 }
 
-/** Le campement du joueur le plus proche des leurs : c'est lui qu'ils pillent. */
-function raidTarget(state: GameState, people: People): Camp | undefined {
-  const theirs = state.camps.filter((c) => c.owner === people.owner)
-  let best: Camp | undefined
+/** Met une troupe en marche, s'il existe un campement à portée de marche ; rend la troupe. */
+export function launchRaid(state: GameState, people: People): RaidParty | null {
+  const found = raidTarget(state, people)
+  if (!found) return null
+  const { camp, from } = found
+  if (!sameLand(state.world, from, camp)) return null
+  const route = findPath(
+    state.world,
+    knowledgeOf(state, people.owner),
+    from,
+    camp,
+    RAID_RULES.maxRange,
+    RIVER_RULES.crossCost,
+  )
+  if (!route) return null
+  const start = backFrom(from, route.points, RAID_RULES.approach)
+  const party: RaidParty = {
+    id: state.nextId++,
+    owner: people.owner,
+    campId: camp.id,
+    size: raidSize(people.tribe.population),
+    since: state.clock.tick,
+    x: start.at.x,
+    y: start.at.y,
+    target: { x: camp.x, y: camp.y },
+    path: start.rest,
+    plannedFog: 0,
+    patience: Infinity,
+  }
+  // Une patience infinie ne survivrait pas à une sauvegarde : la poursuite a sa propre limite.
+  party.patience = 0
+  state.raids.push(party)
+  people.lastRaid = state.clock.tick
+  if (!people.met) {
+    people.met = true
+    emit(state, { type: 'peopleMet', name: people.name }, start.at)
+  }
+  emit(
+    state,
+    { type: 'raidComing', name: people.name, size: party.size, months: raidMonths(state, party) },
+    start.at,
+  )
+  return party
+}
+
+/** Le point d'un chemin à `distance` de son arrivée, et ce qu'il reste à parcourir. */
+function backFrom(
+  from: { x: number; y: number },
+  points: readonly { x: number; y: number }[],
+  distance: number,
+): { at: { x: number; y: number }; rest: { x: number; y: number }[] } {
+  const all = [{ x: from.x, y: from.y }, ...points]
+  let left = distance
+  for (let i = all.length - 1; i > 0; i--) {
+    const a = all[i - 1]!
+    const b = all[i]!
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    if (length >= left && length > 0) {
+      const t = left / length
+      const at = { x: b.x + (a.x - b.x) * t, y: b.y + (a.y - b.y) * t }
+      return { at, rest: all.slice(i).map((p) => ({ x: p.x, y: p.y })) }
+    }
+    left -= length
+  }
+  return { at: all[0]!, rest: all.slice(1) }
+}
+
+/** Le campement du joueur le plus proche des leurs, et d'où partent leurs gens. */
+function raidTarget(
+  state: GameState,
+  people: People,
+): { camp: Camp; from: { x: number; y: number } } | null {
+  let best: { camp: Camp; from: Camp } | null = null
   let bestDistance = Infinity
   for (const c of state.camps) {
-    if (c.owner !== PLAYER) continue
-    for (const t of theirs) {
+    if (c.owner !== PLAYER || (c.members ?? 0) <= 0) continue
+    for (const t of state.camps) {
+      if (t.owner !== people.owner || !sameLand(state.world, t, c)) continue
       const d = Math.hypot(c.x - t.x, c.y - t.y)
       if (d < bestDistance) {
-        best = c
+        best = { camp: c, from: t }
         bestDistance = d
       }
     }
   }
-  return best ?? state.camps.find((c) => c.owner === PLAYER)
+  return best
+}
+
+/** Mois avant que la troupe n'atteigne sa cible, à terrain égal. */
+export function raidMonths(state: GameState, party: RaidParty): number {
+  const camp = state.camps.find((c) => c.id === party.campId)
+  if (!camp) return 0
+  const distance = Math.hypot(camp.x - party.x, camp.y - party.y)
+  return Math.max(1, Math.ceil(distance / (RAID_RULES.speed * STEPS_PER_MONTH)))
+}
+
+/** Force qui défendrait ce campement : lui, et les campements du joueur tout proches. */
+export function campDefense(state: GameState, camp: Camp): number {
+  let defense = 0
+  for (const c of state.camps)
+    if (c.owner === PLAYER && Math.hypot(c.x - camp.x, c.y - camp.y) <= RAID_RULES.helpDistance)
+      defense += defenseOf(c)
+  return defense
+}
+
+/** Pourquoi on ne peut pas payer ces pillards, ou null. */
+export function cannotPayRaid(state: GameState, party: RaidParty | undefined): string | null {
+  if (!party) return 'Aucun pillard à payer'
+  const cost = tributeFor(party.size)
+  const richest = richestCamp(state)
+  if (!richest || larderOf(richest).food < cost) return `Il faut ${cost} rations dans une réserve`
+  return null
+}
+
+/** Les pillards marchent sur leur cible, la frappent, ou renoncent. */
+function marchRaids(state: GameState): void {
+  for (const party of [...state.raids]) {
+    const people = state.peoples.find((p) => p.owner === party.owner)
+    const camp = state.camps.find((c) => c.id === party.campId && c.owner === PLAYER)
+    // Cible disparue (ou peuple éteint) : la troupe rentre.
+    if (!people || people.tribe.population <= 0 || !camp) {
+      dropRaid(state, party)
+      continue
+    }
+    const distance = Math.hypot(camp.x - party.x, camp.y - party.y)
+    if (distance <= RAID_RULES.strikeDistance) {
+      strike(state, people, party, camp)
+      continue
+    }
+    const late = state.clock.tick - party.since > RAID_RULES.chaseMonths
+    if (distance > RAID_RULES.escapeDistance || late) {
+      escape(state, people, party)
+      continue
+    }
+    if (!follow(state, party, camp)) escape(state, people, party)
+  }
+}
+
+/** La troupe avance d'un pas, en recalculant sa route quand la cible a bougé. */
+function follow(state: GameState, party: RaidParty, camp: Camp): boolean {
+  const goal = party.target
+  const moved = !goal || Math.hypot(goal.x - camp.x, goal.y - camp.y) > 2
+  if (moved || party.path.length === 0) {
+    const route = findPath(
+      state.world,
+      knowledgeOf(state, party.owner),
+      party,
+      camp,
+      RAID_RULES.maxRange,
+      RIVER_RULES.crossCost,
+    )
+    if (!route) return false
+    party.target = { x: camp.x, y: camp.y }
+    party.path = route.points
+  }
+  return moveAlong(party, state.world, RAID_RULES.speed, RIVER_RULES.crossCost)
+}
+
+function dropRaid(state: GameState, party: RaidParty): void {
+  state.raids = state.raids.filter((r) => r !== party)
+}
+
+function escape(state: GameState, people: People, party: RaidParty): void {
+  dropRaid(state, party)
+  emit(state, { type: 'raidEscaped', name: people.name }, party)
+}
+
+/** L'assaut : la défense les met en fuite, ou ils emportent des vivres et des vies. */
+function strike(state: GameState, people: People, party: RaidParty, camp: Camp): void {
+  dropRaid(state, party)
+  syncMembers(state)
+  const larder = larderOf(camp)
+  const outcome = assault(
+    camp.members ?? 0,
+    campDefense(state, camp),
+    party.size,
+    larder.food,
+    state.peopleRng.next(),
+  )
+  larder.food -= outcome.stolen
+  people.tribe.food += outcome.stolen
+  people.tribe.population = Math.max(0, people.tribe.population - outcome.losses)
+  for (let i = 0; i < outcome.killed; i++) loseMember(state, camp)
+  // Repoussés, ils se calment ; repartis les mains pleines, ils reviendront.
+  // La colère retombe sans jamais tourner à l'amitié.
+  if (outcome.repelled)
+    shiftRelation(people, Math.max(0, Math.min(RAID_RULES.relief, -people.relation)))
+  else
+    people.lastRaid =
+      state.clock.tick - RAID_RULES.cooldownMonths + RAID_RULES.returnAfterLootMonths
+  const { stolen, saved, killed, repelled } = outcome
+  emit(
+    state,
+    { type: 'raid', name: people.name, stolen, saved, killed, ...(repelled ? { repelled } : {}) },
+    camp,
+  )
+  // Un campement vidé disparaît ; le dernier emporte la tribu avec lui.
+  syncMembers(state)
+  judge(state)
 }
 
 /** Un campement perd une personne (chasse, raid) : la tribu aussi. */
@@ -1888,7 +2110,7 @@ function livePeople(state: GameState, people: People, forage: number): void {
       : Math.min(0, people.relation + drift)
   // Avant la rencontre, les campements voisins s'ignorent : pas de rancune accumulée.
   if (people.met) shiftRelation(people, -RELATION_RULES.tensionPerMonth * closeCamps(state, owner))
-  if (people.met && people.relation <= RELATION_RULES.raidBelow) raid(state, people)
+  planRaid(state, people)
   const camps = state.camps.filter((c) => c.owner === owner)
   const bands = camps.filter((c) => !c.village)
   const month = state.clock.tick % 12

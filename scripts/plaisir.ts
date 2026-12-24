@@ -42,6 +42,7 @@ export const DECISIONS: readonly Command['type'][] = [
   'raiseColonists',
   'relocateVillage',
   'buildCity',
+  'payRaid',
   'choose',
 ]
 
@@ -79,6 +80,7 @@ export function openChoices(state: GameState): Set<string> {
     if (BUYABLE_KINDS.some((k) => cannotBuy(state, people, k) === null))
       open.add(`achat:${people.owner}`)
   }
+  for (const party of state.raids) open.add(`raid:${party.id}`)
   return open
 }
 
@@ -96,7 +98,9 @@ export interface Game {
   offers: { month: number; kind: string }[]
   firstMeeting: number | null
   meetings: number
+  /** Troupes de pillards vues, et ce qu'elles sont devenues. */
   raids: number
+  raidOutcomes: { pillaged: number; repelled: number; paid: number; escaped: number }
   famineMonths: number
   /** Gens perdus : en tout (baisses d'un mois sur l'autre), et par cause quand on la connaît. */
   deaths: { total: number; raids: number; hunt: number; sickness: number }
@@ -113,6 +117,7 @@ export function play(seed: string, years: number): Game {
     firstMeeting: null,
     meetings: 0,
     raids: 0,
+    raidOutcomes: { pillaged: 0, repelled: 0, paid: 0, escaped: 0 },
     famineMonths: 0,
     deaths: { total: 0, raids: 0, hunt: 0, sickness: 0 },
   }
@@ -157,10 +162,13 @@ export function observe(game: Game, state: GameState, populationBefore: number):
     if (e.type === 'peopleMet') {
       game.meetings++
       game.firstMeeting ??= game.months
-    } else if (e.type === 'raid') {
-      game.raids++
+    } else if (e.type === 'raidComing') game.raids++
+    else if (e.type === 'raid') {
+      game.raidOutcomes[e.repelled ? 'repelled' : 'pillaged']++
       game.deaths.raids += e.killed
-    } else if (e.type === 'hunterKilled') game.deaths.hunt++
+    } else if (e.type === 'raidPaid') game.raidOutcomes.paid++
+    else if (e.type === 'raidEscaped') game.raidOutcomes.escaped++
+    else if (e.type === 'hunterKilled') game.deaths.hunt++
     else if (e.type === 'chosen' && e.event === 'maladie') game.deaths.sickness -= e.people
   }
   if (state.camps.some((c) => c.owner === PLAYER && (c.larder?.starvingMonths ?? 0) > 0))
@@ -249,6 +257,12 @@ export function summarize(games: readonly Game[]) {
       'voisins rencontrés par partie': round(mean(games.map((g) => g.meetings))),
     },
     'raids par partie': round(mean(games.map((g) => g.raids))),
+    'issue des raids par partie': {
+      pillés: round(mean(games.map((g) => g.raidOutcomes.pillaged))),
+      repoussés: round(mean(games.map((g) => g.raidOutcomes.repelled))),
+      payés: round(mean(games.map((g) => g.raidOutcomes.paid))),
+      semés: round(mean(games.map((g) => g.raidOutcomes.escaped))),
+    },
     'mois de famine par partie': round(mean(games.map((g) => g.famineMonths))),
     'morts par partie': {
       total: round(mean(games.map((g) => g.deaths.total))),

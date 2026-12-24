@@ -131,8 +131,29 @@ export interface IdentityView {
   emblem: string
 }
 
+/** Une troupe de pillards en marche : toujours visible, on la voit venir. */
+export interface RaidView {
+  id: number
+  x: number
+  y: number
+  /** Peuple d'où elle vient. */
+  people: string
+  size: number
+  /** Mois avant l'assaut, à terrain égal. */
+  months: number
+  /** Campement visé, et où il est. */
+  targetId: number
+  target: { x: number; y: number }
+  /** Ce que vaut la défense : « faible », « incertaine » ou « solide ». */
+  defense: 'faible' | 'incertaine' | 'solide'
+  /** La cible est une bande : elle peut fuir. */
+  canFlee: boolean
+  tribute: { cost: string; blocked: string | null }
+}
+
 export interface GameView {
   identity: IdentityView
+  raids: RaidView[]
   tick: number
   speed: Speed
   paused: boolean
@@ -235,6 +256,9 @@ export type JournalKind =
   | 'year'
   | 'peopleMet'
   | 'raid'
+  | 'raidComing'
+  | 'raidPaid'
+  | 'raidEscaped'
   | 'peopleGone'
   | 'meatLost'
   | 'achievement'

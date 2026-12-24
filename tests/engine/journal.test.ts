@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { clearDirty, createGame, emit, raid, step } from '@/engine/game'
+import { clearDirty, createGame, emit, launchRaid, step } from '@/engine/game'
 import { JOURNAL_SIZE, record, type JournalEntry } from '@/engine/journal/journal'
 import { loadGame, saveGame } from '@/engine/save/save'
 
@@ -46,9 +46,13 @@ describe('journal', () => {
     const g = createGame(options)
     const camp = g.camps[0]!
     const people = g.peoples[0]!
-    people.relation = -100
-    for (let i = 0; i < 200 && g.journal.length === 0; i++) raid(g, people)
-    expect(g.journal[0]).toMatchObject({ at: { x: camp.x, y: camp.y }, event: { type: 'raid' } })
+    const theirs = g.camps.find((c) => c.owner === people.owner)!
+    Object.assign(theirs, { x: camp.x + 10, y: camp.y })
+    people.met = true
+    launchRaid(g, people)
+    for (let i = 0; i < 40 && g.raids.length > 0; i++) step(g)
+    const raid = g.journal.find((j) => j.event.type === 'raid')
+    expect(raid).toMatchObject({ at: { x: camp.x, y: camp.y } })
   })
 
   it('suit la sauvegarde ; une sauvegarde d’avant le journal reprend avec un journal vide', () => {

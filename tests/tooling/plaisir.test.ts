@@ -23,6 +23,7 @@ const blank = (): Game => ({
   firstMeeting: null,
   meetings: 0,
   raids: 0,
+  raidOutcomes: { pillaged: 0, repelled: 0, paid: 0, escaped: 0 },
   famineMonths: 0,
   deaths: { total: 0, raids: 0, hunt: 0, sickness: 0 },
 })
@@ -72,6 +73,7 @@ describe('ce que vit le joueur', () => {
     const game = blank()
     state.events = [
       { type: 'peopleMet', name: 'Ours' },
+      { type: 'raidComing', name: 'Ours', size: 5, months: 6 },
       { type: 'raid', name: 'Ours', stolen: 3, saved: 0, killed: 2 },
       { type: 'hunterKilled', animal: 'mammouth' },
       {
