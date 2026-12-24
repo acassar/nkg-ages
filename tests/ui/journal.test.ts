@@ -52,6 +52,28 @@ beforeEach(() => {
   useSaveSlotFactory(() => createSaveSlot(memoryStorage(), () => 0))
 })
 
+describe('avancer jusqu’au prochain événement', () => {
+  it('le bouton lance le saut, un second clic l’arrête', async () => {
+    const { game } = await pushable()
+    await game.setPaused(true)
+    const bar = mount(TopBar)
+    const button = bar.get('[data-testid="skip"]')
+    await button.trigger('click')
+    await flushPromises()
+    expect(game.view?.skipping).toBe(true)
+    await button.trigger('click')
+    await flushPromises()
+    expect(game.view?.skipping).toBe(false)
+    expect(game.view?.paused).toBe(true)
+  })
+
+  it('dit pourquoi le temps s’est arrêté', async () => {
+    const { game, send } = await pushable()
+    await send({ skipNote: 'Une bande est arrivée.' })
+    expect(game.toasts.map((t) => t.text)).toContain('Une bande est arrivée.')
+  })
+})
+
 describe('pause automatique', () => {
   it('par défaut sur un raid et une famine seulement', () => {
     const prefs = AUTO_PAUSE_DEFAULTS

@@ -136,6 +136,7 @@ import {
   type Camp,
   type CampRef,
   type GameState,
+  type SkipStop,
   type InventionKind,
   type Larder,
   type Rect,
@@ -237,6 +238,13 @@ export function buildWorldSnapshot(state: GameState): WorldSnapshot {
  * Vue de la partie. `full` envoie les grilles entières (début de partie, rechargement),
  * sinon seulement les zones modifiées depuis le dernier envoi.
  */
+/** Une nouvelle parle d'elle-même ; les deux autres arrêts demandent un mot. */
+const SKIP_NOTES: Readonly<Record<SkipStop, string | null>> = {
+  nouvelle: null,
+  arrivee: 'Une bande est arrivée.',
+  limite: 'Rien de notable depuis dix ans : le temps s’arrête.',
+}
+
 export function buildGameView(state: GameState, full = false): GameView {
   const { month } = dateOfTick(state.clock.tick, startYear())
   const { dateLabel, eraName, historyGap } = historyView(state, state.clock.tick)
@@ -250,6 +258,8 @@ export function buildGameView(state: GameState, full = false): GameView {
     tick: state.clock.tick,
     speed: state.clock.speed,
     paused: state.clock.paused,
+    skipping: state.skip !== null,
+    skipNote: state.skipStop ? SKIP_NOTES[state.skipStop] : null,
     dateLabel,
     eraName,
     historyGap,

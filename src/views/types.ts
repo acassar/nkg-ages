@@ -217,6 +217,10 @@ export interface GameView {
   tick: number
   speed: Speed
   paused: boolean
+  /** Le temps file jusqu'à la prochaine nouvelle. */
+  skipping: boolean
+  /** Arrêt d'un saut sans ligne au journal, à dire au joueur (cette vue seulement). */
+  skipNote: string | null
   /** Date historique arrondie : « 3 400 av. J.-C. ». */
   dateLabel: string
   /** Ère où est la tribu. */

@@ -55,9 +55,11 @@ export function stepsDue(
   clock: Readonly<ClockState>,
   elapsedMs: number,
   carry: number,
+  /** Cadence imposée (saut jusqu'au prochain événement) à la place de la vitesse choisie. */
+  rate = stepsPerSecond(clock.speed),
 ): { steps: number; carry: number } {
   if (clock.paused || elapsedMs <= 0) return { steps: 0, carry: clock.paused ? 0 : carry }
-  const exact = carry + (elapsedMs / 1000) * stepsPerSecond(clock.speed)
+  const exact = carry + (elapsedMs / 1000) * rate
   const whole = Math.floor(exact)
   const steps = Math.min(whole, MAX_STEPS_PER_FRAME)
   // Un retard trop grand (onglet en arrière-plan) est abandonné, pas accumulé.

@@ -164,6 +164,7 @@ export const useGameStore = defineStore('game', () => {
     // Une tribu disparue ne se reprend pas : on oublie sa sauvegarde.
     if (next.outcome?.type === 'defeat') forgetSave()
     for (const notice of next.notices.slice(-TOAST_MAX)) toast(notice)
+    if (next.skipNote) toast(next.skipNote)
     follow(next)
     for (const listener of viewListeners) listener(next)
   }
@@ -273,6 +274,8 @@ export const useGameStore = defineStore('game', () => {
   const setSpeed = (speed: Speed) => send({ type: 'setSpeed', speed })
   const togglePause = () => send({ type: 'togglePause' })
   const setPaused = (paused: boolean) => send({ type: 'setPaused', paused })
+  /** File jusqu'à la prochaine nouvelle ; redemandé pendant le saut, le temps s'arrête. */
+  const skipAhead = () => (view.value?.skipping ? setPaused(true) : send({ type: 'skipAhead' }))
   const invent = (invention: string) =>
     send({ type: 'invent', invention: invention as InventionKind })
   /** Cherche un savoir avec ses prérequis ; `replace` : nouvelle recherche, la file est vidée. */
@@ -412,6 +415,7 @@ export const useGameStore = defineStore('game', () => {
     setSpeed,
     togglePause,
     setPaused,
+    skipAhead,
     selectCamp,
     invent,
     inventPath,
