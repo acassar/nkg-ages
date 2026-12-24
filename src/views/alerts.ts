@@ -30,9 +30,23 @@ export const ALERT_RULES = {
   spoiledWorth: 5,
   /** Chances à partir desquelles la chasse au mammouth vaut d'être signalée. */
   mammothChance: 0.4,
+  /** Part de cueillette perdue à partir de laquelle une bande trop grande est signalée. */
+  crowdedLoss: 0.05,
+  /** À partir de tant de campements dans le même cas, une seule ligne les rassemble. */
+  groupFrom: 3,
 } as const
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/**
+ * Les alertes d'un même cas : une par campement tant qu'il y en a peu, une seule au-delà (elle
+ * montre le premier). Un grand peuple ne noie pas les autres alertes.
+ */
+function grouped(cases: AlertView[], id: string, text: (count: number) => string): AlertView[] {
+  const first = cases[0]
+  if (!first || cases.length < ALERT_RULES.groupFrom) return cases
+  return [{ ...first, id, text: text(cases.length) }]
+}
 
 /**
  * Pourquoi un campement du joueur attend un ordre, ou null s'il a de quoi faire. Une bande qui
@@ -66,10 +80,12 @@ export function alertsOf(state: GameState): AlertView[] {
 
   // Chaque campement vit de sa réserve : c'est lui qu'on montre quand elle s'épuise.
   const mine = state.camps.filter((c) => c.owner === PLAYER)
+  const starving: AlertView[] = []
+  const short: AlertView[] = []
   for (const camp of mine) {
     const larder = larderOf(camp)
     if (larder.starvingMonths > 0) {
-      alerts.push({
+      starving.push({
         id: `famine-${camp.id}`,
         level: 'danger',
         text: `Famine : ${mine.length === 1 ? 'la tribu' : campPhrase(camp)} perd des siens chaque mois`,
@@ -84,14 +100,29 @@ export function alertsOf(state: GameState): AlertView[] {
       larder.lastConsumption -
       larder.lastSpoiled
     const months = balance < 0 ? larder.food / -balance : Infinity
-    if (months < ALERT_RULES.lowFoodMonths)
-      alerts.push({
+    if (months < ALERT_RULES.lowFoodMonths) {
+      const whole = Math.floor(months)
+      const left = whole < 1 ? 'moins d’un mois' : `${whole} mois`
+      short.push({
         id: `vivres-${camp.id}`,
         level: 'danger',
-        text: `${mine.length === 1 ? 'Vivres' : `${capital(campPhrase(camp))} : vivres`} pour ${Math.max(0, Math.floor(months))} mois à ce rythme`,
+        text: `${mine.length === 1 ? 'Vivres' : `${capital(campPhrase(camp))} : vivres`} pour ${left} à ce rythme`,
         target: at(camp),
       })
+    }
   }
+  alerts.push(
+    ...grouped(
+      starving,
+      'famine-groupe',
+      (n) => `Famine : ${n} campements perdent des leurs chaque mois`,
+    ),
+    ...grouped(
+      short,
+      'vivres-groupe',
+      (n) => `${n} campements ont moins de ${ALERT_RULES.lowFoodMonths} mois de vivres à ce rythme`,
+    ),
+  )
 
   for (const party of state.raids) {
     const people = state.peoples.find((p) => p.owner === party.owner)
@@ -202,18 +233,21 @@ export function alertsOf(state: GameState): AlertView[] {
 
   // Les bandes : trop grandes, elles cueillent mal ; sur des terres épuisées, elles doivent partir.
   const bands = bandsOf(state)
+  const crowded: AlertView[] = []
+  const exhausted: AlertView[] = []
+  const stuck: AlertView[] = []
   for (const band of bands) {
     const name = bands.length > 1 ? capital(campPhrase(band)) : 'La bande'
-    const efficiency = campEfficiency(band)
-    if (efficiency < 1)
-      alerts.push({
+    const loss = 1 - campEfficiency(band)
+    if (loss >= ALERT_RULES.crowdedLoss)
+      crowded.push({
         id: `bande-grande-${band.id}`,
         level: 'warning',
-        text: `${name} trop grande : efficacité −${Math.round((1 - efficiency) * 100)} %, scindez-la`,
+        text: `${name} trop grande : efficacité −${Math.round(loss * 100)} %, scindez-la`,
         target: at(band),
       })
     if (!band.target && bandAbundance(state, band) < BAND_RULES.exhausted)
-      alerts.push({
+      (band.roaming ? stuck : exhausted).push({
         id: `bande-epuisee-${band.id}`,
         level: 'warning',
         text: band.roaming
@@ -222,6 +256,19 @@ export function alertsOf(state: GameState): AlertView[] {
         target: at(band),
       })
   }
+  alerts.push(
+    ...grouped(crowded, 'bandes-grandes', (n) => `${n} bandes trop grandes : scindez-les`),
+    ...grouped(
+      exhausted,
+      'bandes-epuisees',
+      (n) => `${n} bandes sur des terres épuisées : déplacez-les (touche I)`,
+    ),
+    ...grouped(
+      stuck,
+      'bandes-sans-site',
+      (n) => `${n} bandes sur des terres épuisées, aucun meilleur site connu alentour`,
+    ),
+  )
 
   return alerts
 }
