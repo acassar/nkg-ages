@@ -195,7 +195,8 @@ describe('sauvegarde', () => {
     const old = loadGame(data)
     expect('units' in old).toBe(false)
     expect(old.tribe.population).toBe(g.tribe.population)
-    expect(saveGame(old)).toEqual(saveGame(loadGame(saveGame(g))))
+    // Les questions déjà posées ne sont pas connues d'avant la version 7.
+    expect(saveGame(old)).toEqual({ ...saveGame(loadGame(saveGame(g))), asked: {} })
   })
 
   it('refuse une sauvegarde d’une version plus récente, ou illisible', () => {

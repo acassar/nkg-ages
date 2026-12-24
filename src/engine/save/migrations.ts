@@ -13,7 +13,7 @@ import { createLarder } from '../tribe/tribe'
 import type { SaveData } from './format'
 
 /** Version du format écrit par ce jeu. */
-export const SAVE_VERSION = 6
+export const SAVE_VERSION = 7
 
 /** Convertit, sur place, une sauvegarde d'une version vers la suivante. */
 type Migration = (save: SaveData) => void
@@ -25,6 +25,7 @@ export const MIGRATIONS: readonly Migration[] = [
   fromVersion3,
   fromVersion4,
   fromVersion5,
+  fromVersion6,
 ]
 
 /**
@@ -132,4 +133,9 @@ function fromVersion5(save: SaveData): void {
   save.milestones ??= won === undefined ? {} : { [`ere:${ERAS[0]!.id}`]: won }
   save.report ??= null
   save.winter ??= { calm: 0, hungry: false }
+}
+
+/** La version 7 retient quand chaque question a été posée : aucune, avant elle. */
+function fromVersion6(save: SaveData): void {
+  save.asked = {}
 }

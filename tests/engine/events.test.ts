@@ -11,6 +11,8 @@ import { home } from '../home'
 
 const options = { seed: 'sort', randomStart: false, width: 192, height: 96, secrets: false }
 const context = { month: 6, years: 10, researching: true }
+/** Les événements tirés au sort : les questions du début ont leur mois. */
+const drawn = EVENT_KINDS.filter((k) => EVENT_RULES[k].atMonth === undefined)
 
 /** Partie où l'on force l'événement du mois en remplaçant son aléa. */
 function forced(g: GameState, kind: (typeof EVENT_KINDS)[number]) {
@@ -37,8 +39,10 @@ describe('événements rares : tirage', () => {
 
   it('les plus rares sont les mieux classés', () => {
     const rankOf = (k: (typeof EVENT_KINDS)[number]) => RANKS.indexOf(EVENT_RULES[k].rank)
-    for (const a of EVENT_KINDS)
-      for (const b of EVENT_KINDS)
+    // Les soucis des villages suivent leur propre échelle : ils n'existent pas avant eux.
+    const wild = drawn.filter((k) => !EVENT_RULES[k].era)
+    for (const a of wild)
+      for (const b of wild)
         if (rankOf(a) < rankOf(b))
           expect(EVENT_RULES[a].chancePerYear).toBeGreaterThan(EVENT_RULES[b].chancePerYear)
   })
@@ -48,10 +52,10 @@ describe('événements rares : tirage', () => {
     const counts = new Map<string, number>()
     const years = 20000
     for (let t = 0; t < years * 12; t++) {
-      const kind = pickEvent({ ...context, month: t % 12 }, rng)
+      const kind = pickEvent({ ...context, month: t % 12, era: 'antiquite' }, rng)
       if (kind) counts.set(kind, (counts.get(kind) ?? 0) + 1)
     }
-    for (const k of EVENT_KINDS) {
+    for (const k of drawn) {
       const expected = EVENT_RULES[k].chancePerYear * years
       expect(counts.get(k) ?? 0).toBeGreaterThan(expected * 0.8)
       expect(counts.get(k) ?? 0).toBeLessThan(expected * 1.2)
@@ -60,7 +64,8 @@ describe('événements rares : tirage', () => {
 
   it('un coup du sort épargne les premières années, une étoile filante demande une recherche', () => {
     for (const k of EVENT_KINDS) {
-      const young = { ...context, month: EVENT_RULES[k].months?.[0] ?? 0, years: 0 }
+      const month = EVENT_RULES[k].months?.[0] ?? 0
+      const young = { ...context, month, years: 0, era: 'neolithique' as const }
       expect(eventPossible(k, young)).toBe(
         !EVENT_RULES[k].harmful && k !== 'etoile' ? true : k === 'etoile',
       )

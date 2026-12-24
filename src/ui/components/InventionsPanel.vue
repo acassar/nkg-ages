@@ -61,7 +61,7 @@ const era = computed(() => game.view?.tree.eras.find((e) => e.current) ?? null)
 <style scoped>
 .inventions {
   position: absolute;
-  top: 84px;
+  top: var(--sous-barre, 84px);
   left: 12px;
   width: 230px;
   padding: 6px 10px 8px;
