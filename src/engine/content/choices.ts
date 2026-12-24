@@ -8,7 +8,24 @@ import type { ResourceKind } from './resources'
  * `CHOICE_RULES.months` mois, la tribu fait ce qu'elle aurait fait seule (`fallback`).
  */
 export type ChoiceId =
-  'veiller' | 'ecarter' | 'accueillir' | 'troquer' | 'abriter' | 'sauver' | 'battue' | 'suivre'
+  | 'veiller'
+  | 'ecarter'
+  | 'accueillir'
+  | 'troquer'
+  | 'abriter'
+  | 'sauver'
+  | 'battue'
+  | 'suivre'
+  | 'ramasser'
+  | 'provisions'
+  | 'miel'
+  | 'prudence'
+  | 'enfumer'
+  | 'trier'
+  | 'festin'
+  | 'partir'
+  | 'vivres'
+  | 'ecouter'
 
 export interface ChoiceRules {
   id: ChoiceId
@@ -21,6 +38,8 @@ export interface ChoiceRules {
   population?: number
   /** Personnes touchées au moins (sinon une petite tribu ne risquerait rien). */
   minPeople?: number
+  /** Personnes touchées au plus : une grande tribu ne perd pas des centaines de gens d'un coup. */
+  maxPeople?: number
   /** Rations données à chaque nouvel arrivant (prises sur les réserves, tant qu'il y en a). */
   rationsPerNewcomer?: number
   /** Vivres rapportés tout de suite, en part de la capacité des réserves. */
@@ -46,8 +65,20 @@ export const DILEMMAS: Readonly<Partial<Record<EventKind, DilemmaRules>>> = {
   maladie: {
     story: 'La fièvre court d’un abri à l’autre.',
     choices: [
-      { id: 'veiller', label: 'Veiller les malades', rationsPerPerson: 1.5, population: -0.05 },
-      { id: 'ecarter', label: 'Les tenir à l’écart', population: -0.12, minPeople: 1 },
+      {
+        id: 'veiller',
+        label: 'Veiller les malades',
+        rationsPerPerson: 1.5,
+        population: -0.05,
+        maxPeople: 6,
+      },
+      {
+        id: 'ecarter',
+        label: 'Les tenir à l’écart',
+        population: -0.12,
+        minPeople: 1,
+        maxPeople: 18,
+      },
     ],
     fallback: 'ecarter',
   },
@@ -80,6 +111,7 @@ export const DILEMMAS: Readonly<Partial<Record<EventKind, DilemmaRules>>> = {
         stockLoss: 0.05,
         population: -0.05,
         minPeople: 1,
+        maxPeople: 6,
       },
     ],
     fallback: 'abriter',
@@ -92,9 +124,73 @@ export const DILEMMAS: Readonly<Partial<Record<EventKind, DilemmaRules>>> = {
     ],
     fallback: 'suivre',
   },
+  pierres: {
+    story: 'Un enfant rapporte un galet qui entaille le bois. La journée sera pour quoi ?',
+    choices: [
+      {
+        id: 'ramasser',
+        label: 'Chercher d’autres pierres',
+        materials: { kind: 'silex', amount: 6 },
+      },
+      { id: 'provisions', label: 'Faire des provisions', capacityGain: 0.3 },
+    ],
+    fallback: 'provisions',
+  },
+  ruche: {
+    story: 'Des abeilles ont fait leur nid au creux d’un vieux chêne.',
+    choices: [
+      { id: 'miel', label: 'Prendre tout le miel', capacityGain: 0.5, hunterRisk: 0.3 },
+      { id: 'prudence', label: 'N’en prendre qu’un peu', capacityGain: 0.2 },
+    ],
+    fallback: 'prudence',
+  },
+  rongeurs: {
+    story: 'Des rongeurs ont trouvé les réserves.',
+    choices: [
+      { id: 'enfumer', label: 'Enfumer les greniers', stockLoss: 0.25 },
+      {
+        id: 'trier',
+        label: 'Trier le grain à la main',
+        stockLoss: 0.08,
+        population: -0.03,
+        minPeople: 1,
+        maxPeople: 8,
+      },
+    ],
+    fallback: 'enfumer',
+  },
+  querelle: {
+    story: 'Deux familles se disputent le même champ.',
+    choices: [
+      { id: 'festin', label: 'Les réunir autour d’un festin', rationsPerPerson: 1 },
+      {
+        id: 'partir',
+        label: 'Laisser partir les mécontents',
+        population: -0.05,
+        minPeople: 2,
+        maxPeople: 15,
+      },
+    ],
+    fallback: 'partir',
+  },
+  colporteur: {
+    story: 'Un colporteur déballe des pierres et raconte ce qu’il a vu ailleurs.',
+    choices: [
+      {
+        id: 'vivres',
+        label: 'Troquer des vivres',
+        stockLoss: 0.2,
+        materials: { kind: 'silex', amount: 10 },
+      },
+      { id: 'ecouter', label: 'L’écouter parler', research: 0.25 },
+    ],
+    fallback: 'ecouter',
+  },
 }
 
 export const CHOICE_RULES = {
   /** Mois laissés pour répondre. */
   months: 6,
+  /** Mois entre deux fois la même question (10 ans) : on n'y répond pas en boucle. */
+  spacingMonths: 120,
 } as const

@@ -90,7 +90,7 @@ function toggle(id: AutoPauseId, on: boolean) {
 <style scoped>
 .journal {
   position: absolute;
-  top: 84px;
+  top: var(--sous-barre, 84px);
   right: 12px;
   bottom: 56px;
   z-index: 2;

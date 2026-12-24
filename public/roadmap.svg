@@ -191,11 +191,11 @@
 <text x="369.3333333333333" y="631" font-size="14" fill="#6b5843">Futur imaginé</text>
 </g>
 <text x="24" y="1595" font-size="13" letter-spacing="1.5" fill="#6b5843">JOURNAL</text>
-<text x="24" y="1619" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  J6 : grand froid puis réchauffement de -9700, un objectif et un bilan par ère (le bilan fermé ne revient plus), propriétés des savoirs rares, défis</text>
-<text x="24" y="1640" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Lecture de la carte : une fiche « Pourquoi ? » détaille les vivres et les naissances d’un campement ; des infobulles sur les terres, les troupeaux, les camps et les pillards ; la liste des campements avec leur état, un clic y mène</text>
-<text x="24" y="1661" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Raids : les pillards marchent sur la carte, on peut payer, fuir ou se battre ; on peut y perdre sa tribu, un mode paisible reste au choix</text>
-<text x="24" y="1682" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  É1 : on peut ordonner la chasse au mammouth (chances selon la lance, l'arc, le chien et le nombre), l'arc et le chien entrent dans l'arbre, et le premier voisin naît à portée, annoncé par ses fumées et des camps abandonnés</text>
-<text x="24" y="1703" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  É1 : événements à choix (maladie, nouveaux venus, tempête, migration) : chaque réponse a son prix, affiché avant de choisir ; le temps se met en pause, et sans réponse en six mois la tribu décide seule</text>
+<text x="24" y="1619" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Début moins creux (Feu vers l'an 1,5, première question à 12 s), maladies plafonnées en personnes, même question au plus tous les 10 ans, trois questions de villages, barre du haut qui ne déborde plus</text>
+<text x="24" y="1640" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  J6 : grand froid puis réchauffement de -9700, un objectif et un bilan par ère (le bilan fermé ne revient plus), propriétés des savoirs rares, défis</text>
+<text x="24" y="1661" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Lecture de la carte : une fiche « Pourquoi ? » détaille les vivres et les naissances d’un campement ; des infobulles sur les terres, les troupeaux, les camps et les pillards ; la liste des campements avec leur état, un clic y mène</text>
+<text x="24" y="1682" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Raids : les pillards marchent sur la carte, on peut payer, fuir ou se battre ; on peut y perdre sa tribu, un mode paisible reste au choix</text>
+<text x="24" y="1703" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  É1 : on peut ordonner la chasse au mammouth (chances selon la lance, l'arc, le chien et le nombre), l'arc et le chien entrent dans l'arbre, et le premier voisin naît à portée, annoncé par ses fumées et des camps abandonnés</text>
 <circle cx="700" cy="1712" r="5" fill="#3a2c1e"/>
 <text x="710" y="1716" font-size="12" fill="#6b5843">fait</text>
 <circle cx="760" cy="1712" r="5" fill="none" stroke="#8c2f1c" stroke-width="1.5"/><path d="M760 1707a5 5 0 0 1 0 10z" fill="#8c2f1c"/>

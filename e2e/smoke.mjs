@@ -51,13 +51,14 @@ await scenario('partie', { width: 1280, height: 720 }, async (page) => {
   await page.waitForTimeout(500)
   assert.match(await date(page), /vers 12 000/)
 
-  // Vitesse 5 au clavier, Espace pour lancer.
-  await page.keyboard.press('Digit5')
+  // Vitesse 2 au clavier, Espace pour lancer. Pas plus vite : la première question (mois 3)
+  // met le jeu en pause, et l’Espace suivant le relancerait.
+  await page.keyboard.press('Digit2')
   await page.keyboard.press('Space')
   await page.waitForFunction(
     () => !document.querySelector('[data-testid=date]')?.textContent?.includes('12 000'),
   )
-  assert.equal(await page.locator('[data-testid=speed-5]').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('[data-testid=speed-2]').getAttribute('aria-pressed'), 'true')
 
   // Espace remet en pause : la date se fige.
   await page.keyboard.press('Space')
