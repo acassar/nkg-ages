@@ -14,9 +14,19 @@ const list = computed(() =>
 <template>
   <aside v-if="game.view" class="goals parchment" data-testid="goals">
     <div class="head">
-      <span class="title">{{
-        game.view.goalEra ? `Objectif ${game.view.goalEra}` : 'Objectifs atteints'
-      }}</span>
+      <span
+        class="title"
+        :title="
+          game.view.goalLate
+            ? 'Vous avez changé d’ère avant de remplir cet objectif : il reste à atteindre.'
+            : undefined
+        "
+        >{{
+          game.view.goalEra
+            ? `${game.view.goalLate ? 'Reste' : 'Objectif'} ${game.view.goalEra}`
+            : 'Objectifs atteints'
+        }}</span
+      >
       <span class="score" title="Score de la partie"
         >Score <b data-testid="score">{{ game.view.score }}</b></span
       >
@@ -27,6 +37,7 @@ const list = computed(() =>
         <span class="count">{{ Math.min(g.have, g.need) }} / {{ g.need }}</span>
       </li>
     </ul>
+    <div v-if="game.view.challenges.length" class="heading">Défis</div>
     <ul v-if="game.view.challenges.length" class="challenges" data-testid="challenges">
       <li
         v-for="c in game.view.challenges"
@@ -88,10 +99,15 @@ li {
   color: var(--ink);
 }
 .challenges {
-  border-top: 1px dotted var(--ink-soft);
-  padding-top: 3px;
+  margin-top: 0;
   color: var(--ink-soft);
   cursor: help;
+}
+.heading {
+  margin-top: 3px;
+  border-top: 1px dotted var(--ink-soft);
+  padding-top: 3px;
+  font-family: var(--serif);
 }
 li.done {
   color: var(--ink-soft);

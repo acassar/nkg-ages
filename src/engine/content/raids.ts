@@ -20,6 +20,13 @@ export const RAID_RULES = {
   share: 0.35,
   minSize: 4,
   maxSize: 120,
+  /**
+   * La troupe reste à la mesure de qui elle attaque : au plus tant de pillards par combattant
+   * du campement visé et de ses voisins (remparts, village et arc ne comptent pas : ils
+   * gardent leur avantage). Sans cette borne, un grand peuple envoie 120 guerriers contre
+   * quelques dizaines d'habitants, et le tribut est impayable.
+   */
+  maxPerFighter: 1.5,
   /** Au-delà de ce trajet, le peuple est trop loin pour venir. */
   maxRange: 200,
   /** La troupe apparaît à cette distance de sa cible : c'est le préavis du joueur. */

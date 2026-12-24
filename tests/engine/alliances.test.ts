@@ -73,6 +73,7 @@ describe('alliances', () => {
     for (let i = 0; i < 40 && g.raids.length > 0; i++) step(g)
     const raid = g.journal.find((e) => e.event.type === 'raid')!.event
     expect(raid).toMatchObject({ goods: { silex: expect.any(Number) } })
-    expect(g.tribe.materials.silex).toBeLessThan(500)
+    // Ce qu'ils ont pris est passé chez eux (nos gisements, eux, continuent de produire).
+    expect(p.tribe.materials.silex).toBeGreaterThan(0)
   })
 })

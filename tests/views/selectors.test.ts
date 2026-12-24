@@ -175,7 +175,7 @@ describe('vues de partie', () => {
     expect(view.deposits).toEqual([
       expect.objectContaining({ id: 1, name: 'Baies', rank: 'B', held: true, category: 'food' }),
     ])
-    expect(view.tribe.materials).toEqual([{ kind: 'silex', name: 'Silex', amount: 3 }])
+    expect(view.tribe.materials).toEqual([{ kind: 'silex', name: 'Silex', amount: 3, cap: 600 }])
   })
 
   it('ne montre que les troupeaux en vue, et prévient d’un chasseur tué', () => {

@@ -91,7 +91,9 @@ describe('conseils', () => {
     g.abundance.fill(0.3)
     expect(hintOf(g)).toMatch(/déplacer/)
     g.camps.push({ ...g.camps[0]!, id: 999 })
-    expect(hintOf(g)).toMatch(/agriculture/)
+    expect(hintOf(g)).toMatch(/Inventez l’agriculture/)
+    g.inventions.ranks.agriculture = 'E'
+    expect(hintOf(g)).toMatch(/^Faites d’un campement/)
     g.camps[0]!.village = true
     expect(hintOf(g)).toBeNull()
   })
