@@ -103,7 +103,7 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
 /* Colonne de droite : objectif, alertes, peuples, empilés sans se chevaucher. */
 .side {
   position: absolute;
-  top: 84px;
+  top: var(--sous-barre, 84px);
   right: 12px;
   bottom: 110px;
   display: flex;
@@ -118,7 +118,7 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
 }
 .notices {
   position: absolute;
-  top: 72px;
+  top: var(--sous-barre, 72px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;

@@ -46,13 +46,6 @@ export interface PeopleStage {
   growth: number
 }
 
-/** L'étape de progrès d'un peuple au mois `tick`. */
-export function peopleStage(tick: number): PeopleStage {
-  let stage = PEOPLE_PROGRESS[0]!
-  for (const s of PEOPLE_PROGRESS) if (tick >= s.fromYear * 12) stage = s
-  return stage
-}
-
 /** Noms des peuples, dans l'ordre où ils sont placés. */
 export const PEOPLE_NAMES: readonly string[] = [
   'Peuple du Héron',

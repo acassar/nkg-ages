@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { PEOPLE_RULES, peopleStage } from '@/engine/content/peoples'
+import { PEOPLE_RULES } from '@/engine/content/peoples'
+import { peopleStage } from '@/engine/tribe/peopleStage'
 import { Visibility } from '@/engine/fog/fog'
 import { bandsOf, bandsOwnedBy, createGame, step, type GameState } from '@/engine/game'
 import { BAND_RULES } from '@/engine/content/bands'
@@ -313,5 +314,21 @@ describe('peuples voisins', () => {
     // Ses terres redeviennent libres.
     expect(g.territory.owner.some((o) => o === people.owner)).toBe(false)
     expect(g.territory.ownerCells[people.owner]).toBe(0)
+  })
+
+  it('avec son époque, un village voisin fait plus de naissances', () => {
+    const births = (year: number): number => {
+      const g = createGame({ ...options, climateActs: false })
+      const p = g.peoples[0]!
+      p.settlesAt = 0
+      g.clock.tick = year * 12 + 4 // en mai, les deux fois
+      p.tribe.population = 20
+      p.tribe.food = 100
+      for (const c of g.camps) if (c.owner === p.owner) c.members = 20
+      step(g)
+      return p.tribe.growth
+    }
+    expect(births(0)).toBeGreaterThan(0)
+    expect(births(40)).toBeGreaterThan(births(0) * 1.3)
   })
 })

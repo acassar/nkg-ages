@@ -1,3 +1,4 @@
+import type { EraId } from './eras'
 import type { Rank } from './rarity'
 import type { ResourceKind } from './resources'
 
@@ -7,13 +8,28 @@ import type { ResourceKind } from './resources'
  * sont dans `DILEMMAS` (content/choices) demandent à la tribu de choisir.
  */
 export type EventKind =
-  'abondance' | 'tempete' | 'maladie' | 'nouveauxVenus' | 'migration' | 'filon' | 'etoile'
+  | 'abondance'
+  | 'tempete'
+  | 'maladie'
+  | 'nouveauxVenus'
+  | 'migration'
+  | 'filon'
+  | 'etoile'
+  | 'pierres'
+  | 'ruche'
+  | 'rongeurs'
+  | 'querelle'
+  | 'colporteur'
 
 export interface EventRules {
   name: string
   rank: Rank
   /** Chance par an ; tirée mois par mois. */
   chancePerYear: number
+  /** Question du début : posée ce mois de la partie, une fois, sans tirage. */
+  atMonth?: number
+  /** Ère à partir de laquelle il peut survenir (la première si absente). */
+  era?: EraId
   /** Mois où il peut survenir (0 = janvier) ; tous si absent. */
   months?: readonly number[]
   /** Vrai : un coup du sort, épargné à la tribu pendant ses premières années. */
@@ -34,6 +50,11 @@ export const EVENT_KINDS: readonly EventKind[] = [
   'maladie',
   'tempete',
   'abondance',
+  'pierres',
+  'ruche',
+  'rongeurs',
+  'querelle',
+  'colporteur',
 ]
 
 export const EVENT_RULES: Readonly<Record<EventKind, EventRules>> = {
@@ -71,6 +92,19 @@ export const EVENT_RULES: Readonly<Record<EventKind, EventRules>> = {
     deposit: { kind: 'silex', minRank: 'B' },
   },
   etoile: { name: 'Étoile filante', rank: 'S', chancePerYear: 0.01, invention: 0.5 },
+  // Les questions du début (une par mois donné) : on a tout de suite quelque chose à trancher.
+  pierres: { name: 'Des pierres qui coupent', rank: 'E', chancePerYear: 0, atMonth: 3 },
+  ruche: { name: 'Le chêne aux abeilles', rank: 'E', chancePerYear: 0, atMonth: 40 },
+  // Les soucis des villages.
+  rongeurs: {
+    name: 'Rongeurs aux greniers',
+    rank: 'D',
+    chancePerYear: 0.12,
+    harmful: true,
+    era: 'neolithique',
+  },
+  querelle: { name: 'Querelle de champs', rank: 'D', chancePerYear: 0.1, era: 'neolithique' },
+  colporteur: { name: 'Le colporteur', rank: 'C', chancePerYear: 0.1, era: 'neolithique' },
 }
 
 export const EVENT_RULES_GLOBAL = {
