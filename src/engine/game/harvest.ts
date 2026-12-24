@@ -20,7 +20,7 @@ import {
   resourceKnown,
   storageBonus,
 } from './bonuses'
-import { campEfficiency, larderOf } from './camps'
+import { atCamp, campEfficiency, larderOf } from './camps'
 import { campClimate, climateFactor, climateOf, playerYearAt, tribeYear } from './climate'
 import { campCrowding } from './comfort'
 import { fieldsOf, nearestCamp, nearestCampByCell, seaFoodOf, villageForage } from './fields'
@@ -109,7 +109,8 @@ export function harvest(state: GameState): void {
       growth,
       famineShield,
       crowding: campCrowding(state, camp) * spread,
-      efficiency: campEfficiency(camp),
+      // Ceux qui sont partis en mission ne cueillent pas.
+      efficiency: campEfficiency(camp) * (camp.away ? atCamp(camp) / (camp.members || 1) : 1),
     }
     // Les moissons rentrent avant le repas du mois ; la réserve les borne comme le reste.
     const crops =

@@ -42,7 +42,7 @@ Les autres dossiers du moteur sont des règles pures (ils ne connaissent pas l'�
 - `state.ts` : les données d'une partie ; `create.ts` : sa création.
 - `turn.ts` : pas, mois et saut ; `apply.ts` : aiguillage des commandes vers leur domaine.
 - Les gens et leurs biens : `camps.ts`, `larders.ts`, `comfort.ts`, `settlements.ts`.
-- Les déplacements : `movement.ts` (chemins, migration), `march.ts` (bandes du joueur), `sight.ts`.
+- Les déplacements : `movement.ts` (chemins, migration), `march.ts` (bandes du joueur), `sight.ts` ; `missions.ts` (groupes détachés d'un campement).
 - L'économie : `harvest.ts`, `fields.ts`, `hunting.ts`, `climate.ts`, `bonuses.ts`, `research.ts`.
 - Les autres : `peoples.ts`, `relations.ts`, `requests.ts`, `raids.ts`, `epidemics.ts`.
 - Le récit : `dilemmas.ts`, `milestones.ts`, `news.ts`, `orientations.ts`, `posture.ts` (posture et étalement), `victory.ts` (voies de réussite, rival et voie disputée), `outlook.ts`.

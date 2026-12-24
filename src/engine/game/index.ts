@@ -7,6 +7,7 @@ export type {
   People,
   PeopleRequest,
   RaidParty,
+  MissionParty,
   Camp,
   PlayerTribe,
   CampRef,
@@ -25,6 +26,7 @@ export {
   defendersIn,
   larderOf,
   huntersOf,
+  atCamp,
   nameCamps,
   bandsOf,
   bandsOwnedBy,
@@ -100,6 +102,7 @@ export {
 } from './hunting'
 export { practiceMeasures, inventionDice } from './research'
 export { smokeOf } from './sight'
+export { missionsOpen, missionOf, missionHint, missionMonths, cannotSendMission } from './missions'
 export {
   cannotGift,
   cannotTrade,

@@ -16,7 +16,9 @@ export function emit(
     event.type === 'famine' ||
     event.type === 'herdTamed' ||
     event.type === 'relocated' ||
-    event.type === 'riverCrossed'
+    event.type === 'riverCrossed' ||
+    event.type === 'missionReturned' ||
+    event.type === 'missionLost'
   ) {
     const camp = state.camps.find((c) => c.id === event.campId)
     if (camp?.name) event.camp = { name: camp.name, village: camp.village === true }

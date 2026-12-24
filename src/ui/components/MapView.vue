@@ -77,6 +77,7 @@ function loop(now: number) {
       raids: game.view.raids,
       selectedCamp: game.selectedCamp,
       relocating: game.relocating,
+      missions: game.view.missions,
     })
     benchSample(performance.now() - t0, now)
     dirty = false
@@ -175,6 +176,7 @@ function onKey(event: KeyboardEvent, down: boolean) {
   if (intent.kind === 'camp') game.cycleCamp(event.shiftKey ? -1 : 1, intent.idle)
   if (intent.kind === 'cancel') {
     game.startRelocation(null)
+    game.aimMission(null)
     game.toggleJournal(false)
     game.toggleWhy(false)
   }
@@ -304,6 +306,7 @@ const cursor = ref<'default' | 'pointer' | 'crosshair' | 'not-allowed' | 'grabbi
 function updateCursor(p: { x: number; y: number }) {
   if (drag?.moved) cursor.value = 'grabbing'
   else if (campAt(p)) cursor.value = 'pointer'
+  else if (game.aiming) cursor.value = 'crosshair'
   else if (selectedBandId() !== null) cursor.value = onWater(p) ? 'not-allowed' : 'crosshair'
   else cursor.value = 'default'
 }

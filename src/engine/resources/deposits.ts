@@ -12,6 +12,8 @@ export interface Deposit {
   x: number
   y: number
   rank: Rank
+  /** Mois où un groupe en mission l'a vidé de ses meilleurs morceaux (voir content/missions). */
+  workedAt?: number
 }
 
 /** Sème les gisements sur le monde, de façon reproductible (une cellule au plus chacun). */

@@ -4,6 +4,7 @@ import type { ChoiceId } from './content/choices'
 import type { InventionKind } from './content/inventions'
 import type { Speed } from './core/clock'
 import type { BuyableKind } from './content/relations'
+import type { MissionKind } from './content/missions'
 import type { WorkKind } from './content/works'
 import type { MaterialUse } from './content/usages'
 import type { OrientationId } from './content/orientations'
@@ -50,6 +51,10 @@ export type Command =
   | { type: 'unqueue'; invention: InventionKind }
   /** Une bande du joueur part vers ce point, avec ses gens. */
   | { type: 'moveCamp'; campId: number; x: number; y: number }
+  /** Détache un groupe de ce campement pour une mission vers ce point. */
+  | { type: 'sendMission'; campId: number; mission: MissionKind; x: number; y: number }
+  /** Rappelle un groupe : il rentre sans finir sa mission. */
+  | { type: 'recallMission'; id: number }
   /** La grande chasse : ce campement attaque les mammouths qu'il voit. */
   | { type: 'huntMammoth'; campId: number }
   /** Une bande trop grande se scinde : la moitié des gens part fonder une autre bande. */

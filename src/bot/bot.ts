@@ -37,6 +37,12 @@ import {
   cannotStart,
   cannotBuy,
   cannotTrade,
+  cannotSendMission,
+  MISSION_RULES,
+  requestCost,
+  missionsOpen,
+  RESOURCE_RULES,
+  herdsSeenBy,
   BUYABLE_KINDS,
   MATERIAL_CAP,
   frontierTarget,
@@ -46,6 +52,7 @@ import {
   feastCost,
   storedFood,
   type ChoiceId,
+  type MissionKind,
   INVENTION_KINDS,
   INVENTION_RULES,
   practicedShare,
@@ -67,8 +74,18 @@ export const BOT_RULES = {
   keepBelow: 60,
   /** Donne une fête s'il lui reste encore tant de silex après. */
   feastSpare: 150,
+  /** Mois de repas qu'il garde quand il accorde une demande à un voisin. */
+  keepMonths: 2,
+  /** Au-delà, il n'envoie pas de groupe. */
+  missionRange: 70,
   /** Jusqu'où une bande s'enfuit. */
   fleeDistance: 24,
+  /** Il envoie un groupe chasser au loin quand la réserve est sous cette part. */
+  huntAwayBelow: 0.6,
+  /** Il va chercher un matériau dont la réserve est sous ce niveau. */
+  fetchBelow: 40,
+  /** Mois entre deux missions (reconnaissance) lancées sans besoin pressant. */
+  scoutEvery: 36,
   /** Mois de repas devant elle pour qu'une bande parte explorer. */
   exploreMonths: 3,
   /** Il achète un métal dont la réserve est sous ce niveau, avec tant de mois de repas. */
@@ -134,6 +151,7 @@ export function createBot(
       diplomacy(state, send, rules)
       commerce(state, send)
       explore(state, send, rules, unreachable)
+      missions(state, send, rules, unreachable)
       raids(state, send, rules)
       epidemics(state, send)
     },
@@ -179,7 +197,9 @@ function decide(state: GameState, send: Send): void {
   if (!event) {
     // Un voisin demande : on donne quand on le peut sans se mettre en danger.
     if (!state.request) return
-    const fed = storedFood(state) >= state.tribe.population * 3
+    // Ce qu'il garde après avoir donné : un tribut ne doit pas affamer la tribu.
+    const fed =
+      storedFood(state) - requestCost(state).food >= state.tribe.population * BOT_RULES.keepMonths
     const yes = fed && cannotChoose(state, 'accorder') === null
     send(state, { type: 'choose', choice: yes ? 'accorder' : 'refuser' })
     return
@@ -477,4 +497,58 @@ function explore(state: GameState, send: Send, rules: Temper, unreachable: Set<s
   if (!site || unreachable.has(`${site.x},${site.y}`)) return
   if (!send(state, { type: 'moveCamp', campId: best.id, ...site }).ok)
     unreachable.add(`${site.x},${site.y}`)
+}
+
+/**
+ * Les missions : le gisement d'un matériau qui manque, la chasse au loin quand une réserve
+ * baisse et qu'aucun gibier n'est en vue, et de temps en temps des éclaireurs.
+ */
+function missions(state: GameState, send: Send, rules: Temper, unreachable: Set<string>): void {
+  if (!missionsOpen(state)) return
+  const camps = state.camps.filter((c) => c.owner === PLAYER)
+  // Un point refusé n'est pas redemandé : la recherche de chemin coûte cher.
+  const attempt = (camp: Camp, mission: MissionKind, at: { x: number; y: number }) => {
+    const key = `${mission}:${camp.id}:${Math.floor(at.x)},${Math.floor(at.y)}`
+    if (unreachable.has(key)) return false
+    const sent = send(state, { type: 'sendMission', campId: camp.id, mission, ...at }).ok
+    if (!sent) unreachable.add(key)
+    return sent
+  }
+  const scarce = (Object.keys(MATERIAL_CAP) as (keyof typeof MATERIAL_CAP)[]).filter(
+    (kind) => (state.tribe.materials[kind] ?? 0) < BOT_RULES.fetchBelow,
+  )
+  for (const camp of camps) {
+    if (cannotSendMission(state, camp, 'reconnaitre') !== null) continue
+    const near = (p: { x: number; y: number }) => Math.hypot(p.x - camp.x, p.y - camp.y)
+    const deposit = state.deposits
+      .filter(
+        (d) =>
+          scarce.includes(d.kind) &&
+          state.clock.tick - (d.workedAt ?? -Infinity) >= MISSION_RULES.depositRest &&
+          RESOURCE_RULES[d.kind].category === 'material' &&
+          near(d) > BAND_RULES.radius &&
+          near(d) < BOT_RULES.missionRange,
+      )
+      .sort((a, b) => near(a) - near(b))[0]
+    if (deposit && attempt(camp, 'exploiter', { x: deposit.x + 0.5, y: deposit.y + 0.5 })) continue
+    const hungry = larderOf(camp).food < campCapacity(state, camp) * BOT_RULES.huntAwayBelow
+    if (hungry && herdsSeenBy(state, camp).length === 0) {
+      const herd = state.herds
+        .filter((h) => h.kind !== 'mammouth' && near(h) < BOT_RULES.missionRange)
+        .filter((h) => state.fog.cells[cellIndex(state, h)] !== Visibility.Unknown)
+        .sort((a, b) => near(a) - near(b))[0]
+      if (herd && attempt(camp, 'chasser', { x: herd.x, y: herd.y })) continue
+    }
+    if (
+      state.clock.tick % rules.exploreEvery === 0 &&
+      state.clock.tick % BOT_RULES.scoutEvery === 0
+    ) {
+      const site = frontierTarget(state.world, state.fog, camp)
+      if (site) attempt(camp, 'reconnaitre', site)
+    }
+  }
+}
+
+function cellIndex(state: GameState, p: { x: number; y: number }): number {
+  return Math.floor(p.y) * state.world.width + Math.floor(p.x)
 }

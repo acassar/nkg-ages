@@ -54,6 +54,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     peopleRng: createRng(`peuples:${world.seed}`),
     camps: [],
     raids: [],
+    missions: [],
     epidemics: createEpidemics(),
     fog: createFog(world.width, world.height),
     territory: createTerritory(world.width, world.height, grids.food, water),

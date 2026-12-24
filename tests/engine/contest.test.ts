@@ -178,6 +178,24 @@ describe('voisins qui disputent une victoire', () => {
     expect(rival.rival).toBeUndefined()
   })
 
+  it('quand le rival disparaît, on apprend qui reprend la dispute', () => {
+    const base = contested()
+    const second = createGame({ seed: 'voisins', randomStart: false, width: 256, height: 128 })
+      .peoples[1]!
+    base.paths.savoir = CONTEST_RULES.afterMonths + 6
+    const home = base.camps.find((c) => c.owner === PLAYER)!
+    // Un autre voisin, sur la même terre que la tribu, et pas encore rival.
+    base.peoples.push(structuredClone(second))
+    base.peoples[1]!.tribe.population = 100
+    base.camps.push({ ...home, id: 999, owner: second.owner, x: home.x + 1, works: [] })
+    step(base)
+    expect(base.events).toContainEqual({
+      type: 'pathContested',
+      path: 'savoir',
+      rival: base.peoples[0]!.name,
+    })
+  })
+
   it('pas de rival pour la concorde, ni en mode paisible', () => {
     const concorde = contested()
     concorde.paths = { concorde: CONTEST_RULES.afterMonths }

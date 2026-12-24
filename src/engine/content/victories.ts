@@ -99,7 +99,10 @@ export const victoryRules = (id: VictoryId): VictoryRules => VICTORIES.find((v) 
 export const CONTEST_RULES = {
   /** Mois tenus avant que les voisins réagissent. */
   afterMonths: 12,
-  /** Voie déjà disputée dont une condition tombe : mois pour la rétablir avant de tout perdre. */
+  /**
+   * Voie déjà disputée dont une condition tombe : mois pour la rétablir avant de tout perdre.
+   * La voie reste disputée pendant ce temps : les raids qui la visent continuent.
+   */
   repairMonths: 24,
   /** Raids des peuples non alliés : chance par mois (au moins), et mois entre deux. */
   raid: { chance: 0.08, cooldownMonths: 24 },

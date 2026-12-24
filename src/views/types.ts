@@ -81,6 +81,8 @@ export interface CampView {
   relocation: RelocationView | null
   /** Mammouths en vue d'un campement du joueur : la grande chasse qu'il peut tenter. */
   mammoth: MammothView | null
+  /** Missions d'un campement du joueur ; null pour un voisin, ou sans le savoir qui les ouvre. */
+  missions: CampMissionsView | null
   /** Réserve du campement du joueur (chacun vit de la sienne) ; null pour un voisin. */
   larder: LarderView | null
   /** Campement du joueur qui attend un ordre, et pourquoi ; null s'il a de quoi faire. */
@@ -209,6 +211,30 @@ export interface EpidemicView {
   }[]
 }
 
+/** Un groupe en mission, sur la carte : on le voit où qu'il soit. */
+export interface MissionView {
+  id: number
+  campId: number
+  kind: MissionKindView
+  x: number
+  y: number
+  /** Où il va (son but, ou son campement au retour). */
+  target: { x: number; y: number }
+  size: number
+  returning: boolean
+  /** « Chasser au loin, retour dans 3 mois » */
+  label: string
+}
+
+export type MissionKindView = 'reconnaitre' | 'chasser' | 'exploiter' | 'present'
+
+/** Ce qu'un campement peut envoyer faire au loin, et le groupe qu'il a dehors. */
+export interface CampMissionsView {
+  options: { kind: MissionKindView; name: string; hint: string; blocked: string | null }[]
+  /** Le groupe parti d'ici : `recallable` tant qu'il n'est pas sur le retour. */
+  active: { id: number; label: string; recallable: boolean } | null
+}
+
 export interface RaidView {
   id: number
   x: number
@@ -239,6 +265,7 @@ export interface RaidView {
 export interface GameView {
   identity: IdentityView
   raids: RaidView[]
+  missions: MissionView[]
   epidemic: EpidemicView | null
   tick: number
   speed: Speed
@@ -383,6 +410,8 @@ export type JournalKind =
   | 'eraGoal'
   | 'challenge'
   | 'bandGaveUp'
+  | 'missionReturned'
+  | 'missionLost'
   | 'relocated'
   | 'feast'
   | 'dilemma'

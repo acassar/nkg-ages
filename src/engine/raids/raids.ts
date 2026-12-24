@@ -48,12 +48,18 @@ export function raidSize(
 }
 
 /** Combattants d'un campement, à mains nues. */
-export function fightersOf(camp: { members?: number }): number {
-  return (camp.members ?? 0) * RAID_RULES.fighterShare
+export function fightersOf(camp: { members?: number; away?: number }): number {
+  // Les gens partis en mission ne défendent pas le camp.
+  return Math.max(0, (camp.members ?? 0) - (camp.away ?? 0)) * RAID_RULES.fighterShare
 }
 
 /** Force de défense d'un campement. */
-export function defenseOf(camp: { members?: number; village?: boolean; city?: boolean }): number {
+export function defenseOf(camp: {
+  members?: number
+  away?: number
+  village?: boolean
+  city?: boolean
+}): number {
   const bonus = camp.city ? RAID_RULES.cityDefense : camp.village ? RAID_RULES.villageDefense : 1
   return fightersOf(camp) * bonus
 }

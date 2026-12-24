@@ -77,6 +77,7 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".inventions.walked",
     ".journal",
     ".milestones",
+    ".missions",
     ".nextId",
     ".options",
     ".options.height",
@@ -139,6 +140,6 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".wonders[].y",
     ".world",
   ],
-  "version": 14,
+  "version": 15,
 }
 `;

@@ -19,6 +19,7 @@ export function cannotSplit(state: GameState, camp: Camp | undefined): string | 
   if (!camp || camp.owner !== PLAYER) return 'Aucune bande choisie'
   if (camp.village) return 'Un village ne se scinde pas'
   if (camp.convoy) return 'Un village en route ne se scinde pas'
+  if (camp.away) return 'Attendez le retour du groupe parti en mission'
   if ((camp.members ?? 0) < BAND_RULES.minSplit * 2)
     return `Il faut ${BAND_RULES.minSplit * 2} personnes dans la bande`
   return null

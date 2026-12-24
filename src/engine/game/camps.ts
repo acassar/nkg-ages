@@ -20,7 +20,12 @@ export function huntersIn(camp: Camp): number {
 
 /** Gens d'un campement en âge de chasser : ce sont eux qui le défendent d'un pillage. */
 export function defendersIn(camp: Camp): number {
-  return Math.floor((camp.members ?? 0) * HUNT_RULES.share + 1e-9)
+  return Math.floor(atCamp(camp) * HUNT_RULES.share + 1e-9)
+}
+
+/** Gens présents au campement : les siens, moins ceux partis en mission. */
+export function atCamp(camp: Camp): number {
+  return Math.max(0, (camp.members ?? 0) - (camp.away ?? 0))
 }
 
 /** Réserve d'un campement du joueur (vide s'il n'en avait pas encore). */
