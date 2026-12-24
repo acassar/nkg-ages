@@ -77,7 +77,7 @@ const relocationTitle = computed(() => {
   if (!r) return ''
   return (
     r.blocked ??
-    `Déménager (${r.cost}) : le village lève le camp, abandonne ses terres et ne récolte plus jusqu’à sa réinstallation, à ${r.reach} cases au plus et à ${r.spacing} cases de tout autre village. Il se réinstalle seul à l’arrivée.`
+    `Déménager (${r.cost}) : le village lève le camp, abandonne ses terres et ses ouvrages, et ne récolte plus jusqu’à sa réinstallation, à ${r.reach} cases au plus et à ${r.spacing} cases de tout autre village. Il se réinstalle seul à l’arrivée.`
   )
 })
 
