@@ -116,6 +116,7 @@ function onKey(event: KeyboardEvent, down: boolean) {
   }
   if (!down || event.repeat) return
   if (intent.kind === 'togglePause') void game.togglePause()
+  if (intent.kind === 'skip') void game.skipAhead()
   if (intent.kind === 'speed') void game.setSpeed(intent.speed)
   if (intent.kind === 'tree') game.toggleTree()
   if (intent.kind === 'journal') game.toggleJournal()

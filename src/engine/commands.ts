@@ -14,6 +14,11 @@ export type Command =
   | { type: 'setPaused'; paused: boolean }
   | { type: 'togglePause' }
   /**
+   * Fait filer le temps jusqu'à la prochaine nouvelle (ou l'arrivée d'une bande envoyée).
+   * Toute commande de temps (pause, vitesse) y met fin.
+   */
+  | { type: 'skipAhead' }
+  /**
    * Lance une invention (ou la réinvente pour tenter un meilleur rang). Si une recherche est
    * déjà en cours, elle se met en file derrière (3 au plus).
    */
