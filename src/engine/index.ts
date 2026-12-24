@@ -214,6 +214,7 @@ export { safePrey } from './bands/sight'
 export * from './hunting/mammoth'
 export { MAMMOTH_HUNT } from './content/fauna'
 export { sameLand } from './units/path'
+export { frontierTarget } from './units/explore'
 export { REQUEST_RULES, REQUESTS, type RequestKind } from './content/requests'
 export {
   ORIENTATIONS,

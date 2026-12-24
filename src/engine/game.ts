@@ -1681,9 +1681,15 @@ function marchBands(state: GameState, pace: number): boolean {
   return moved
 }
 
+/** Parties dont le premier fleuve est déjà connu : de quoi ne pas relire le journal à chaque pas. */
+const crossed = new WeakSet<GameState>()
+
 /** Le premier passage d'un fleuve reste dans la chronique (les jalons ne s'effacent pas). */
 function noteRiver(state: GameState, band: Camp): void {
   if (!state.world.river[cellOf(state, band.x, band.y)]) return
+  if (crossed.has(state)) return
+  crossed.add(state)
+  // Une partie reprise a pu déjà le raconter : on ne relit le journal qu'une fois.
   if (state.journal.some((e) => e.event.type === 'riverCrossed')) return
   emit(state, { type: 'riverCrossed', campId: band.id }, band)
 }
