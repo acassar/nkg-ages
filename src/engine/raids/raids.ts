@@ -10,16 +10,27 @@ export function raidChance(relation: number, hostileBelow: number): number {
   return relation < 0 ? RAID_RULES.chance.wary : RAID_RULES.chance.neutral
 }
 
-/** Taille de la troupe qu'envoie un peuple. */
-export function raidSize(population: number): number {
-  const size = Math.round(population * RAID_RULES.share)
+/**
+ * Taille de la troupe qu'envoie un peuple : une part des siens, sans dépasser de beaucoup
+ * les `fighters` qu'elle trouvera en face.
+ */
+export function raidSize(population: number, fighters = Infinity): number {
+  const size = Math.min(
+    Math.round(population * RAID_RULES.share),
+    Math.ceil(fighters * RAID_RULES.maxPerFighter),
+  )
   return Math.max(RAID_RULES.minSize, Math.min(RAID_RULES.maxSize, size))
+}
+
+/** Combattants d'un campement, à mains nues. */
+export function fightersOf(camp: { members?: number }): number {
+  return (camp.members ?? 0) * RAID_RULES.fighterShare
 }
 
 /** Force de défense d'un campement. */
 export function defenseOf(camp: { members?: number; village?: boolean; city?: boolean }): number {
   const bonus = camp.city ? RAID_RULES.cityDefense : camp.village ? RAID_RULES.villageDefense : 1
-  return (camp.members ?? 0) * RAID_RULES.fighterShare * bonus
+  return fightersOf(camp) * bonus
 }
 
 /** Ce que les savoirs ajoutent à la défense : l'arc tient à distance, le chien prévient. */

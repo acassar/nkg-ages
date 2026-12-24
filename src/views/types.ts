@@ -266,6 +266,8 @@ export interface GameView {
   goal: GoalView[]
   /** Ère dont on vise l'objectif (« du Néolithique »), ou null : tous sont atteints. */
   goalEra: string | null
+  /** L'objectif en vue est celui d'une ère déjà dépassée. */
+  goalLate: boolean
   /** Défis ouverts, les trois premiers. */
   challenges: ChallengeView[]
   /** Bilan d'ère à présenter, ou null. */
@@ -587,7 +589,8 @@ export interface TribeView {
   /** Une des bandes a faim. */
   starving: boolean
   /** Matériaux en réserve, arrondis. */
-  materials: { kind: string; name: string; amount: number }[]
+  /** `cap` : réserve maximale, ou null sans plafond. */
+  materials: { kind: string; name: string; amount: number; cap: number | null }[]
   /** Campements tenus (bandes et villages), dont les bandes nomades. */
   camps: number
   bands: number

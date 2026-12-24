@@ -62,6 +62,7 @@ import {
   ACHIEVEMENTS,
   dateOfTick,
   currentEra,
+  eraIndex,
   historicalYear,
   historyGap,
   seasonOf,
@@ -119,6 +120,7 @@ import {
   herdVisible,
   depositYield,
   RESOURCE_KINDS,
+  MATERIAL_CAP,
   RESOURCE_RULES,
   EVENT_RULES,
   DILEMMAS,
@@ -142,6 +144,7 @@ import {
   PEOPLE_COLORS,
 } from '@/engine'
 import { WORK_KINDS, WORK_RULES } from '@/engine/content/works'
+import type { ChallengeFact } from '@/engine/content/challenges'
 import type { ResourceKind } from '@/engine/content/resources'
 import { alertsOf, idleReason } from './alerts'
 import { campTitle } from './names'
@@ -331,6 +334,11 @@ export function buildGameView(state: GameState, full = false): GameView {
     alerts: alertsOf(state),
     ...goalViews(state),
     challenges: openChallenges(state)
+      // Un défi qui répète une ligne de l'objectif n'est pas montré deux fois.
+      .filter((c) => {
+        const key = CHALLENGE_GOALS[c.fact]
+        return !key || goalEra(state)?.goal[key] !== c.atLeast
+      })
       .slice(0, 3)
       .map((c) => ({
         id: c.id,
@@ -392,12 +400,20 @@ export function buildGameView(state: GameState, full = false): GameView {
   }
 }
 
+/** Les défis qui comptent la même chose qu'une ligne d'objectif, et cette ligne. */
+const CHALLENGE_GOALS: Partial<Record<ChallengeFact, 'camps' | 'villages' | 'cities'>> = {
+  camps: 'camps',
+  villages: 'villages',
+  cities: 'cities',
+}
+
 /** L'objectif en vue : celui de la première ère qui ne l'a pas encore atteint. */
-function goalViews(state: GameState): Pick<GameView, 'goal' | 'goalEra'> {
+function goalViews(state: GameState): Pick<GameView, 'goal' | 'goalEra' | 'goalLate'> {
   const era = goalEra(state)
-  if (!era) return { goal: [], goalEra: null }
+  if (!era) return { goal: [], goalEra: null, goalLate: false }
   return {
     goalEra: eraWith(era, 'de'),
+    goalLate: eraIndex(era.id) < eraIndex(currentEra(state.inventions.entered).id),
     goal: goalSteps(era.goal, tallyOf(state)).map((s) => ({
       label: GOAL_LABELS[s.kind],
       have: s.have,
@@ -963,6 +979,7 @@ function tribeView(state: GameState): TribeView {
       kind: k,
       name: RESOURCE_RULES[k].name,
       amount: Math.floor(tribe.materials[k]!),
+      cap: MATERIAL_CAP[k] ?? null,
     })),
     camps: state.camps.filter((c) => c.owner === PLAYER).length,
     bands: bandsOf(state).length,
@@ -1274,6 +1291,8 @@ export function hintOf(state: GameState): string | null {
     return 'La bande épuise ses terres : choisissez-la (clic sur le camp) puis clic droit plus loin pour la déplacer, ou laissez-la « migrer seule ».'
   if (camps.length < 2)
     return `Une bande cueille au mieux jusqu’à ${BAND_RULES.comfortSize} personnes : au-delà, scindez-la (camp choisi, « Scinder ») pour exploiter deux terres.`
+  if (villageCount(state) === 0 && ranks.agriculture)
+    return 'Faites d’un campement un village (« + » des villages) : ses champs nourrissent bien plus de monde.'
   if (villageCount(state) === 0)
     return 'Inventez l’agriculture (après le panier, la taille du silex et deux autres savoirs du Paléolithique), puis faites d’un campement un village (« + » des villages).'
   return null

@@ -6,6 +6,16 @@ import { Biome, type BiomeId } from './biomes'
  */
 export type ResourceKind = 'baies' | 'poisson' | 'silex' | 'cuivre' | 'etain'
 
+/**
+ * Réserve maximale de chaque matériau : au-delà, rien ne s'entasse plus. Assez pour les plus
+ * gros achats (ouvrages, nouveaux essais d'un savoir, dont le coût ne dépasse jamais ce plafond).
+ */
+export const MATERIAL_CAP: Readonly<Partial<Record<ResourceKind, number>>> = {
+  silex: 600,
+  cuivre: 200,
+  etain: 100,
+}
+
 export interface ResourceRules {
   name: string
   /** Nourriture (s'ajoute à la récolte) ou matériau (s'entasse dans les réserves). */
