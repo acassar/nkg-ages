@@ -149,6 +149,11 @@ describe('missions', () => {
       after = Math.max(after, people.relation)
     }
     expect(after).toBeGreaterThan(RELATION_RULES.giftRelation * personalityOf(g, people).gift)
+    // Pas d'enchaînement : le même peuple attend un an.
+    home(g).larder!.food = 100
+    expect(send(g, 'present', at)).toMatchObject({ ok: false })
+    g.clock.tick += MISSION_RULES.presentEvery
+    expect(send(g, 'present', at)).toEqual({ ok: true })
   })
 
   it('un groupe rappelé rentre sans avoir rien fait, et rapporte le présent', () => {

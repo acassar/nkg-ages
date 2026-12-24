@@ -104,6 +104,17 @@ export function missionMonths(cost: number): number {
   return Math.max(1, Math.ceil((2 * cost) / (MISSION_RULES.speed * STEPS_PER_MONTH)))
 }
 
+/** Pourquoi ce peuple n'attend pas de présent porté en personne, ou null. */
+function cannotVisit(state: GameState, people: People): string | null {
+  if (state.missions.some((m) => m.people === people.owner))
+    return 'Un présent est déjà en route vers ce peuple'
+  const wait = (people.lastPresent ?? -Infinity) + MISSION_RULES.presentEvery - state.clock.tick
+  return wait > 0 ? `Ce peuple a été visité : encore ${wait} mois` : null
+}
+
+/** Aucun chemin : la seule raison pour laquelle un point reste hors d'atteinte. */
+export const NO_ROUTE = 'Trop loin, ou aucun chemin connu'
+
 /** Commande « sendMission ». */
 export function sendMission(state: GameState, command: CommandOf<'sendMission'>): CommandResult {
   const { mission: kind } = command
@@ -132,6 +143,8 @@ export function sendMission(state: GameState, command: CommandOf<'sendMission'>)
   } else if (kind === 'present') {
     const found = peopleAt(state, x, y)
     if (!found) return { ok: false, reason: 'Visez le camp d’un peuple rencontré' }
+    const early = cannotVisit(state, found.people)
+    if (early) return { ok: false, reason: early }
     target.people = found.people.owner
     x = found.camp.x
     y = found.camp.y
@@ -139,7 +152,7 @@ export function sendMission(state: GameState, command: CommandOf<'sendMission'>)
   if (!knownPassable(state.world, state.fog, x, y))
     return { ok: false, reason: 'Destination infranchissable' }
   const route = routeTo(state, camp, { x, y }, MISSION_RULES.maxCost)
-  if (!route) return { ok: false, reason: 'Trop loin, ou aucun chemin connu' }
+  if (!route) return { ok: false, reason: NO_ROUTE }
 
   const provisions = Math.ceil(
     MISSION_RULES.size * MISSION_RULES.provisions * missionMonths(route.cost),
@@ -285,6 +298,7 @@ function accomplish(state: GameState, party: MissionParty): void {
     // Le peuple a disparu : on rapporte le présent.
     if (!people || people.tribe.population <= 0) return
     people.tribe.food += party.food
+    people.lastPresent = state.clock.tick
     party.food = 0
     shiftRelation(
       people,
