@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useGameStore } from '../stores/game'
 
 const game = useGameStore()
+/** La voie dépliée d'un clic, ou null. */
+const open = ref<string | null>(null)
+const toggle = (id: string) => (open.value = open.value === id ? null : id)
 const achievements = computed(() => game.view?.achievements ?? [])
 const won = computed(() => achievements.value.filter((a) => a.done).length)
 /** Liste des succès pour l'infobulle : gagnés cochés, les autres avec leur condition. */
@@ -42,22 +45,31 @@ const list = computed(() =>
         Voies de victoire
       </div>
       <ul class="victories" data-testid="victories">
-        <li
-          v-for="v in game.view.victories"
-          :key="v.id"
-          :class="{ met: v.met }"
-          :title="
-            [
-              `À réunir pendant ${v.years} ans de suite :`,
-              ...v.steps.map((s) => `${s.done ? '✓' : '·'} ${s.label} : ${s.have} / ${s.need}`),
-            ].join('\n')
-          "
-        >
-          <span>{{ v.name }}</span>
-          <span v-if="v.met" class="count">{{ v.held }} / {{ v.years }} ans</span>
-          <span v-else class="count"
-            >{{ v.steps.filter((s) => s.done).length }} / {{ v.steps.length }} conditions</span
+        <li v-for="v in game.view.victories" :key="v.id" :class="{ met: v.met }">
+          <button
+            type="button"
+            :aria-expanded="open === v.id"
+            :data-testid="`victory-${v.id}`"
+            @click="toggle(v.id)"
           >
+            <span>{{ v.name }}</span>
+            <span v-if="v.met" class="count">{{ v.held }} / {{ v.years }} ans</span>
+            <span v-else class="count"
+              >{{ v.steps.filter((s) => s.done).length }} / {{ v.steps.length }} conditions</span
+            >
+          </button>
+          <div v-if="open === v.id" class="detail" data-testid="victory-detail">
+            <p>À réunir pendant {{ v.years }} ans de suite :</p>
+            <ul>
+              <li v-for="s in v.steps" :key="s.label">
+                <div class="step" :class="{ done: s.done }">
+                  <span>{{ s.label }}</span>
+                  <span class="count">{{ s.have }} / {{ s.need }}</span>
+                </div>
+                <p v-if="!s.done" class="hint">{{ s.hint }}</p>
+              </li>
+            </ul>
+          </div>
         </li>
       </ul>
     </template>
@@ -132,10 +144,52 @@ li {
 }
 .victories {
   margin-top: 0;
-  cursor: help;
 }
-.victories li.met {
+.victories > li {
+  display: block;
+}
+.victories button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.victories > li.met > button {
   color: var(--ink-red);
+}
+.detail {
+  margin: 2px 0 4px;
+  padding-left: 6px;
+  border-left: 2px solid var(--ink-soft);
+}
+.detail li {
+  display: block;
+}
+.detail li.done {
+  text-decoration: none;
+}
+.detail p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.step {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.step.done {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+.hint {
+  font-size: 12px;
+  line-height: 1.25;
 }
 .challenges {
   margin-top: 0;

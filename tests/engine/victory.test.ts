@@ -12,12 +12,16 @@ import {
   VICTORIES,
   INVENTION_KINDS,
   PLAYER,
+  reachablePeoples,
   type GameState,
   type NewGameOptions,
 } from '@/engine'
 import { createLarder } from '@/engine/tribe/tribe'
+import { BIOMES, type BiomeId } from '@/engine/content/biomes'
 
-/** Une tribu à l'Antiquité, seule, avec ses savoirs et trois cités à temples : la voie des sages. */
+const temples = victoryRules('savoir').needs.find((n) => n.fact === 'temples')!.atLeast
+
+/** Une tribu à l'Antiquité, seule, avec ses savoirs et ses cités à temples : la voie des sages. */
 function sages(extra: Partial<NewGameOptions> = {}): GameState {
   const g = createGame({
     seed: 'voies',
@@ -31,7 +35,7 @@ function sages(extra: Partial<NewGameOptions> = {}): GameState {
   g.inventions.entered.antiquite = 0
   for (const k of INVENTION_KINDS) g.inventions.ranks[k] = 'E'
   const home = g.camps[0]!
-  for (let i = 1; i <= 3; i++)
+  for (let i = 1; i <= temples; i++)
     g.camps.push({
       ...home,
       id: 100 + i,
@@ -41,7 +45,7 @@ function sages(extra: Partial<NewGameOptions> = {}): GameState {
       members: 30,
       larder: createLarder(30),
     })
-  g.tribe.population = 120
+  g.tribe.population = 30 * (temples + 1)
   return g
 }
 
@@ -106,16 +110,46 @@ describe('voies de réussite', () => {
     expect(g.clock.paused).toBe(false)
   })
 
-  it('demandent tous les voisins en vie, et une merveille seulement s’il y en a', () => {
+  it('demandent les voisins à portée, et une merveille seulement s’il y en a', () => {
     const g = createGame({ seed: 'voisins', randomStart: false, width: 256, height: 128 })
-    const needOf = (id: string, fact: string) =>
+    const need = (id: string, fact: string) =>
       victoryProgress(g)
         .find((v) => v.rules.id === id)!
         .steps.find((s) => s.fact === fact)?.need
-    const living = g.peoples.filter((p) => p.tribe.population > 0).length
-    expect(needOf('concorde', 'allies')).toBe(Math.max(2, living))
+    // Le premier voisin naît sur la terre du joueur : il compte avant même la rencontre.
+    const reachable = reachablePeoples(g)
+    expect(reachable.length).toBeGreaterThan(0)
+    expect(need('concorde', 'allies')).toBe(reachable.length)
     g.wonders = []
-    expect(needOf('batisseurs', 'wonders')).toBeUndefined()
+    expect(need('batisseurs', 'wonders')).toBeUndefined()
+  })
+
+  it('un peuple d’outre-mer ne compte qu’une fois rencontré', () => {
+    const g = createGame({ seed: 'voisins', randomStart: false, width: 256, height: 128 })
+    const water = g.world.biome.findIndex((b) => BIOMES[b as BiomeId].water)
+    const far = g.peoples[0]!
+    // Ses campements sont en mer : aucun chemin n'y mène.
+    for (const camp of g.camps)
+      if (camp.owner === far.owner) {
+        camp.x = (water % g.world.width) + 0.5
+        camp.y = Math.floor(water / g.world.width) + 0.5
+      }
+    far.met = false
+    expect(reachablePeoples(g)).not.toContain(far)
+    far.met = true
+    expect(reachablePeoples(g)).toContain(far)
+    far.tribe.population = 0
+    expect(reachablePeoples(g)).not.toContain(far)
+  })
+
+  it('la concorde se gagne sans les inconnus d’outre-mer', () => {
+    const g = sages({ peoples: 3, width: 256, height: 128, seed: 'voisins' })
+    const concorde = () => victoryProgress(g).find((v) => v.rules.id === 'concorde')!
+    for (const p of reachablePeoples(g)) Object.assign(p, { met: true, ally: true })
+    expect(concorde().steps.find((s) => s.fact === 'allies')).toMatchObject({
+      have: reachablePeoples(g).length,
+      need: reachablePeoples(g).length,
+    })
   })
 
   it('le décompte ne dépasse jamais la durée, et ne croît que si tout est réuni', () => {

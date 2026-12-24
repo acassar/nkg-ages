@@ -12,14 +12,14 @@ export type VictoryFact =
   /** Part des terres émergées que tient la tribu, en pour cent. */
   | 'land'
   | 'cities'
-  /** Peuples voisins alliés ; il les faut tous. */
+  /** Peuples voisins alliés ; il faut tous ceux qu'on peut atteindre. */
   | 'allies'
   | 'works'
   | 'wonders'
 
 export interface VictoryNeed {
   fact: VictoryFact
-  /** Au moins. Pour `allies`, tous les voisins en vie s'ils sont plus nombreux. */
+  /** Au moins. Pour `allies`, tous les voisins à portée s'ils sont plus nombreux. */
   atLeast: number
 }
 
@@ -46,10 +46,11 @@ export const VICTORIES: readonly VictoryRules[] = [
     name: 'Les sages',
     title: 'Le peuple des sages',
     story: 'a percé tout ce que son temps pouvait savoir, et ses temples le transmettent.',
-    years: 10,
+    // Les savoirs et les temples viennent tôt : c'est la durée qui met cette voie au rang des autres.
+    years: 30,
     needs: [
       { fact: 'inventions', atLeast: INVENTION_KINDS.length },
-      { fact: 'temples', atLeast: 3 },
+      { fact: 'temples', atLeast: 5 },
     ],
   },
   {
@@ -59,7 +60,7 @@ export const VICTORIES: readonly VictoryRules[] = [
     story: 'tient un pays si vaste que ses voisins le prennent pour le monde entier.',
     years: 10,
     needs: [
-      { fact: 'land', atLeast: 25 },
+      { fact: 'land', atLeast: 20 },
       { fact: 'cities', atLeast: 20 },
     ],
   },
@@ -70,8 +71,8 @@ export const VICTORIES: readonly VictoryRules[] = [
     story: 'a fait de chaque voisin un allié : on vient de loin parler à ses anciens.',
     years: 15,
     needs: [
-      { fact: 'allies', atLeast: 2 },
-      { fact: 'cities', atLeast: 8 },
+      { fact: 'allies', atLeast: 1 },
+      { fact: 'cities', atLeast: 20 },
     ],
   },
   {

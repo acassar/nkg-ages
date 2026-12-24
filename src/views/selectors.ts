@@ -146,6 +146,7 @@ import {
   RESOURCE_KINDS,
   MATERIAL_CAP,
   RESOURCE_RULES,
+  ALLY_RULES,
   EVENT_RULES,
   DILEMMAS,
   CHOICE_RULES,
@@ -457,6 +458,22 @@ const VICTORY_LABELS: Readonly<Record<VictoryFact, string>> = {
   wonders: 'Merveilles tenues',
 }
 
+const resources = (cost: Partial<Record<ResourceKind, number>>): string =>
+  (Object.entries(cost) as [ResourceKind, number][])
+    .map(([kind, n]) => `${n} ${RESOURCE_RULES[kind].name.toLowerCase()}`)
+    .join(' et ')
+
+/** Comment avancer sur chaque condition d'une voie. */
+const VICTORY_HINTS: Readonly<Record<VictoryFact, string>> = {
+  inventions: 'Faites chaque savoir au moins une fois (panneau des savoirs).',
+  temples: `Dans vos cités, ${resources(WORK_RULES.temple.cost)} chacun. Gardez-les : en outils, ils s’usent.`,
+  land: 'Fondez des villages loin les uns des autres : leurs terres s’étendent.',
+  cities: 'Changez des villages en cités.',
+  allies: `Présents et fêtes jusqu’à ${ALLY_RULES.from} de relation. Un peuple d’outre-mer jamais rencontré ne compte pas.`,
+  works: 'Remparts, aqueducs et grands temples, village par village.',
+  wonders: 'Tenez le site d’une merveille sur vos terres.',
+}
+
 function victoryViews(state: GameState): VictoryView[] {
   // La partie gagnée, il n'y a plus rien à tenir.
   if (!victoriesOpen(state) || state.outcome) return []
@@ -471,6 +488,7 @@ function victoryViews(state: GameState): VictoryView[] {
       have: s.have,
       need: s.need,
       done: s.have >= s.need,
+      hint: VICTORY_HINTS[s.fact],
     })),
   }))
 }

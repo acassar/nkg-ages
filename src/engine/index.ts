@@ -152,6 +152,7 @@ export {
   goalEra,
   victoriesOpen,
   victoryProgress,
+  reachablePeoples,
   openChallenges,
   challengeHave,
   climatePhaseOf,
@@ -212,7 +213,14 @@ export type { EventKind } from './content/events'
 export { DILEMMAS, CHOICE_RULES } from './content/choices'
 export type { ChoiceId, ChoiceRules, DilemmaRules } from './content/choices'
 export { PEOPLE_RULES, PEOPLE_NAMES } from './content/peoples'
-export { RELATION_RULES, MOODS, BUYABLE_KINDS, type BuyableKind } from './content/relations'
+export {
+  RELATION_RULES,
+  ALLY_RULES,
+  MOODS,
+  BUYABLE_KINDS,
+  type BuyableKind,
+} from './content/relations'
+export { WORK_RULES } from './content/works'
 export { RAID_RULES } from './content/raids'
 export { assault, exposureOf, repelOdds, tributeFor } from './raids/raids'
 export { TRIBUTE_KINDS, type TributeKind } from './content/raids'

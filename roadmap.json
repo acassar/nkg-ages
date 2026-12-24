@@ -400,6 +400,10 @@
         {
           "title": "Une vraie fin : quatre voies de victoire et un écran qui raconte la partie",
           "status": "done"
+        },
+        {
+          "title": "Les quatre voies de victoire à portée : concorde possible partout, conditions lisibles d’un clic, seuils équilibrés",
+          "status": "done"
         }
       ]
     },
@@ -431,6 +435,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "É1 : voies de victoire équilibrées. La concorde ne demande plus les peuples d’outre-mer inconnus (20 cités) ; sages : 5 temples tenus 30 ans ; empire : 20 % des terres. Un clic sur une voie montre ce qui manque. Le robot garde son silex pour les temples, courtise ses voisins et ne scinde plus sans fin"
+    },
     {
       "date": "2026-12-24",
       "text": "Une vraie fin de partie : à partir de l’Antiquité, quatre voies de victoire à tenir dans la durée (les sages, l’empire, la concorde, les bâtisseurs) et un écran de fin avec la carte, les courbes et les grands moments ; l’objectif paléolithique n’est plus une victoire"

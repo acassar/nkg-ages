@@ -623,6 +623,38 @@ describe('fin de partie', () => {
     expect(Number(wrapper.find('[data-testid=score]').text())).toBe(game.view!.score)
   })
 
+  it('un clic sur une voie de victoire montre ce qui manque et comment avancer', async () => {
+    const game = useGameStore()
+    await game.newGame({ seed: 'voies', randomStart: false, width: 128, height: 64 })
+    const temples = { label: 'Grands temples', have: 1, need: 5, done: false, hint: 'Gardez.' }
+    const inventions = { label: 'Savoirs', have: 9, need: 9, done: true, hint: 'Cherchez.' }
+    game.view = {
+      ...game.view!,
+      victories: [
+        {
+          id: 'savoir',
+          name: 'Les sages',
+          years: 30,
+          held: 0,
+          met: false,
+          steps: [inventions, temples],
+        },
+      ],
+    }
+    const wrapper = mount(GoalsPanel)
+    const row = wrapper.find('[data-testid=victory-savoir]')
+    expect(row.text()).toContain('1 / 2 conditions')
+    expect(wrapper.find('[data-testid=victory-detail]').exists()).toBe(false)
+    await row.trigger('click')
+    const detail = wrapper.find('[data-testid=victory-detail]')
+    expect(detail.text()).toContain('30 ans de suite')
+    expect(detail.text()).toContain('Gardez.')
+    // Une condition remplie n'a plus besoin de conseil.
+    expect(detail.text()).not.toContain('Cherchez.')
+    await row.trigger('click')
+    expect(wrapper.find('[data-testid=victory-detail]').exists()).toBe(false)
+  })
+
   it('le bilan d’ère se ferme pour de bon, une défaite ne propose que le menu', async () => {
     const game = useGameStore()
     await game.newGame({ seed: 'fin', randomStart: false, width: 128, height: 64 })

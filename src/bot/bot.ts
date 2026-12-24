@@ -50,6 +50,10 @@ import {
   INVENTION_RULES,
   practicedShare,
   RELATION_RULES,
+  ALLY_RULES,
+  WORK_RULES,
+  victoriesOpen,
+  victoryRules,
   type GameState,
 } from '@/engine'
 import type { BiomeId } from '@/engine/content/biomes'
@@ -72,6 +76,10 @@ export const BOT_RULES = {
   buyMonths: 6,
   /** Villages de plus que ce qu'il administre, avant de ne plus lever de colons. */
   spreadSlack: 4,
+  /** Bandes au-delà desquelles il ne scinde plus : elles n'auraient où s'installer. */
+  maxBands: 12,
+  /** À l'Antiquité, il courtise ses voisins avec tant de mois de repas devant lui. */
+  courtMonths: 3,
   /** Il échange son silex quand la réserve en déborde (part du plafond) ou que la faim vient. */
   tradeSurplus: 0.5,
   tradeMonths: 3,
@@ -311,11 +319,26 @@ function colonySite(
   return best
 }
 
+/** Les temples que demande la voie des sages. */
+const TEMPLES_WANTED = victoryRules('savoir').needs.find((n) => n.fact === 'temples')!.atLeast
+
+/**
+ * Met-il de côté pour un grand temple ? Oui tant qu'il lui en manque et qu'une cité peut le
+ * recevoir : sinon le silex part en outils, en fêtes ou en remparts avant d'y suffire.
+ */
+function savingForTemple(state: GameState): boolean {
+  if (!state.inventions.ranks[WORK_RULES.temple.requires]) return false
+  const cities = state.camps.filter((c) => c.owner === PLAYER && c.city)
+  const temples = cities.filter((c) => c.works?.includes('temple')).length
+  return temples < TEMPLES_WANTED && temples < cities.length
+}
+
 /** Les ouvrages dès qu'on peut les payer : les temples d'abord, puis les aqueducs où l'on s'entasse. */
 function works(state: GameState, send: Send): void {
   for (const work of ['temple', 'aqueduc', 'rempart'] as const)
     for (const camp of state.camps) {
       if (cannotBuildWork(state, camp.id, work) !== null) continue
+      if (work !== 'temple' && savingForTemple(state)) continue
       if (work === 'aqueduc' && campCrowding(state, camp) >= 1) continue
       send(state, { type: 'buildWork', campId: camp.id, work })
     }
@@ -328,8 +351,9 @@ function works(state: GameState, send: Send): void {
 function materials(state: GameState, send: Send): void {
   const silex = state.tribe.materials.silex ?? 0
   const current = state.usage.use
+  const saving = savingForTemple(state)
   const use =
-    silex < BOT_RULES.keepBelow
+    silex < BOT_RULES.keepBelow || (saving && state.raids.length === 0)
       ? 'garder'
       : state.raids.length > 0
         ? 'armes'
@@ -338,7 +362,8 @@ function materials(state: GameState, send: Send): void {
           : 'garder'
   if (use !== current) send(state, { type: 'setMaterialUse', use })
   const spare = silex - feastCost(state.tribe.population).silex
-  if (spare >= BOT_RULES.feastSpare && cannotFeast(state) === null) send(state, { type: 'feast' })
+  if (!saving && spare >= BOT_RULES.feastSpare && cannotFeast(state) === null)
+    send(state, { type: 'feast' })
 }
 
 /** La grande chasse, quand les chances sont bonnes et que la viande trouvera sa place. */
@@ -353,12 +378,13 @@ function mammoth(state: GameState, send: Send): void {
 
 /** Les bandes migrent seules ; une bande qui dépasse sa taille idéale se scinde. */
 function bands(state: GameState, send: Send): void {
+  let count = bandsOf(state).length
   for (const band of bandsOf(state)) {
     // Des colons (l'agriculture connue) vont où le joueur les mène : grow() s'en charge.
     if (!band.roaming && !state.inventions.ranks.agriculture)
       send(state, { type: 'setRoaming', campId: band.id, roaming: true })
-    if ((band.members ?? 0) > BAND_RULES.comfortSize)
-      send(state, { type: 'splitBand', campId: band.id })
+    if (count < BOT_RULES.maxBands && (band.members ?? 0) > BAND_RULES.comfortSize)
+      if (send(state, { type: 'splitBand', campId: band.id }).ok) count++
   }
 }
 
@@ -387,10 +413,21 @@ function flee(state: GameState, camp: Camp, party: RaidParty, send: Send): void 
   }
 }
 
-/** Un présent aux voisins qui deviennent hostiles. */
+/**
+ * Un présent aux voisins qui deviennent hostiles. Les voies de victoire ouvertes, un joueur
+ * amical courtise aussi les autres jusqu'à l'alliance, puis l'entretient.
+ */
 function diplomacy(state: GameState, send: Send, rules: Temper): void {
+  const friendly = rules.giftBelow > RELATION_RULES.raidBelow
+  const court = friendly && victoriesOpen(state) && monthsOfFood(state) >= BOT_RULES.courtMonths
   for (const people of state.peoples) {
-    if (!people.met || people.relation >= rules.giftBelow) continue
+    if (!people.met) continue
+    const wanted = !court
+      ? rules.giftBelow
+      : people.ally
+        ? ALLY_RULES.keep + RELATION_RULES.giftRelation
+        : ALLY_RULES.from
+    if (people.relation >= wanted) continue
     if (cannotGift(state, people) === null) send(state, { type: 'gift', people: people.owner })
   }
 }
