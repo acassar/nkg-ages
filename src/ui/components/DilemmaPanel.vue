@@ -3,7 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { useGameStore } from '../stores/game'
 
 const game = useGameStore()
-const dilemma = computed(() => (game.view?.outcome ? null : (game.view?.dilemma ?? null)))
+// Caché sous le bilan d'ère et après la défaite ; l'objectif du Paléolithique une fois atteint
+// (`outcome` reste « victory »), les questions continuent.
+const dilemma = computed(() =>
+  game.view?.outcome?.type === 'defeat' || game.view?.report ? null : (game.view?.dilemma ?? null),
+)
 
 /** Replié pour regarder la carte : une nouvelle question se rouvre. */
 const folded = ref(false)
@@ -28,7 +32,7 @@ watch(
       @click="folded = !folded"
     >
       <span class="title">{{ dilemma.title }}</span>
-      <span class="rank">rang {{ dilemma.rank }}</span>
+      <span v-if="dilemma.rank" class="rank">rang {{ dilemma.rank }}</span>
       <span class="fold" aria-hidden="true">{{ folded ? '▸' : '▾' }}</span>
     </button>
     <template v-if="!folded">

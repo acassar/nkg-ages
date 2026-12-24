@@ -288,8 +288,8 @@ export interface DilemmaView {
   /** Change à chaque nouvelle question. */
   id: string
   title: string
-  /** Rang de rareté de l'événement. */
-  rank: string
+  /** Rang de rareté de l'événement ; null pour la demande d'un voisin. */
+  rank: string | null
   story: string
   choices: ChoiceView[]
   /** Ce que la tribu fera seule, et dans combien de mois. */
@@ -337,6 +337,8 @@ export type JournalKind =
   | 'relocated'
   | 'dilemma'
   | 'chosen'
+  | 'request'
+  | 'requestAnswered'
   | 'mammothHunt'
   | 'smoke'
   | 'abandonedCamp'

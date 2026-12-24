@@ -103,6 +103,7 @@ export {
   cannotTrade,
   cannotBuy,
   cannotPayRaid,
+  requestCost,
   campDefense,
   planRaid,
   launchRaid,
@@ -200,3 +201,4 @@ export { safePrey } from './bands/sight'
 export * from './hunting/mammoth'
 export { MAMMOTH_HUNT } from './content/fauna'
 export { sameLand } from './units/path'
+export { REQUEST_RULES, REQUESTS, type RequestKind } from './content/requests'
