@@ -27,6 +27,7 @@ import { fieldsOf, nearestCamp, nearestCampByCell, seaFoodOf, villageForage } fr
 import { hunt, rearedMeat } from './hunting'
 import { poolLarders } from './larders'
 import { emit } from './news'
+import { quarantineFactor } from '../epidemics/epidemics'
 import type { GameState } from './state'
 
 /**
@@ -80,7 +81,8 @@ export function harvest(state: GameState): void {
     0.9,
     -(inventionMean(inv, 'peaux') + inventionMean(inv, 'lois')) / 100 + perk(state, 'shield'),
   )
-  const climate = climateFactor(state)
+  // Chemins fermés pendant une épidémie : une part des récoltes ne rentre pas.
+  const climate = climateFactor(state) * quarantineFactor(state.epidemics)
   // Les campements proches partagent leurs vivres avant le repas.
   poolLarders(state)
   // Changent ce mois : les cellules cueillies et toutes celles qui repoussent.

@@ -43,6 +43,7 @@ export function cueOf(event: GameEvent): SoundCue | null {
     case 'famine':
     case 'raid':
     case 'raidComing':
+    case 'epidemicStarted':
     case 'hunterKilled':
       return 'danger'
     case 'bandGaveUp':
@@ -58,6 +59,7 @@ export function cueOf(event: GameEvent): SoundCue | null {
       return 'rencontre'
     case 'raidPaid':
     case 'raidEscaped':
+    case 'epidemicEnded':
     case 'winter':
     case 'year':
     case 'peopleGone':

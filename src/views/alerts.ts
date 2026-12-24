@@ -124,6 +124,20 @@ export function alertsOf(state: GameState): AlertView[] {
     ),
   )
 
+  const epidemic = state.epidemics.current
+  if (epidemic) {
+    const sick = state.camps.filter((c) => epidemic.sick.some((s) => s.campId === c.id))
+    alerts.unshift({
+      id: 'epidemie',
+      level: 'danger',
+      text:
+        sick.length > 1
+          ? `Épidémie : ${sick.length} villages atteints`
+          : `Épidémie à ${sick[0]?.name ?? 'un village'}`,
+      target: at(sick[0] ?? null),
+    })
+  }
+
   for (const party of state.raids) {
     const people = state.peoples.find((p) => p.owner === party.owner)
     if (!people) continue

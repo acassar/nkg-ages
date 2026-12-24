@@ -11,10 +11,11 @@ import { ERAS } from '../content/eras'
 import { INVENTION_KINDS, INVENTION_RULES } from '../content/inventions'
 import { allDiscovered, type InventionsState } from '../inventions/inventions'
 import { createLarder } from '../tribe/tribe'
+import { createEpidemics } from '../epidemics/epidemics'
 import type { SaveData } from './format'
 
 /** Version du format écrit par ce jeu. */
-export const SAVE_VERSION = 10
+export const SAVE_VERSION = 11
 
 /** Convertit, sur place, une sauvegarde d'une version vers la suivante. */
 type Migration = (save: SaveData) => void
@@ -30,6 +31,7 @@ export const MIGRATIONS: readonly Migration[] = [
   fromVersion7,
   fromVersion8,
   fromVersion9,
+  fromVersion10,
 ]
 
 /**
@@ -157,4 +159,9 @@ function fromVersion7(save: SaveData): void {
 /** La version 10 a les voies d'ère : aucune n'est choisie, celle de l'ère en cours se propose. */
 function fromVersion9(save: SaveData): void {
   save.orientations = {}
+}
+
+/** La version 11 a les épidémies : aucune ne courait avant elles. */
+function fromVersion10(save: SaveData): void {
+  save.epidemics = createEpidemics()
 }

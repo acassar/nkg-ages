@@ -125,3 +125,4 @@ export {
 export { START_CHOICES, createGame, clampIndex } from './create'
 export { advance, step, clearDirty } from './turn'
 export { applyCommand } from './apply'
+export { cannotFightEpidemic, startEpidemic } from './epidemics'

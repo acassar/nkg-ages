@@ -10,8 +10,26 @@ export function raidChance(relation: number, hostileBelow: number): number {
   return relation < 0 ? RAID_RULES.chance.wary : RAID_RULES.chance.neutral
 }
 
-/** Pillards que ce peuple ose envoyer par combattant adverse : sa rancune les grossit. */
-export function raidRatio(relation: number, hostileBelow: number): number {
+/** Part du danger qu'une tribu de cette taille encourt : 0 abritée, 1 en plein. */
+export function exposureOf(population: number): number {
+  const { below, exposedFrom } = RAID_RULES.shelter
+  return Math.min(1, Math.max(0, (population - below) / (exposedFrom - below)))
+}
+
+/** Entre ce que subit une tribu abritée et ce que subit une grande, selon l'exposition. */
+function blend(sheltered: number, exposed: number, exposure: number): number {
+  return sheltered + (exposed - sheltered) * exposure
+}
+
+/**
+ * Pillards que ce peuple ose envoyer par combattant adverse : sa rancune les grossit, et
+ * une petite tribu n'en attire que peu.
+ */
+export function raidRatio(relation: number, hostileBelow: number, exposure = 1): number {
+  return blend(RAID_RULES.shelter.perFighter, rancour(relation, hostileBelow), exposure)
+}
+
+function rancour(relation: number, hostileBelow: number): number {
   if (relation <= hostileBelow) return RAID_RULES.perFighter.hostile
   return relation < 0 ? RAID_RULES.perFighter.wary : RAID_RULES.perFighter.neutral
 }
@@ -71,7 +89,13 @@ export function assault(
   raiders: number,
   food: number,
   roll: number,
+  exposure = 1,
 ): Assault {
+  const { shelter } = RAID_RULES
+  const repelledShare = blend(shelter.repelledKillShare, RAID_RULES.repelledKillShare, exposure)
+  const overrunShare = blend(shelter.maxKillShare, RAID_RULES.maxKillShare, exposure)
+  // Un campement d'une tribu abritée n'y laisse jamais son dernier occupant.
+  const mortal = exposure < 1 ? Math.max(0, members - 1) : members
   const odds = repelOdds(defense, raiders)
   const wanted = Math.floor(Math.min(raiders * RAID_RULES.carry, food * RAID_RULES.maxFoodShare))
   if (roll < odds)
@@ -79,13 +103,13 @@ export function assault(
       repelled: true,
       stolen: 0,
       saved: wanted,
-      killed: Math.min(members, Math.round(members * RAID_RULES.repelledKillShare * (1 - odds))),
+      killed: Math.min(mortal, Math.round(members * repelledShare * (1 - odds))),
       losses: Math.ceil(raiders * RAID_RULES.repelledLosses),
     }
   const stolen = Math.floor(wanted * (1 - odds / 2))
   // Des vies en plus du butin ; au moins une quand il n'y a presque rien à prendre.
-  const blood = Math.round(members * RAID_RULES.maxKillShare * (1 - odds))
-  const killed = Math.min(members, Math.max(blood, stolen < raiders / 2 ? 1 : 0))
+  const blood = Math.round(members * overrunShare * (1 - odds))
+  const killed = Math.min(mortal, Math.max(blood, stolen < raiders / 2 ? 1 : 0))
   return { repelled: false, stolen, saved: wanted - stolen, killed, losses: 0 }
 }
 

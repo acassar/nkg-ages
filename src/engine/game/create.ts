@@ -1,4 +1,5 @@
 /** La création d'une partie. */
+import { createEpidemics } from '../epidemics/epidemics'
 import type { World } from '../world/world'
 import { createRng } from '../core/random'
 import { MIN_LANDMASS, findStarts, type SiteGrids, type StartSite } from '../world/starts'
@@ -53,6 +54,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     peopleRng: createRng(`peuples:${world.seed}`),
     camps: [],
     raids: [],
+    epidemics: createEpidemics(),
     fog: createFog(world.width, world.height),
     territory: createTerritory(world.width, world.height, grids.food, water),
     waterFood: water,

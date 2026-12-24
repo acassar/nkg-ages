@@ -26,6 +26,8 @@ export const INK = hex('#3a2c1e')
 export const PLAYER_INK = hex('#8c2f1c')
 /** Encre des peuples voisins : un bleu d'ardoise, bien distinct du rouge du joueur. */
 export const RIVAL_INK = hex('#2f4a6b')
+/** L'encre des malades : un violet sombre, qui ressort sur les terres vertes. */
+export const SICK_INK = hex('#5a2d66')
 
 /**
  * Couleurs des rangs de rareté, sur l'échelle que les joueurs connaissent déjà :

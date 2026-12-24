@@ -60,6 +60,8 @@ export interface CampView {
   village: boolean
   /** Cité (un village grandi) : dessinée plus grande encore. */
   city: boolean
+  /** Village atteint par une épidémie. */
+  sick: boolean
   /** Nom du peuple voisin qui le tient, ou null pour le joueur. */
   people: string | null
   /** Ce qu'il peut devenir (village, puis cité), son coût et ce qui l'en empêche ; null sinon. */
@@ -191,6 +193,22 @@ export interface IdentityView {
 }
 
 /** Une troupe de pillards en marche : toujours visible, on la voit venir. */
+export interface EpidemicView {
+  /** Villages atteints, et le premier d'entre eux (pour le montrer). */
+  places: number
+  target: { x: number; y: number }
+  /** Morts jusqu'ici. */
+  killed: number
+  /** Les réponses : déjà prise, ce qu'elle coûte, ce qui l'en empêche. */
+  responses: {
+    id: 'soigner' | 'isoler'
+    label: string
+    effect: string
+    done: boolean
+    blocked: string | null
+  }[]
+}
+
 export interface RaidView {
   id: number
   x: number
@@ -219,6 +237,7 @@ export interface RaidView {
 export interface GameView {
   identity: IdentityView
   raids: RaidView[]
+  epidemic: EpidemicView | null
   tick: number
   speed: Speed
   paused: boolean
@@ -346,6 +365,8 @@ export type JournalKind =
   | 'raidComing'
   | 'raidPaid'
   | 'raidEscaped'
+  | 'epidemicStarted'
+  | 'epidemicEnded'
   | 'peopleGone'
   | 'meatLost'
   | 'achievement'

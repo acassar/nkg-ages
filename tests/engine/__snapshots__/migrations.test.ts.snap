@@ -39,6 +39,9 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".deposits[].x",
     ".deposits[].y",
     ".dilemma",
+    ".epidemics",
+    ".epidemics.current",
+    ".epidemics.last",
     ".eventRng",
     ".faunaRng",
     ".fog",
@@ -130,6 +133,6 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".wonders[].y",
     ".world",
   ],
-  "version": 10,
+  "version": 11,
 }
 `;

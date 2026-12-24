@@ -93,6 +93,7 @@ export function saveGame(state: GameState): SaveData {
     world: worldPrint(state),
     camps: copy(state.camps),
     raids: copy(state.raids),
+    epidemics: copy(state.epidemics),
     tribe: copy(state.tribe),
     usage: copy(state.usage),
     orientations: copy(state.orientations),
@@ -155,6 +156,7 @@ export function loadGame(save: SaveData): GameState {
   state.winter = copy(data.winter ?? state.winter)
   state.camps = copy(data.camps)
   state.raids = copy(data.raids ?? [])
+  state.epidemics = copy(data.epidemics ?? state.epidemics)
   state.tribe = {
     population: data.tribe.population,
     materials: copy(data.tribe.materials ?? {}),
