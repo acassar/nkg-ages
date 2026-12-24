@@ -58,9 +58,19 @@ describe('infobulles de la carte', () => {
     )
   })
 
+  it('explique une fumée ou un camp abandonné', () => {
+    const { view, camera, camp } = scene()
+    const bare = { ...view, camps: [], raids: [] }
+    const at = (kind: 'fumee' | 'camp') => ({ ...bare, signs: [{ kind, x: camp.x, y: camp.y }] })
+    expect(describeThingAt(at('fumee'), camera, 100, 100)).toContain('fumée')
+    expect(describeThingAt(at('camp'), camera, 100, 100)).toContain('abandonné')
+  })
+
   it('dit d’un troupeau ce qu’il rapporte, ce qu’il risque et si on le chasse seul', () => {
     expect(describeHerd(herd({}))).toContain('12 rations par bête · risque faible')
-    expect(describeHerd(herd({ danger: 'grand', hunted: false }))).toContain('évitent')
+    expect(describeHerd(herd({ danger: 'grand', hunted: false }))).toContain(
+      'dangereux pour la chasse',
+    )
     expect(describeHerd(herd({ tame: true, size: 1 }))).toBe(
       'Cerfs · 1 bête\ngardé par un de vos villages',
     )

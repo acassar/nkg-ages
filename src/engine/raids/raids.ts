@@ -1,5 +1,7 @@
 /** Calculs des raids : purs, sans état. L'intégration à la partie est dans `game.ts`. */
+import { INVENTION_EFFECTS } from '../content/inventions'
 import { RAID_RULES } from '../content/raids'
+import { inventionMean, type InventionsState } from '../inventions/inventions'
 
 /** Chance par mois qu'un peuple de cette relation parte piller. */
 export function raidChance(relation: number, hostileBelow: number): number {
@@ -18,6 +20,13 @@ export function raidSize(population: number): number {
 export function defenseOf(camp: { members?: number; village?: boolean; city?: boolean }): number {
   const bonus = camp.city ? RAID_RULES.cityDefense : camp.village ? RAID_RULES.villageDefense : 1
   return (camp.members ?? 0) * RAID_RULES.fighterShare * bonus
+}
+
+/** Ce que les savoirs ajoutent à la défense : l'arc tient à distance, le chien prévient. */
+export function armedDefense(inventions: InventionsState, defense: number): number {
+  const bow = 1 + inventionMean(inventions, 'arc') / 100
+  const guard = inventions.ranks.chien ? 1 + INVENTION_EFFECTS.chien.guard : 1
+  return defense * bow * guard
 }
 
 /** Chance de repousser l'assaut : moitié-moitié à forces égales. */

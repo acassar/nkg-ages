@@ -51,7 +51,8 @@ export const ANIMAL_RULES: Readonly<Record<AnimalKind, AnimalRules>> = {
   mammouth: {
     name: 'Mammouths',
     biomes: [Biome.Tundra, Biome.Plain, Biome.Ice],
-    density: 1 / 2600,
+    // Assez fréquents pour qu'une bande en croise : la grande chasse doit se proposer.
+    density: 1 / 1500,
     herdSize: 4,
     speed: 0.1,
     meat: 70,
@@ -76,4 +77,27 @@ export const HUNT_RULES = {
    */
   share: 1 / 6,
   maxShare: 0.5,
+} as const
+
+/**
+ * La grande chasse : sur ordre du joueur, une bande (ou un village) attaque un troupeau de
+ * mammouths qu'elle voit. La force du groupe (chasseurs × armes) fait les chances ; on gagne
+ * beaucoup de viande, ou l'on perd des gens.
+ */
+export const MAMMOTH_HUNT = {
+  /** Chasseurs qu'il faut au moins ; la bande envoie la moitié de ses gens (`HUNT_RULES.maxShare`). */
+  minHunters: 6,
+  /** Force qui donne une chance sur deux : chances = force² / (force² + ceci²). */
+  evenStrength: 13,
+  minChance: 0.05,
+  maxChance: 0.95,
+  /** Rations d'une chasse réussie (ce qui dépasse la réserve est perdu). */
+  meat: 150,
+  /** Le festin fait naître : part de naissance gagnée par personne de la bande. */
+  feastGrowth: 0.08,
+  /** Chance de mourir, par chasseur : quand la bête tombe, et quand elle charge. */
+  dangerSuccess: 0.03,
+  dangerFailure: 0.12,
+  /** Mois avant qu'un même campement puisse repartir. */
+  restMonths: 3,
 } as const

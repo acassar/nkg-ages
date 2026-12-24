@@ -55,6 +55,16 @@ const workState = computed(() => {
   return l.resting ? `${work} · réserve pleine` : work
 })
 
+/** Ce que l'on risque et ce que l'on gagne à attaquer le mammouth. */
+const mammothTitle = computed(() => {
+  const m = camp.value?.mammoth
+  if (!m) return ''
+  if (m.blocked) return m.blocked
+  const range = m.low === m.high ? '' : ` (de ${m.low} à ${m.high} % selon le coup de lance)`
+  const room = m.room < m.meat ? `, mais la réserve n'a de place que pour ${m.room}` : ''
+  return `${m.hunters} chasseurs, ${m.chance} % de réussite${range}. Réussite : ${m.meat} rations et des naissances${room} ; morts à craindre : ${signed.format(m.deathsSuccess).replace('+', '')}. Échec : ${signed.format(m.deathsFailure).replace('+', '')}.`
+})
+
 const upgradeLabel = computed(() => {
   if (camp.value?.band?.convoy) return 'S’installer ici'
   return camp.value?.upgrade?.to === 'city' ? 'Faire une cité' : 'Fonder un village'
@@ -116,6 +126,20 @@ function upgrade() {
     >
       Pourquoi ?
     </button>
+    <template v-if="camp.mammoth">
+      <button
+        class="ink-button hunt"
+        data-testid="hunt-mammoth"
+        :disabled="camp.mammoth.blocked !== null"
+        :title="mammothTitle"
+        @click="game.huntMammoth(camp.id)"
+      >
+        Chasser le mammouth · {{ camp.mammoth.chance }} %
+      </button>
+      <span v-if="camp.mammoth.blocked" class="why" data-testid="mammoth-why">{{
+        camp.mammoth.blocked
+      }}</span>
+    </template>
     <template v-if="camp.band">
       <button
         class="ink-button"
@@ -193,6 +217,8 @@ function upgrade() {
   padding: 6px 10px;
   border-radius: 4px;
   font-size: 13px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   max-width: calc(100% - 24px);
 }
 .who {

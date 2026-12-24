@@ -63,6 +63,8 @@ export interface CampView {
   colonists: { count: number; cost: string; blocked: string | null } | null
   /** Village ou cité du joueur : son déménagement possible ; null pour une bande ou un voisin. */
   relocation: RelocationView | null
+  /** Mammouths en vue d'un campement du joueur : la grande chasse qu'il peut tenter. */
+  mammoth: MammothView | null
   /** Réserve du campement du joueur (chacun vit de la sienne) ; null pour un voisin. */
   larder: LarderView | null
   /** Campement du joueur qui attend un ordre, et pourquoi ; null s'il a de quoi faire. */
@@ -93,6 +95,23 @@ export interface WhyView {
   }[]
   /** Ce qu'il en est des naissances, en une phrase. */
   births: string
+}
+
+export interface MammothView {
+  /** Chasseurs qui partiraient. */
+  hunters: number
+  /** Chance de réussite, en %, et ses bornes selon le coup de lance. */
+  chance: number
+  low: number
+  high: number
+  /** Rations gagnées en cas de réussite, et place restante dans la réserve. */
+  meat: number
+  room: number
+  /** Morts à craindre en moyenne : réussite, puis échec. */
+  deathsSuccess: number
+  deathsFailure: number
+  /** Ce qui empêche de partir, ou null. */
+  blocked: string | null
 }
 
 export interface LarderView {
@@ -223,6 +242,8 @@ export interface GameView {
   inventions: InventionView[]
   /** Arbre des savoirs : ses ères (colonnes) et ses branches (bandes). */
   tree: TreeView
+  /** Signes d'une présence : fumées de peuples pas encore rencontrés, camps abandonnés vus. */
+  signs: SignView[]
   /** Troupeaux en vue en ce moment (ils bougent : le déjà-vu ne suffit pas). */
   herds: HerdView[]
   score: number
@@ -292,6 +313,9 @@ export type JournalKind =
   | 'relocated'
   | 'dilemma'
   | 'chosen'
+  | 'mammothHunt'
+  | 'smoke'
+  | 'abandonedCamp'
 
 export interface JournalEntryView {
   id: number
@@ -453,6 +477,12 @@ export interface TreeEraView {
   current: boolean
   /** Palier pour y entrer : savoir clé et savoirs de l'ère d'avant ; null pour la première. */
   gate: { key: string; keyName: string; have: number; need: number } | null
+}
+
+export interface SignView {
+  kind: 'fumee' | 'camp'
+  x: number
+  y: number
 }
 
 export interface HerdView {

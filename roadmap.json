@@ -322,6 +322,18 @@
           "status": "done"
         },
         {
+          "title": "Grande chasse au mammouth, sur ordre",
+          "status": "done"
+        },
+        {
+          "title": "Arc et chien",
+          "status": "done"
+        },
+        {
+          "title": "Un voisin à portée : fumées et camps abandonnés",
+          "status": "done"
+        },
+        {
           "title": "Lire la carte : fiche « Pourquoi ? », infobulles étendues, liste des campements",
           "status": "done"
         }
@@ -362,6 +374,10 @@
     {
       "date": "2026-12-24",
       "text": "Raids : les pillards marchent sur la carte, on peut payer, fuir ou se battre ; on peut y perdre sa tribu, un mode paisible reste au choix"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "É1 : on peut ordonner la chasse au mammouth (chances selon la lance, l'arc, le chien et le nombre), l'arc et le chien entrent dans l'arbre, et le premier voisin naît à portée, annoncé par ses fumées et des camps abandonnés"
     },
     {
       "date": "2026-12-24",

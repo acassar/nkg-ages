@@ -528,3 +528,30 @@ describe('fiche « Pourquoi ? »', () => {
     expect(others[0]!.why).toBeNull()
   })
 })
+
+describe('vue de la grande chasse et des signes', () => {
+  it('donne les chances et les risques quand un mammouth est en vue', () => {
+    const g = createGame({ seed: 'vue-mammouth', randomStart: false, width: 192, height: 96 })
+    const c = g.camps.find((c) => c.owner === PLAYER)!
+    g.herds = [{ id: 1, kind: 'mammouth', x: c.x, y: c.y, size: 4, goal: { x: c.x, y: c.y } }]
+    const view = () => buildGameView(g).camps.find((v) => v.id === c.id)!.mammoth
+    const m = view()!
+    expect(m.hunters).toBe(Math.floor(c.members! / 2))
+    expect(m.low).toBeLessThanOrEqual(m.chance)
+    expect(m.high).toBeGreaterThanOrEqual(m.chance)
+    expect(m.deathsFailure).toBeGreaterThan(m.deathsSuccess)
+    expect(applyCommand(g, { type: 'huntMammoth', campId: c.id }).ok).toBe(true)
+    const [notice] = buildGameView(g).notices
+    expect(notice).toMatch(/mammouth/i)
+    g.herds = []
+    expect(view()).toBeNull()
+  })
+
+  it('montre les fumées d’un peuple pas encore rencontré, puis les efface', () => {
+    const g = createGame({ seed: 'voisin-0', randomStart: false })
+    step(g)
+    expect(buildGameView(g).signs.some((s) => s.kind === 'fumee')).toBe(true)
+    for (const p of g.peoples) p.met = true
+    expect(buildGameView(g).signs.some((s) => s.kind === 'fumee')).toBe(false)
+  })
+})

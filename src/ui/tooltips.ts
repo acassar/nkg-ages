@@ -53,7 +53,7 @@ export function describeHerd(herd: HerdView): string {
   const head = `${herd.name} · ${herd.size} bête${herd.size > 1 ? 's' : ''}`
   if (herd.tame) return `${head}\ngardé par un de vos villages`
   const risk = `${herd.meat} rations par bête · risque ${herd.danger}`
-  return `${head}\n${risk}\n${herd.hunted ? 'chassé par les campements qui le voient' : 'trop dangereux : les campements l’évitent'}`
+  return `${head}\n${risk}\n${herd.hunted ? 'chassé par les campements qui le voient' : 'trop dangereux pour la chasse ordinaire'}`
 }
 
 export function describeRaid(raid: RaidView): string {
@@ -111,7 +111,7 @@ function near(camera: Camera, p: { x: number; y: number }, x: number, y: number,
 
 /**
  * Ce que désigne le pointeur, du plus précis au plus large : des pillards, un camp, une
- * merveille, un gisement, un troupeau. Null : rien que du terrain.
+ * merveille, un gisement, un troupeau, une fumée ou un camp abandonné. Null : rien que du terrain.
  */
 export function describeThingAt(
   view: GameView,
@@ -128,5 +128,10 @@ export function describeThingAt(
   const deposit = depositAt(view.deposits, camera, x, y)
   if (deposit) return describeDeposit(deposit)
   const herd = depositAt(view.herds, camera, x, y)
-  return herd ? describeHerd(herd) : null
+  if (herd) return describeHerd(herd)
+  const sign = view.signs.find((v) => near(camera, v, x, y, CAMP_RADIUS))
+  if (!sign) return null
+  return sign.kind === 'fumee'
+    ? 'Une fumée monte au loin\nquelqu’un vit par là'
+    : 'Camp abandonné\ndes gens sont passés ici'
 }
