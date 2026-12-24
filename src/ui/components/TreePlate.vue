@@ -1072,10 +1072,6 @@ svg {
   font-size: 15px;
   padding: 4px 14px;
 }
-.ink-button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
 @media (max-width: 900px) {
   .detail {
     grid-template-columns: 1fr;

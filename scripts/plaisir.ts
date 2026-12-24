@@ -29,7 +29,7 @@ import {
   type Command,
   type GameState,
 } from '../src/engine'
-import { BOT_RULES, createBot } from '../src/bot/bot'
+import { createBot, TEMPERS, type TemperName } from '../src/bot/bot'
 
 export const SECONDS_PER_MONTH = 1 / MONTHS_PER_SECOND[1]
 
@@ -86,7 +86,7 @@ export function openChoices(state: GameState): Set<string> {
   for (const people of state.peoples) {
     if (!people.met) continue
     // Un présent ne devient un choix que quand le voisin se fâche.
-    if (people.relation < BOT_RULES.giftBelow && cannotGift(state, people) === null)
+    if (people.relation < TEMPERS.applique.giftBelow && cannotGift(state, people) === null)
       open.add(`présent:${people.owner}`)
     if (cannotTrade(state, people) === null) open.add(`échange:${people.owner}`)
     if (BUYABLE_KINDS.some((k) => cannotBuy(state, people, k) === null))
@@ -135,7 +135,12 @@ export interface Game {
   deaths: { total: number; raids: number; hunt: number; sickness: number }
 }
 
-export function play(seed: string, years: number, style: Style = 'applique'): Game {
+export function play(
+  seed: string,
+  years: number,
+  style: Style = 'applique',
+  temper: TemperName = 'applique',
+): Game {
   const state = createGame({ seed, randomStart: true })
   const game: Game = {
     earlyReveals: 0,
@@ -154,11 +159,15 @@ export function play(seed: string, years: number, style: Style = 'applique'): Ga
     famineMonths: 0,
     deaths: { total: 0, raids: 0, hunt: 0, sickness: 0 },
   }
-  const bot = createBot(seed, (s, command) => {
-    const result = applyCommand(s, command)
-    if (result.ok && DECISIONS.includes(command.type)) game.decisions.push(game.months)
-    return result
-  })
+  const bot = createBot(
+    seed,
+    (s, command) => {
+      const result = applyCommand(s, command)
+      if (result.ok && DECISIONS.includes(command.type)) game.decisions.push(game.months)
+      return result
+    },
+    temper,
+  )
   let before = new Set<string>()
   const once = new Set<string>()
   for (let month = 0; month < years * 12; month++) {
@@ -193,6 +202,8 @@ export function play(seed: string, years: number, style: Style = 'applique'): Ga
 
 /** Relève ce qui est arrivé pendant le mois qui vient de se jouer. */
 export function observe(game: Game, state: GameState, populationBefore: number): void {
+  const known = () => game.deaths.raids + game.deaths.hunt + game.deaths.sickness
+  const knownBefore = known()
   for (const e of state.events) {
     if (e.type === 'discovered' && game.months < REVEAL_YEARS * 12) game.earlyReveals++
     if (e.type === 'peopleMet') {
@@ -213,7 +224,10 @@ export function observe(game: Game, state: GameState, populationBefore: number):
   }
   if (state.camps.some((c) => c.owner === PLAYER && (c.larder?.starvingMonths ?? 0) > 0))
     game.famineMonths++
-  game.deaths.total += Math.max(0, populationBefore - state.tribe.population)
+  // La baisse nette cache les morts que les naissances du mois compensent : au moins les
+  // morts dont on connaît la cause.
+  const drop = populationBefore - state.tribe.population
+  game.deaths.total += Math.max(0, drop, known() - knownBefore)
 }
 
 export interface Idle {
@@ -266,6 +280,19 @@ export function summarizeSlow(games: readonly Game[]) {
     'parties à date hors de leur ère': games.filter(
       (g) => g.lastYear >= ERAS[eraIndex(g.lastEra)]!.horizonYear,
     ).length,
+    défaites: games.filter((g) => g.defeat).length,
+  }
+}
+
+/** Ce que change le tempérament : les voisins rencontrés, les raids et les morts. */
+export function summarizeTemper(games: readonly Game[]) {
+  return {
+    'voisins rencontrés': round(mean(games.map((g) => g.meetings))),
+    raids: round(mean(games.map((g) => g.raids))),
+    'raids pillés': round(mean(games.map((g) => g.raidOutcomes.pillaged))),
+    'raids payés': round(mean(games.map((g) => g.raidOutcomes.paid))),
+    'morts aux raids': round(mean(games.map((g) => g.deaths.raids))),
+    'mois de famine': round(mean(games.map((g) => g.famineMonths))),
     défaites: games.filter((g) => g.defeat).length,
   }
 }

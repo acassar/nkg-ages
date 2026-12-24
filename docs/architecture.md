@@ -26,6 +26,7 @@ jeu et affiche les vues que celui-ci lui renvoie. Seul le moteur applique les r�
 - `views/` ne dépend que du moteur. `views/types.ts` est le contrat public des vues.
 - `bot/` ne dépend que du moteur et n'agit que par des commandes (`applyCommand`), comme
   l'interface. L'hôte le fait jouer en pilote automatique (mode spectateur, bench) ; la sonde aussi.
+  Plusieurs tempéraments (`TEMPERS` : appliqué, prudent, explorateur, guerrier) servent à la sonde.
 - `host/` et `client/` ignorent l'interface et le rendu.
 - `render/` n'importe que `views/types.ts` : jamais le moteur, l'hôte ni le client.
 - `audio/` de même : il ne connaît que `views/types.ts` (les sons à jouer, les alertes).

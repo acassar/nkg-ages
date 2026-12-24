@@ -104,6 +104,14 @@ describe('ce que vit le joueur', () => {
     })
   })
 
+  it('compte au moins les morts connus, même quand les naissances les compensent', () => {
+    const state = createGame(options)
+    const game = blank()
+    state.events = [{ type: 'hunterKilled' } as (typeof state.events)[number]]
+    observe(game, state, state.tribe.population)
+    expect(game.deaths).toMatchObject({ total: 1, hunt: 1 })
+  })
+
   it('une partie mesurée deux fois donne les mêmes chiffres', () => {
     const game = play('plaisir', 6)
     expect(play('plaisir', 6)).toEqual(game)

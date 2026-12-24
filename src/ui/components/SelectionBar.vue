@@ -252,8 +252,4 @@ function upgrade() {
   background: var(--ink);
   color: var(--paper);
 }
-.ink-button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
 </style>
