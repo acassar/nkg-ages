@@ -38,6 +38,17 @@ export interface WorldSnapshot {
 /** Lavis de la carte : le terrain seul, ou les moissons (quand on cherche où s'installer). */
 export type MapFilter = 'aucun' | 'champs'
 
+export interface WorkView {
+  /** À renvoyer dans la commande `buildWork`. */
+  id: 'rempart' | 'aqueduc' | 'temple'
+  name: string
+  description: string
+  cost: string
+  built: boolean
+  /** Pourquoi il ne peut pas être bâti, ou null. */
+  blocked: string | null
+}
+
 export interface CampView {
   id: number
   /** Nom d'un campement du joueur (« Bande du Renard », « Pierrefeu ») ; null pour un voisin. */
@@ -53,6 +64,8 @@ export interface CampView {
   people: string | null
   /** Ce qu'il peut devenir (village, puis cité), son coût et ce qui l'en empêche ; null sinon. */
   upgrade: { to: 'village' | 'city'; cost: string; blocked: string | null } | null
+  /** Village ou cité du joueur : les ouvrages que ses savoirs permettent ; null sinon. */
+  works: WorkView[] | null
   /** Gens qui y vivent (campements du joueur seulement, sinon null). */
   members: number | null
   /** Bande nomade du joueur (pas un village) : sa marche et l'état de ses terres ; null sinon. */
@@ -359,6 +372,8 @@ export interface PeopleView {
   name: string
   /** Population arrondie (on ne la connaît qu'à peu près). */
   population: number
+  /** Son caractère, et ce qu'on en remarque. */
+  temper: { name: string; hint: string }
   /** Relation de -100 à 100, et l'humeur qui va avec (« Amical »). */
   relation: number
   mood: string

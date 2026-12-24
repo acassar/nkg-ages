@@ -59,5 +59,13 @@ export const PROPERTIES: Readonly<Record<InventionKind, readonly Property[]>> = 
   araire: [p('Soc ferré', 'crops', 0.2), p('Attelage double', 'gather', 0.1)],
   ecriture: [p('Archives', 'research', 0.2), p('Comptes des greniers', 'storage', 2)],
   monnaie: [p('Poids justes', 'research', 0.15), p('Foires', 'growth', 0.1)],
+  voile: [p('Voile carrée', 'fishing', 0.3), p('Gouvernail', 'research', 0.1)],
+  brique: [p('Silos de brique', 'storage', 2), p('Maisons saines', 'growth', 0.1)],
+  fer: [p('Acier trempé', 'hunt', 0.2), p('Cognées larges', 'crops', 0.2)],
+  alphabet: [p('Bibliothèques', 'research', 0.2), p('Maîtres d’école', 'research', 0.15)],
+  lois: [p('Greniers publics', 'storage', 2), p('Secours aux pauvres', 'shield', 0.2)],
+  mathematiques: [p('Arpentage', 'crops', 0.2), p('Comptes justes', 'storage', 2)],
+  astronomie: [p('Éclipses prédites', 'research', 0.2), p('Almanach', 'crops', 0.15)],
+  aqueduc: [p('Thermes', 'growth', 0.1), p('Fontaines', 'shield', 0.2)],
   routes: [p('Relais', 'speed', 0.25), p('Chaussées', 'gather', 0.1)],
 }

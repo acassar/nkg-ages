@@ -72,7 +72,7 @@ export const ERAS: readonly EraRules[] = [
     startYear: -3000,
     // Dernière ère pour l'instant : le temps ralentit vers le rythme des chroniques.
     yearsPerYear: 50,
-    goal: { population: 1500, camps: 8, cities: 3, inventions: 23 },
+    goal: { population: 1500, camps: 8, cities: 3, inventions: 29 },
   },
 ]
 

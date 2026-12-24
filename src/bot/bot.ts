@@ -6,6 +6,8 @@
 import {
   applyCommand,
   cannotBuildCity,
+  cannotBuildWork,
+  campCrowding,
   cannotHuntMammoth,
   mammothOdds,
   larderOf,
@@ -68,6 +70,7 @@ export function createBot(_seed: string, send: Send = applyCommand): Bot {
       invent(state, send)
       grow(state, send, unreachable)
       mammoth(state, send)
+      works(state, send)
       bands(state, send)
       diplomacy(state, send)
       raids(state, send)
@@ -198,6 +201,16 @@ function colonySite(
       }
     }
   return best
+}
+
+/** Les ouvrages dès qu'on peut les payer : les temples d'abord, puis les aqueducs où l'on s'entasse. */
+function works(state: GameState, send: Send): void {
+  for (const work of ['temple', 'aqueduc', 'rempart'] as const)
+    for (const camp of state.camps) {
+      if (cannotBuildWork(state, camp.id, work) !== null) continue
+      if (work === 'aqueduc' && campCrowding(state, camp) >= 1) continue
+      send(state, { type: 'buildWork', campId: camp.id, work })
+    }
 }
 
 /** La grande chasse, quand les chances sont bonnes et que la viande trouvera sa place. */
