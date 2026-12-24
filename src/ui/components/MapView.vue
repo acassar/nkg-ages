@@ -72,6 +72,7 @@ function loop(now: number) {
       herds: game.view.herds,
       signs: game.view.signs,
       camps: game.view.camps,
+      raids: game.view.raids,
       selectedCamp: game.selectedCamp,
       relocating: game.relocating,
     })

@@ -6,6 +6,7 @@ import type {
   HerdView,
   IdentityView,
   SignView,
+  RaidView,
   WonderView,
   WorldSnapshot,
 } from '@/views/types'
@@ -20,6 +21,8 @@ export interface OverlayState {
   herds: readonly HerdView[]
   signs: readonly SignView[]
   camps: readonly CampView[]
+  /** Troupes de pillards en marche. */
+  raids?: readonly RaidView[]
   /** Campement choisi d'un clic, entouré sur la carte (null : aucun). */
   selectedCamp?: number | null
   /** Village qui attend son nouveau site : sa portée et les sites trop proches sont tracés. */

@@ -32,9 +32,13 @@ function force(g: GameState, kind: EventKind, then?: number) {
   g.eventRng = { ...real, next: () => rolls.shift() ?? real.next() }
 }
 
-/** Partie où la question de cet événement vient d'être posée. */
-function asked(event: EventKind, population = 40, food = 200): GameState {
-  const g = createGame(options)
+/** Pose la question de cet événement dans la partie `g` (neuve par défaut). */
+function asked(
+  event: EventKind,
+  population = 40,
+  food = 200,
+  g: GameState = createGame(options),
+): GameState {
   g.clock.tick = 5 * 12
   g.tribe.population = population
   home(g).food = food
@@ -181,13 +185,22 @@ describe('événements à choix : les réponses', () => {
   })
 
   it('invariants : ce qui est annoncé arrive, la tribu survit, les réserves restent positives', () => {
+    // Un seul monde pour tous les tirages (le générer coûte cher) : on remet à neuf ce qu'un
+    // choix peut changer.
+    const world = createGame(options)
+    const { camps, herds, tribe } = structuredClone({
+      camps: world.camps,
+      herds: world.herds,
+      tribe: world.tribe,
+    })
+    const fresh = () => Object.assign(world, structuredClone({ camps, herds, tribe }))
     fc.assert(
       fc.property(
         fc.constantFrom(...all),
         fc.integer({ min: 1, max: 300 }),
         fc.double({ min: 0, max: 2000, noNaN: true }),
         ({ event, id }, population, food) => {
-          const g = asked(event, population, food)
+          const g = asked(event, population, food, fresh())
           const rules = DILEMMAS[event]!.choices.find((c) => c.id === id)!
           const effects = choiceEffects(g, rules)
           const before = storedFood(g)

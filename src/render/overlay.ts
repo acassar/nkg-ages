@@ -133,6 +133,53 @@ export class OverlayPainter {
       if (camp.band?.target && camp.id === state.selectedCamp)
         this.paintRoute(camera, p, camp.band.target, camp.band.path)
     }
+
+    this.paintRaids(camera, state, red)
+  }
+
+  /**
+   * Pillards : un fanion rouge sombre hérissé de lances, leur nombre, et un trait en tirets
+   * jusqu'au campement qu'ils visent. Dessinés par-dessus tout, même dans le brouillard.
+   */
+  private paintRaids(camera: Camera, state: OverlayState, red: string): void {
+    const { ctx } = this
+    const ink = cssColor(INK)
+    const paper = cssColor(PAPER)
+    for (const raid of state.raids ?? []) {
+      const p = worldToScreen(camera, raid.x, raid.y)
+      const t = worldToScreen(camera, raid.target.x, raid.target.y)
+      ctx.beginPath()
+      ctx.moveTo(p.x, p.y)
+      ctx.lineTo(t.x, t.y)
+      ctx.setLineDash([9, 6])
+      ctx.lineWidth = 2.4
+      ctx.strokeStyle = red
+      ctx.stroke()
+      ctx.setLineDash([])
+      // Trois lances croisées derrière le disque.
+      ctx.lineWidth = 2
+      ctx.strokeStyle = ink
+      for (const lean of [-0.6, 0, 0.6]) {
+        const dx = Math.sin(lean) * 21
+        const dy = Math.cos(lean) * 21
+        ctx.beginPath()
+        ctx.moveTo(p.x - dx * 0.5, p.y + dy * 0.5)
+        ctx.lineTo(p.x + dx, p.y - dy)
+        ctx.stroke()
+      }
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, 11, 0, Math.PI * 2)
+      ctx.fillStyle = red
+      ctx.fill()
+      ctx.lineWidth = 2
+      ctx.strokeStyle = paper
+      ctx.stroke()
+      ctx.font = 'bold 12px Georgia, serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillStyle = paper
+      ctx.fillText(String(raid.size), p.x, p.y + 0.5)
+    }
   }
 
   /** L'emblème du peuple dans une pastille de papier, au-dessus de ses campements. */

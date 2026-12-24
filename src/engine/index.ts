@@ -100,6 +100,11 @@ export {
   cannotGift,
   cannotTrade,
   cannotBuy,
+  cannotPayRaid,
+  campDefense,
+  planRaid,
+  launchRaid,
+  raidMonths,
   buyPrice,
   tradeFood,
   closeCamps,
@@ -122,7 +127,6 @@ export {
   cannotHuntMammoth,
   mammothSeenBy,
   smokeOf,
-  raidDefense,
 } from './game'
 export type {
   GameState,
@@ -135,6 +139,7 @@ export type {
   ChoiceEffects,
   People,
   PlayerTribe,
+  RaidParty,
 } from './game'
 export { goalSteps, goalReached, scoreOf } from './score/score'
 export type { Tally, GoalStep } from './score/score'
@@ -156,6 +161,8 @@ export { DILEMMAS, CHOICE_RULES } from './content/choices'
 export type { ChoiceId, ChoiceRules, DilemmaRules } from './content/choices'
 export { PEOPLE_RULES, PEOPLE_NAMES } from './content/peoples'
 export { RELATION_RULES, MOODS, BUYABLE_KINDS, type BuyableKind } from './content/relations'
+export { RAID_RULES } from './content/raids'
+export { repelOdds, tributeFor } from './raids/raids'
 export { WORLD_SIZES, GAME_SETUP } from './content/setup'
 export { PEOPLE_COLORS, EMBLEMS, IDENTITY_RULES, PEOPLE_NAME_IDEAS } from './content/identity'
 export type { PeopleColor, Emblem } from './content/identity'

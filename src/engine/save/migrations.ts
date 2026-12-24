@@ -13,13 +13,18 @@ import { createLarder } from '../tribe/tribe'
 import type { SaveData } from './format'
 
 /** Version du format écrit par ce jeu. */
-export const SAVE_VERSION = 4
+export const SAVE_VERSION = 5
 
 /** Convertit, sur place, une sauvegarde d'une version vers la suivante. */
 type Migration = (save: SaveData) => void
 
 /** `MIGRATIONS[0]` convertit la version 1 en version 2, et ainsi de suite. */
-export const MIGRATIONS: readonly Migration[] = [fromVersion1, fromVersion2, fromVersion3]
+export const MIGRATIONS: readonly Migration[] = [
+  fromVersion1,
+  fromVersion2,
+  fromVersion3,
+  fromVersion4,
+]
 
 /**
  * Rend la sauvegarde au format actuel, sans toucher à l'originale. Refuse ce qui n'est pas
@@ -110,4 +115,9 @@ function fromVersion2(save: SaveData): void {
 /** La version 4 a les événements à choix : aucun n'attend dans une partie d'avant eux. */
 function fromVersion3(save: SaveData): void {
   save.dilemma = null
+}
+
+/** La version 5 a les raids visibles : aucune troupe n'était en marche avant. */
+function fromVersion4(save: SaveData): void {
+  save.raids = []
 }

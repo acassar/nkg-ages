@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest'
+import fc from 'fast-check'
+import { createBot } from '@/bot/bot'
+import { RAID_RULES } from '@/engine/content/raids'
+import {
+  applyCommand,
+  createGame,
+  launchRaid,
+  planRaid,
+  step,
+  type GameEvent,
+  type GameState,
+  type NewGameOptions,
+} from '@/engine/game'
+import { assault, defenseOf, raidChance, raidSize, repelOdds } from '@/engine/raids/raids'
+import { loadGame, saveGame } from '@/engine/save/save'
+import { PLAYER } from '@/engine/territory/territory'
+import { buildGameView } from '@/views/selectors'
+import { home } from '../home'
+
+const options = { seed: 'voisins', randomStart: false, width: 320, height: 160, rareEvents: false }
+
+/** Le premier peuple, hostile, installé à `distance` cellules du camp du joueur. */
+function threatened(extra: Partial<NewGameOptions> = {}, distance = 20): GameState {
+  const g = createGame({ ...options, ...extra })
+  const p = g.peoples[0]!
+  p.settlesAt = 0
+  p.tribe.population = 30
+  p.tribe.food = 100
+  p.relation = -100
+  const theirs = g.camps.find((c) => c.owner === p.owner)!
+  const mine = g.camps.find((c) => c.owner === PLAYER)!
+  Object.assign(theirs, { x: mine.x + distance, y: mine.y, village: true })
+  home(g).food = 60
+  return g
+}
+
+/** Joue jusqu'à la fin de la troupe ; rend ce qui s'est passé. */
+function playOut(g: GameState): GameEvent[] {
+  const seen: GameEvent[] = []
+  for (let i = 0; i < 40 && g.raids.length > 0; i++) {
+    step(g)
+    seen.push(...g.events)
+    g.events = []
+  }
+  return seen
+}
+
+describe('raids visibles', () => {
+  it('une troupe se met en marche : annoncée, vue, et le peuple rencontré', () => {
+    const g = threatened()
+    const p = g.peoples[0]!
+    const party = launchRaid(g, p)!
+    expect(party.size).toBe(raidSize(p.tribe.population))
+    expect(p.met).toBe(true)
+    expect(g.events.map((e) => e.type)).toEqual(['peopleMet', 'raidComing'])
+    const view = buildGameView(g)
+    expect(view.raids).toHaveLength(1)
+    expect(view.raids[0]!.months).toBeGreaterThan(1)
+    expect(view.alerts[0]!.id).toBe(`raid-${party.id}`)
+  })
+
+  it('elle avance puis frappe : vivres emportés ou pillards repoussés', () => {
+    const g = threatened()
+    launchRaid(g, g.peoples[0]!)
+    const events = playOut(g)
+    const raid = events.find((e) => e.type === 'raid')
+    expect(raid).toBeDefined()
+    expect(g.raids).toEqual([])
+  })
+
+  it('le tribut la renvoie, contre des vivres', () => {
+    const g = threatened()
+    const p = g.peoples[0]!
+    const party = launchRaid(g, p)!
+    home(g).food = 100
+    expect(applyCommand(g, { type: 'payRaid', raidId: party.id })).toEqual({ ok: true })
+    expect(home(g).food).toBe(100 - party.size * RAID_RULES.tributePerRaider)
+    expect(g.raids).toEqual([])
+    expect(p.relation).toBeGreaterThan(-100)
+  })
+
+  it('sans assez de vivres, on ne peut pas payer', () => {
+    const g = threatened()
+    const party = launchRaid(g, g.peoples[0]!)!
+    home(g).food = 1
+    expect(applyCommand(g, { type: 'payRaid', raidId: party.id })).toMatchObject({ ok: false })
+    expect(applyCommand(g, { type: 'payRaid', raidId: 9999 })).toMatchObject({ ok: false })
+    expect(g.raids).toHaveLength(1)
+  })
+
+  it('une bande qui a pris assez d’avance sème ses poursuivants', () => {
+    const g = threatened()
+    launchRaid(g, g.peoples[0]!)
+    g.camps.find((c) => c.owner === PLAYER)!.x -= RAID_RULES.escapeDistance
+    expect(playOut(g).some((e) => e.type === 'raidEscaped')).toBe(true)
+  })
+
+  it('jamais en mode paisible, ni pendant les premières années, ni entre amis', () => {
+    const cases: [Partial<NewGameOptions>, number, number][] = [
+      [{ peaceful: true }, 100 * 12, -100],
+      [{}, RAID_RULES.graceYears * 12 - 1, -100],
+      [{}, 100 * 12, RAID_RULES.friendlyFrom],
+    ]
+    for (const [extra, tick, relation] of cases) {
+      const g = threatened(extra)
+      const p = g.peoples[0]!
+      p.relation = relation
+      g.clock.tick = tick
+      for (let i = 0; i < 2000; i++) planRaid(g, p)
+      expect(g.raids).toEqual([])
+    }
+  })
+
+  it('passé la grâce, un peuple hostile finit par venir, et une seule troupe à la fois', () => {
+    const g = threatened()
+    g.clock.tick = RAID_RULES.graceYears * 12
+    for (let i = 0; i < 500; i++) planRaid(g, g.peoples[0]!)
+    expect(g.raids).toHaveLength(1)
+  })
+
+  it('une bande trop faible peut disparaître : défaite', () => {
+    const g = threatened()
+    const mine = g.camps.find((c) => c.owner === PLAYER)!
+    mine.members = 1
+    g.tribe.population = 1
+    g.peoples[0]!.tribe.population = 200
+    launchRaid(g, g.peoples[0]!)
+    home(g).food = 0
+    playOut(g)
+    expect(g.outcome?.type).toBe('defeat')
+  })
+
+  it('la troupe en marche se sauvegarde et reprend à l’identique', () => {
+    const g = threatened()
+    launchRaid(g, g.peoples[0]!)
+    step(g)
+    const again = loadGame(JSON.parse(JSON.stringify(saveGame(g))))
+    expect(again.raids).toEqual(g.raids)
+    playOut(g)
+    playOut(again)
+    expect(saveGame(again)).toEqual(saveGame(g))
+  })
+})
+
+describe('calculs des raids', () => {
+  it('la chance suit l’humeur', () => {
+    expect(raidChance(-100, -40)).toBe(RAID_RULES.chance.hostile)
+    expect(raidChance(-1, -40)).toBe(RAID_RULES.chance.wary)
+    expect(raidChance(0, -40)).toBe(RAID_RULES.chance.neutral)
+    expect(raidChance(50, -40)).toBe(0)
+  })
+
+  it('un village se défend mieux qu’une bande', () => {
+    expect(defenseOf({ members: 20, village: true })).toBeGreaterThan(defenseOf({ members: 20 }))
+    expect(repelOdds(10, 10)).toBe(0.5)
+    expect(repelOdds(0, 10)).toBe(0)
+  })
+
+  it('un assaut ne prend ni plus de gens ni plus de vivres qu’il n’y en a', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 200 }),
+        fc.integer({ min: 4, max: 30 }),
+        fc.integer({ min: 0, max: 500 }),
+        fc.double({ min: 0, max: 0.999, noNaN: true }),
+        (members, raiders, food, roll) => {
+          const r = assault(members, defenseOf({ members }), raiders, food, roll)
+          expect(r.killed).toBeGreaterThanOrEqual(0)
+          expect(r.killed).toBeLessThanOrEqual(members)
+          expect(r.stolen).toBeGreaterThanOrEqual(0)
+          expect(r.stolen).toBeLessThanOrEqual(food * RAID_RULES.maxFoodShare)
+          expect(r.losses).toBeLessThanOrEqual(raiders)
+          if (r.repelled) expect(r.stolen + r.killed).toBe(0)
+        },
+      ),
+    )
+  })
+})
+
+describe('le joueur automatique face aux pillards', () => {
+  it('paie quand il est trop faible, et fuit quand il ne peut pas payer', () => {
+    for (const [food, expected] of [
+      [500, 'payé'],
+      [1, 'fuite'],
+    ] as const) {
+      const g = threatened()
+      g.peoples[0]!.tribe.population = 200
+      launchRaid(g, g.peoples[0]!)
+      home(g).food = food
+      createBot('raid').play(g)
+      if (expected === 'payé') expect(g.raids).toEqual([])
+      else expect(g.camps.find((c) => c.owner === PLAYER)!.target).toBeTruthy()
+    }
+  })
+})

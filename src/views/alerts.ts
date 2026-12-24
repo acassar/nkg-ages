@@ -11,6 +11,7 @@ import {
   INVENTION_KINDS,
   larderOf,
   PLAYER,
+  raidMonths,
   RELATION_RULES,
   seasonOf,
   type Camp,
@@ -90,6 +91,17 @@ export function alertsOf(state: GameState): AlertView[] {
         text: `${mine.length === 1 ? 'Vivres' : `${capital(campPhrase(camp))} : vivres`} pour ${Math.max(0, Math.floor(months))} mois à ce rythme`,
         target: at(camp),
       })
+  }
+
+  for (const party of state.raids) {
+    const people = state.peoples.find((p) => p.owner === party.owner)
+    if (!people) continue
+    alerts.unshift({
+      id: `raid-${party.id}`,
+      level: 'danger',
+      text: `Pillards du ${people.name} : assaut dans ${raidMonths(state, party)} mois`,
+      target: at(party),
+    })
   }
 
   for (const people of state.peoples) {

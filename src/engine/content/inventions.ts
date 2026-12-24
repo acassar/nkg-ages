@@ -452,7 +452,7 @@ export const INVENTION_EFFECTS = {
   chien: {
     /** Part du danger de la chasse en moins : le chien sent la charge venir. */
     huntSafety: 0.25,
-    /** Part du butin d'un raid sauvée en plus : le camp est prévenu. */
+    /** Force de défense en plus contre les pillards : le camp est prévenu. */
     guard: 0.2,
   },
   elevage: {

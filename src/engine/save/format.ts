@@ -9,6 +9,7 @@ import type {
   Outcome,
   People,
   PlayerTribe,
+  RaidParty,
 } from '../game'
 import type { InventionsState } from '../inventions/inventions'
 import type { Deposit } from '../resources/deposits'
@@ -39,6 +40,8 @@ export interface SaveData {
   /** Éclaireurs et chasseurs d'avant les bandes seules : relus sans effet (ils comptaient déjà parmi les gens). */
   units?: unknown[]
   camps: Camp[]
+  /** Pillards en marche (absents des sauvegardes d'avant les raids visibles). */
+  raids?: RaidParty[]
   /** Avant les réserves par bande, la tribu tenait aussi les vivres de tous (`food`…). */
   tribe: PlayerTribe & Partial<TribeState>
   deposits: Deposit[]

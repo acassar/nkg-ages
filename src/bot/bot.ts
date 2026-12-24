@@ -19,6 +19,11 @@ import {
   BAND_RULES,
   bandsOf,
   cannotGift,
+  cannotPayRaid,
+  campDefense,
+  repelOdds,
+  type Camp,
+  type RaidParty,
   cannotStart,
   sameLand,
   cannotChoose,
@@ -38,6 +43,10 @@ export const BOT_RULES = {
   giftBelow: RELATION_RULES.raidBelow + 20,
   /** Attaque le mammouth avec au moins ces chances, quand la réserve a de la place. */
   mammothChance: 0.5,
+  /** En dessous de cette chance de repousser des pillards, il paie ou fuit. */
+  fightOdds: 0.6,
+  /** Jusqu'où une bande s'enfuit. */
+  fleeDistance: 24,
 } as const
 
 export interface Bot {
@@ -60,6 +69,7 @@ export function createBot(_seed: string, send: Send = applyCommand): Bot {
       mammoth(state, send)
       bands(state, send)
       diplomacy(state, send)
+      raids(state, send)
     },
   }
 }
@@ -197,6 +207,29 @@ function bands(state: GameState, send: Send): void {
       send(state, { type: 'setRoaming', campId: band.id, roaming: true })
     if ((band.members ?? 0) > BAND_RULES.comfortSize)
       send(state, { type: 'splitBand', campId: band.id })
+  }
+}
+
+/**
+ * Des pillards en vue : se battre si l'on est assez fort, sinon payer, sinon (une bande)
+ * prendre la fuite à l'opposé.
+ */
+function raids(state: GameState, send: Send): void {
+  for (const party of [...state.raids]) {
+    const camp = state.camps.find((c) => c.id === party.campId)
+    if (!camp || repelOdds(campDefense(state, camp), party.size) >= BOT_RULES.fightOdds) continue
+    if (cannotPayRaid(state, party) === null) send(state, { type: 'payRaid', raidId: party.id })
+    else if (!camp.village && !camp.target) flee(state, camp, party, send)
+  }
+}
+
+/** La bande part à l'opposé des pillards, ou de biais si le terrain ne le permet pas. */
+function flee(state: GameState, camp: Camp, party: RaidParty, send: Send): void {
+  const away = Math.atan2(camp.y - party.y, camp.x - party.x)
+  for (const turn of [0, 0.8, -0.8, 1.6, -1.6]) {
+    const x = camp.x + Math.cos(away + turn) * BOT_RULES.fleeDistance
+    const y = camp.y + Math.sin(away + turn) * BOT_RULES.fleeDistance
+    if (send(state, { type: 'moveCamp', campId: camp.id, x, y }).ok) return
   }
 }
 

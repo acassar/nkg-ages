@@ -8,7 +8,7 @@ import {
   larderOf,
   mammothChance,
   mammothOdds,
-  raidDefense,
+  campDefense,
 } from '@/engine'
 import { createInventions } from '@/engine/inventions/inventions'
 import { loadGame, saveGame } from '@/engine/save/save'
@@ -60,13 +60,12 @@ describe('chances de la grande chasse', () => {
       mammothOdds(createInventions(), 24).chance,
     )
     const { g, band } = facing()
-    const bare = raidDefense(g, band)
+    const bare = campDefense(g, band)
     g.inventions.ranks.arc = 'C'
-    const bow = raidDefense(g, band)
+    const bow = campDefense(g, band)
     g.inventions.ranks.chien = 'C'
     expect(bow).toBeGreaterThanOrEqual(bare)
-    expect(raidDefense(g, band)).toBeGreaterThan(bow)
-    expect(raidDefense(g, band)).toBeLessThan(1)
+    expect(campDefense(g, band)).toBeGreaterThan(bow)
   })
 })
 

@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { HUNT_RULES } from '@/engine/content/fauna'
 import { RELATION_RULES } from '@/engine/content/relations'
 import {
   applyCommand,
   cannotTrade,
   closeCamps,
-  defendersIn,
-  raid,
-  type GameEvent,
   createGame,
   foodCapacity,
   moodOf,
@@ -16,7 +12,6 @@ import {
   type GameState,
 } from '@/engine/game'
 import { loadGame, saveGame } from '@/engine/save/save'
-import { createRng } from '@/engine/core/random'
 import { PLAYER } from '@/engine/territory/territory'
 import { buildGameView } from '@/views/selectors'
 import { home } from '../home'
@@ -184,96 +179,4 @@ describe('tensions et raids', () => {
     run(g, 24)
     expect(p.relation).toBe(0)
   })
-
-  it('un peuple hostile pille la réserve ; les chasseurs en sauvent une part', () => {
-    const g = close()
-    const p = g.peoples[0]!
-    p.tribe.population = 100
-    p.relation = -100
-    const raids: Extract<GameEvent, { type: 'raid' }>[] = []
-    for (let i = 0; i < 120 && raids.length === 0; i++) {
-      home(g).food = 100
-      p.relation = -100
-      step(g)
-      for (const e of g.events) if (e.type === 'raid') raids.push(e)
-      g.events = []
-    }
-    expect(raids.length).toBe(1)
-    const r = raids[0]!
-    expect(r.name).toBe(p.name)
-    expect(r.stolen).toBeGreaterThan(0)
-    // Deux chasseurs dans la bande de départ : 20 % du butin sauvé.
-    expect(r.saved).toBeGreaterThan(0)
-    expect(r.killed).toBe(0)
-  })
-
-  it('une réserve vide coûte une vie, jamais la dernière', () => {
-    const g = close()
-    const p = g.peoples[0]!
-    let killed = 0
-    for (let i = 0; i < 300; i++) {
-      home(g).food = 0
-      g.camps[0]!.members = i % 2 ? 10 : 1
-      g.tribe.population = g.camps[0]!.members
-      p.tribe.population = 50
-      raid(g, p)
-      for (const e of g.events) if (e.type === 'raid') killed += e.killed
-      g.events = []
-      expect(g.tribe.population).toBeGreaterThanOrEqual(1)
-      expect(g.camps[0]!.members).toBe(g.tribe.population)
-    }
-    expect(killed).toBeGreaterThan(0)
-  })
-
-  it('plus de chasseurs ne fait jamais perdre plus, et une petite réserve défendue ne coûte pas de vie', () => {
-    const g = close()
-    const p = g.peoples[0]!
-    const loss = (seed: number, food: number, hunters: number) => {
-      // Une bande qui compte tant de gens en âge de chasser (et de la défendre).
-      const members = Math.max(2, Math.round(hunters / HUNT_RULES.share))
-      g.camps[0]!.members = members
-      expect(defendersIn(g.camps[0]!)).toBe(hunters)
-      g.peopleRng = createRng(`raid-${seed}`)
-      home(g).food = food
-      g.tribe.population = members
-      p.tribe.population = 50
-      g.events = []
-      // Un raid à coup sûr : on rejoue jusqu'au tirage qui le déclenche, à graine égale.
-      for (let i = 0; i < 100 && g.events.length === 0; i++) raid(g, p)
-      const e = g.events.find((x) => x.type === 'raid')
-      return e && e.type === 'raid' ? { stolen: e.stolen, killed: e.killed } : null
-    }
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 0, max: 1000 }),
-        fc.integer({ min: 0, max: 60 }),
-        fc.integer({ min: 0, max: 8 }),
-        fc.integer({ min: 0, max: 8 }),
-        (seed, food, a, b) => {
-          const few = loss(seed, food, Math.min(a, b))!
-          const many = loss(seed, food, Math.max(a, b))!
-          expect(many.stolen).toBeLessThanOrEqual(few.stolen)
-          expect(many.killed).toBeLessThanOrEqual(few.killed)
-          if (food >= 1) expect(many.killed).toBe(0)
-        },
-      ),
-      { numRuns: 200 },
-    )
-  })
-
-  it('un peuple jamais rencontré ou content ne pille pas', () => {
-    for (const setup of [
-      (p: GameState['peoples'][number]) => ((p.met = false), (p.relation = -100)),
-      (p: GameState['peoples'][number]) => (p.relation = 0),
-    ]) {
-      const g = close()
-      const p = g.peoples[0]!
-      for (let i = 0; i < 200; i++) {
-        setup(p)
-        step(g)
-        expect(g.events.some((e) => e.type === 'raid')).toBe(false)
-        g.events = []
-      }
-    }
-  }, 30_000)
 })
