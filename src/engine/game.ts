@@ -56,6 +56,7 @@ import { peopleStage } from './tribe/peopleStage'
 import { BUYABLE_KINDS, MOODS, RELATION_RULES, type BuyableKind } from './content/relations'
 import { CITY_RULES } from './content/cities'
 import { RAID_RULES, TRIBUTE_KINDS, type TributeKind } from './content/raids'
+import { REQUEST_RULES, REQUESTS, type RequestKind } from './content/requests'
 import { armedDefense, assault, defenseOf, raidChance, raidSize, tributeFor } from './raids/raids'
 import { ACHIEVEMENTS } from './content/achievements'
 import { unlockAchievements, type AchievementFacts } from './achievements/achievements'
@@ -218,6 +219,15 @@ export interface People {
   traces?: number[]
   /** Tick de son dernier départ en raid : il ne repart pas de sitôt. */
   lastRaid?: number
+  /** Tick de sa dernière demande : il ne revient pas de sitôt. */
+  lastRequest?: number
+}
+
+/** Une demande d'un peuple voisin, en attente de réponse. */
+export interface PeopleRequest {
+  owner: number
+  kind: RequestKind
+  since: number
 }
 
 /** Une troupe de pillards en marche contre un campement du joueur. */
@@ -324,6 +334,8 @@ export type GameEvent =
   | { type: 'rare'; event: EventKind; amount: number; rank?: Rank }
   /** Un événement attend une réponse de la tribu (voir content/choices). */
   | { type: 'dilemma'; event: EventKind }
+  | { type: 'request'; name: string; kind: RequestKind }
+  | { type: 'requestAnswered'; name: string; kind: RequestKind; granted: boolean; expired: boolean }
   /**
    * La tribu a répondu (`expired` : faute de réponse). `food`, `people`, `silex` : gagnés
    * (négatifs : perdus) ; `research` : part de la recherche accomplie ; `herd` : bêtes.
@@ -416,6 +428,8 @@ export interface GameState {
   eventRng: Rng
   /** L'événement à choix en attente, ou null. */
   dilemma: Dilemma | null
+  /** Demande d'un voisin en attente ; jamais en même temps qu'une question. */
+  request: PeopleRequest | null
   /** Mois où chaque question a été posée pour la dernière fois (voir `spacingMonths`). */
   asked: Partial<Record<EventKind, number>>
   /** Peuples voisins, et l'aléa de leurs décisions. */
@@ -514,6 +528,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     faunaRng: createRng(`errance:${world.seed}`),
     eventRng: createRng(`evenements:${world.seed}`),
     dilemma: null,
+    request: null,
     asked: {},
     peoples: [],
     peopleRng: createRng(`peuples:${world.seed}`),
@@ -1627,6 +1642,7 @@ function month(state: GameState): void {
     if (state.clock.tick >= (people.settlesAt ?? 0)) settlePeople(state, people)
   const forages = peopleForages(state)
   for (const people of state.peoples) livePeople(state, people, forages[people.owner] ?? 0)
+  diplomacy(state)
   fortune(state)
   syncMembers(state)
   roam(state)
@@ -2740,12 +2756,12 @@ function fortune(state: GameState): void {
       era: knowledgeEra(state.inventions),
       years: tick / 12,
       researching: state.inventions.current !== null,
-      pending: state.dilemma !== null,
+      pending: state.dilemma !== null || state.request !== null,
     },
     state.eventRng,
   )
   // La question du début passe avant le tirage (qui a lieu quand même).
-  const kind = (state.dilemma ? null : scriptedEvent(tick)) ?? drawn
+  const kind = (state.dilemma || state.request ? null : scriptedEvent(tick)) ?? drawn
   if (!kind) return
   const rules = EVENT_RULES[kind]
   const camp = state.camps.find((c) => c.owner === PLAYER)
@@ -2881,6 +2897,7 @@ export function choiceEffects(state: GameState, choice: ChoiceRules): ChoiceEffe
 
 /** Pourquoi ce choix n'est pas possible maintenant, ou null. */
 export function cannotChoose(state: GameState, id: ChoiceId): string | null {
+  if (!state.dilemma && state.request) return cannotAnswer(state, id)
   const choice = choiceOf(state, id)
   if (!choice) return 'Aucune décision de ce genre n’est attendue'
   const cost = (choice.rationsPerPerson ?? 0) * state.tribe.population
@@ -2891,8 +2908,95 @@ export function cannotChoose(state: GameState, id: ChoiceId): string | null {
 function choose(state: GameState, id: ChoiceId): CommandResult {
   const reason = cannotChoose(state, id)
   if (reason) return { ok: false, reason }
-  resolveDilemma(state, choiceOf(state, id)!, false)
+  if (!state.dilemma && state.request) answerRequest(state, id === 'accorder', false)
+  else resolveDilemma(state, choiceOf(state, id)!, false)
   return { ok: true }
+}
+
+/** Ce qu'accorder la demande en attente coûterait maintenant. */
+export function requestCost(state: GameState): { food: number; silex: number } {
+  const request = state.request
+  const people = request && state.peoples.find((p) => p.owner === request.owner)
+  if (!request || !people) return { food: 0, silex: 0 }
+  const rules = REQUESTS[request.kind]
+  let food = 0
+  if (rules.rationsPerTheirPerson !== undefined)
+    food = Math.min(
+      rules.maxRations ?? Infinity,
+      Math.max(rules.minRations ?? 0, rules.rationsPerTheirPerson * people.tribe.population),
+    )
+  if (rules.stockShare !== undefined) food = rules.stockShare * storedFood(state)
+  return { food: Math.round(food), silex: rules.silex ?? 0 }
+}
+
+function cannotAnswer(state: GameState, id: ChoiceId): string | null {
+  if (id === 'refuser') return null
+  if (id !== 'accorder') return 'Aucune décision de ce genre n’est attendue'
+  const { food, silex } = requestCost(state)
+  if (storedFood(state) < food) return `Il faut ${food} rations en réserve`
+  if ((state.tribe.materials.silex ?? 0) < silex) return `Il faut ${silex} silex`
+  return null
+}
+
+function answerRequest(state: GameState, granted: boolean, expired: boolean): void {
+  const request = state.request!
+  state.request = null
+  const people = state.peoples.find((p) => p.owner === request.owner)
+  if (!people || people.tribe.population <= 0) return
+  const rules = REQUESTS[request.kind]
+  if (granted) {
+    state.request = request
+    const { food, silex } = requestCost(state)
+    state.request = null
+    const stored = storedFood(state)
+    if (food > 0 && stored > 0) changeStocks(state, -Math.min(1, food / stored), 'stock')
+    people.tribe.food += food
+    if (silex > 0) {
+      state.tribe.materials.silex = (state.tribe.materials.silex ?? 0) - silex
+      people.tribe.materials.silex = (people.tribe.materials.silex ?? 0) + silex
+    }
+    shiftRelation(people, rules.granted)
+  } else shiftRelation(people, -rules.refused)
+  emit(
+    state,
+    { type: 'requestAnswered', name: people.name, kind: request.kind, granted, expired },
+    campOf(state, people.owner) ?? null,
+  )
+}
+
+/**
+ * Les voisins viennent à nous : un peuple rencontré, qui n'est pas hostile, demande parfois
+ * quelque chose. Le tirage dépend du monde, du peuple et du mois (rien à sauvegarder).
+ */
+function diplomacy(state: GameState): void {
+  const tick = state.clock.tick
+  const pending = state.request
+  if (pending) {
+    const gone = !state.peoples.some((p) => p.owner === pending.owner && p.tribe.population > 0)
+    if (gone) state.request = null
+    else if (tick - pending.since >= REQUEST_RULES.months) answerRequest(state, false, true)
+    return
+  }
+  if (state.dilemma || tick < REQUEST_RULES.graceYears * 12) return
+  if (state.tribe.population < REQUEST_RULES.minPopulation) return
+  for (const people of state.peoples) {
+    if (!people.met || people.tribe.population <= 0) continue
+    if (people.relation <= RELATION_RULES.raidBelow) continue
+    if (people.lastRequest !== undefined && tick - people.lastRequest < REQUEST_RULES.spacingMonths)
+      continue
+    if (state.raids.some((r) => r.owner === people.owner)) continue
+    const rng = createRng(`demande:${state.world.seed}:${people.owner}:${tick}`)
+    if (rng.next() >= REQUEST_RULES.chance) continue
+    // Ils ne demandent pas de silex à qui n'en a pas.
+    const kinds = (Object.keys(REQUESTS) as RequestKind[]).filter(
+      (k) => (state.tribe.materials.silex ?? 0) >= (REQUESTS[k].silex ?? 0),
+    )
+    const kind = kinds[Math.floor(rng.next() * kinds.length)]!
+    state.request = { owner: people.owner, kind, since: tick }
+    people.lastRequest = tick
+    emit(state, { type: 'request', name: people.name, kind }, campOf(state, people.owner) ?? null)
+    return
+  }
 }
 
 /** Faute de réponse à temps, la tribu fait ce qu'elle aurait fait seule. */

@@ -38,6 +38,19 @@ describe('panneau de décision', () => {
     expect(panel.text()).toContain('Sans réponse dans 6 mois : écarter.')
   })
 
+  it('reste proposée après l’objectif atteint, et se cache sous le bilan et la défaite', async () => {
+    const game = useGameStore()
+    const panel = mount(DilemmaPanel)
+    const shown = async (extra: object): Promise<boolean> => {
+      game.view = { ...view(dilemma), ...extra } as GameView
+      await flushPromises()
+      return panel.find('[data-testid="dilemma"]').exists()
+    }
+    expect(await shown({ outcome: { type: 'victory' }, report: null })).toBe(true)
+    expect(await shown({ outcome: { type: 'victory' }, report: { era: 'x' } })).toBe(false)
+    expect(await shown({ outcome: { type: 'defeat' }, report: null })).toBe(false)
+  })
+
   it('se replie pour voir la carte, et se rouvre à la question suivante', async () => {
     const game = useGameStore()
     const panel = mount(DilemmaPanel)

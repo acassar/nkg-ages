@@ -26,6 +26,9 @@ export type ChoiceId =
   | 'partir'
   | 'vivres'
   | 'ecouter'
+  // Réponses aux demandes des voisins (content/requests).
+  | 'accorder'
+  | 'refuser'
 
 export interface ChoiceRules {
   id: ChoiceId

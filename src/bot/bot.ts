@@ -84,7 +84,14 @@ export function createBot(_seed: string, send: Send = applyCommand): Bot {
  */
 function decide(state: GameState, send: Send): void {
   const event = state.dilemma?.event
-  if (!event) return
+  if (!event) {
+    // Un voisin demande : on donne quand on le peut sans se mettre en danger.
+    if (!state.request) return
+    const fed = storedFood(state) >= state.tribe.population * 3
+    const yes = fed && cannotChoose(state, 'accorder') === null
+    send(state, { type: 'choose', choice: yes ? 'accorder' : 'refuser' })
+    return
+  }
   // Mois de repas devant soi.
   const months = storedFood(state) / Math.max(1, state.tribe.population)
   const choice = ((): ChoiceId | null => {

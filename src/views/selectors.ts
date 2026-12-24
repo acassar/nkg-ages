@@ -12,6 +12,9 @@ import {
   inventionMean,
   MAMMOTH_HUNT,
   cannotPayRaid,
+  requestCost,
+  REQUEST_RULES,
+  REQUESTS,
   raidMonths,
   repelOdds,
   tributeFor,
@@ -504,6 +507,8 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'discovered':
     case 'eraReached':
       return 'savoir'
+    case 'request':
+    case 'requestAnswered':
     case 'peopleMet':
     case 'peopleGone':
     case 'smoke':
@@ -615,6 +620,14 @@ function noticeOf(state: GameState, event: GameEvent): string {
     }
     case 'chosen':
       return chosenNotice(event)
+    case 'request':
+      return `Le ${event.name} ${REQUESTS[event.kind].title}. Ils attendent votre réponse.`
+    case 'requestAnswered': {
+      const how = event.expired ? ' (faute de réponse)' : ''
+      return event.granted
+        ? `Vous accordez au ${event.name} ce qu’il demandait. Il s’en souviendra.`
+        : `Le ${event.name} repart les mains vides${how}. Il s’en souviendra.`
+    }
     case 'winter':
       return `L'hiver arrive : la cueillette tombe à ${Math.round(event.yieldFactor * 100)} % jusqu'au printemps.`
     case 'year': {
@@ -704,9 +717,11 @@ function choiceText(state: GameState, choice: ChoiceRules): string[] {
 }
 
 function dilemmaView(state: GameState): DilemmaView | null {
+  if (state.outcome?.type === 'defeat') return null
   const pending = state.dilemma
   const rules = pending && DILEMMAS[pending.event]
-  if (!pending || !rules || state.outcome?.type === 'defeat') return null
+  if (!pending) return requestView(state)
+  if (!rules) return null
   const event = EVENT_RULES[pending.event]
   return {
     id: `${pending.event}-${pending.since}`,
@@ -721,6 +736,33 @@ function dilemmaView(state: GameState): DilemmaView | null {
     })),
     fallback: rules.choices.find((c) => c.id === rules.fallback)!.label,
     monthsLeft: Math.max(1, CHOICE_RULES.months - (state.clock.tick - pending.since)),
+  }
+}
+
+/** Une demande d'un voisin se présente comme une question : accorder ou refuser. */
+function requestView(state: GameState): DilemmaView | null {
+  const request = state.request
+  const people = request && state.peoples.find((p) => p.owner === request.owner)
+  if (!request || !people) return null
+  const rules = REQUESTS[request.kind]
+  const { food, silex } = requestCost(state)
+  const cost = [food > 0 ? `−${food} rations` : null, silex > 0 ? `−${silex} silex` : null]
+  return {
+    id: `demande-${request.owner}-${request.since}`,
+    title: `Le ${people.name} ${rules.title}`,
+    rank: null,
+    story: rules.story,
+    choices: [
+      {
+        id: 'accorder',
+        label: 'Accorder',
+        effects: [...cost.filter((c) => c !== null), `relation +${rules.granted}`],
+        blocked: cannotChoose(state, 'accorder'),
+      },
+      { id: 'refuser', label: 'Refuser', effects: [`relation −${rules.refused}`], blocked: null },
+    ],
+    fallback: 'Refuser',
+    monthsLeft: Math.max(1, REQUEST_RULES.months - (state.clock.tick - request.since)),
   }
 }
 
