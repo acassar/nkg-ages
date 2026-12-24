@@ -1,46 +1,54 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useGameStore } from '../stores/game'
 
 const game = useGameStore()
-/** Une victoire se referme pour continuer la partie ; une défaite reste. */
-const dismissed = ref(false)
-const outcome = computed(() => game.view?.outcome ?? null)
-
-function keepPlaying() {
-  dismissed.value = true
-  void game.setPaused(false)
-}
+/** La défaite reste à l'écran. Les objectifs atteints ont leur bilan (voir `report`). */
+const defeat = computed(() => (game.view?.outcome?.type === 'defeat' ? game.view.outcome : null))
+const report = computed(() => (defeat.value ? null : (game.view?.report ?? null)))
 </script>
 
 <template>
-  <div v-if="outcome && !(outcome.type === 'victory' && dismissed)" class="backdrop">
+  <div v-if="defeat" class="backdrop">
     <section
       class="dialog parchment"
       role="dialog"
       aria-modal="true"
-      :aria-label="outcome.type === 'victory' ? 'Victoire' : 'Défaite'"
+      aria-label="Défaite"
       data-testid="outcome"
     >
-      <h2>{{ outcome.type === 'victory' ? 'Victoire' : 'Défaite' }}</h2>
-      <p v-if="outcome.type === 'victory'">
-        Vers {{ outcome.dateLabel }}, le {{ game.view?.identity.name }} a réuni ce qu'il faut pour
-        quitter le paléolithique.
-      </p>
-      <p v-else>
-        Vers {{ outcome.dateLabel }}, le dernier membre du {{ game.view?.identity.name }} s'est
+      <h2>Défaite</h2>
+      <p>
+        Vers {{ defeat.dateLabel }}, le dernier membre du {{ game.view?.identity.name }} s'est
         éteint.
       </p>
       <p class="score">
-        Score <b>{{ outcome.score }}</b>
+        Score <b>{{ defeat.score }}</b>
       </p>
       <div class="actions">
-        <button
-          v-if="outcome.type === 'victory'"
-          class="ink-button"
-          data-testid="keep-playing"
-          @click="keepPlaying"
-        >
+        <button class="ink-button" @click="game.quit()">Menu</button>
+      </div>
+    </section>
+  </div>
+  <div v-else-if="report" class="backdrop">
+    <section
+      class="dialog parchment"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Bilan de l’ère"
+      data-testid="report"
+    >
+      <h2>Objectif {{ report.era }} atteint</h2>
+      <p>
+        Vers {{ report.dateLabel }}, le {{ game.view?.identity.name }} compte
+        {{ report.population }} habitants et {{ report.inventions }} savoirs.
+      </p>
+      <p v-if="game.view?.goalEra">Prochain objectif : celui {{ game.view.goalEra }}.</p>
+      <p class="score">
+        Score <b>{{ report.score }}</b>
+      </p>
+      <div class="actions">
+        <button class="ink-button" data-testid="keep-playing" @click="game.closeReport()">
           Continuer
         </button>
         <button class="ink-button" @click="game.quit()">Menu</button>

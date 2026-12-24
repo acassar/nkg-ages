@@ -578,25 +578,34 @@ describe('fin de partie', () => {
     const game = useGameStore()
     await game.newGame({ seed: 'objectif', randomStart: false, width: 128, height: 64 })
     const wrapper = mount(GoalsPanel)
-    expect(wrapper.findAll('li')).toHaveLength(3)
-    expect(wrapper.find('li').text()).toMatch(/Habitants\s*12 \/ 250/)
+    expect(wrapper.text()).toContain('Objectif du Paléolithique')
+    expect(wrapper.find('ul').findAll('li')).toHaveLength(3)
+    expect(wrapper.find('li').text()).toMatch(/Habitants\s*12 \/ 40/)
+    expect(wrapper.find('[data-testid=challenges]').findAll('li')).toHaveLength(3)
     expect(Number(wrapper.find('[data-testid=score]').text())).toBe(game.view!.score)
   })
 
-  it('une victoire se referme pour continuer, une défaite ne propose que le menu', async () => {
+  it('le bilan d’ère se ferme pour de bon, une défaite ne propose que le menu', async () => {
     const game = useGameStore()
     await game.newGame({ seed: 'fin', randomStart: false, width: 128, height: 64 })
     const wrapper = mount(OutcomeDialog)
-    expect(wrapper.find('[data-testid=outcome]').exists()).toBe(false)
-    const victory = { type: 'victory' as const, score: 1500, dateLabel: 'mars 11 950 av. J.-C.' }
-    game.view = { ...game.view!, paused: true, outcome: victory }
+    expect(wrapper.find('[data-testid=report]').exists()).toBe(false)
+    const report = {
+      era: 'du Paléolithique',
+      dateLabel: '9 000 av. J.-C.',
+      population: 40,
+      inventions: 6,
+      score: 1500,
+    }
+    game.view = { ...game.view!, paused: true, report }
     await flushPromises()
-    expect(wrapper.find('h2').text()).toBe('Victoire')
+    expect(wrapper.find('h2').text()).toBe('Objectif du Paléolithique atteint')
+    const sent = vi.spyOn(game, 'closeReport')
     await wrapper.find('[data-testid=keep-playing]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-testid=outcome]').exists()).toBe(false)
-    expect(game.view!.paused).toBe(false)
-    game.view = { ...game.view!, outcome: { ...victory, type: 'defeat' } }
+    expect(sent).toHaveBeenCalledOnce()
+    const defeat = { type: 'defeat' as const, score: 10, dateLabel: '8 000 av. J.-C.' }
+    game.view = { ...game.view!, report, outcome: defeat }
     await flushPromises()
     expect(wrapper.find('h2').text()).toBe('Défaite')
     expect(wrapper.find('[data-testid=keep-playing]').exists()).toBe(false)

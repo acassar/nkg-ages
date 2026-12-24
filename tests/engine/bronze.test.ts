@@ -7,6 +7,7 @@ import {
   applyCommand,
   createGame,
   cropsOf,
+  perk,
   foodCapacity,
   step,
   type GameState,
@@ -100,6 +101,7 @@ describe('bronze', () => {
     const harvest = VILLAGE_RULES.harvestMonths[0]!
     const plain = cropsOf(farm, harvest)
     farm.inventions.ranks.bronze = 'S'
-    expect(cropsOf(farm, harvest)).toBeCloseTo(plain * 1.5)
+    // Au rang S, le bronze porte en plus une propriété, qui peut aider les champs.
+    expect(cropsOf(farm, harvest)).toBeCloseTo(plain * 1.5 * (1 + perk(farm, 'crops')))
   })
 })

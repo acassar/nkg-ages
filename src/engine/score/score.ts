@@ -9,6 +9,8 @@ export interface Tally {
   /** Rangs des inventions faites. */
   inventions: readonly Rank[]
   years: number
+  villages?: number
+  cities?: number
 }
 
 export interface GoalStep {
@@ -20,11 +22,16 @@ export interface GoalStep {
 
 /** Avancement vers l'objectif de l'ère, élément par élément. */
 export function goalSteps(goal: EraGoal, tally: Tally): GoalStep[] {
-  return [
+  const steps: GoalStep[] = [
     { kind: 'population', have: tally.population, need: goal.population },
     { kind: 'camps', have: tally.camps, need: goal.camps },
     { kind: 'inventions', have: tally.inventions.length, need: goal.inventions },
   ]
+  for (const kind of ['villages', 'cities'] as const) {
+    const need = goal[kind]
+    if (need !== undefined) steps.push({ kind, have: tally[kind] ?? 0, need })
+  }
+  return steps
 }
 
 export function goalReached(goal: EraGoal, tally: Tally): boolean {

@@ -13,7 +13,7 @@ import { createLarder } from '../tribe/tribe'
 import type { SaveData } from './format'
 
 /** Version du format écrit par ce jeu. */
-export const SAVE_VERSION = 5
+export const SAVE_VERSION = 6
 
 /** Convertit, sur place, une sauvegarde d'une version vers la suivante. */
 type Migration = (save: SaveData) => void
@@ -24,6 +24,7 @@ export const MIGRATIONS: readonly Migration[] = [
   fromVersion2,
   fromVersion3,
   fromVersion4,
+  fromVersion5,
 ]
 
 /**
@@ -120,4 +121,15 @@ function fromVersion3(save: SaveData): void {
 /** La version 5 a les raids visibles : aucune troupe n'était en marche avant. */
 function fromVersion4(save: SaveData): void {
   save.raids = []
+}
+
+/**
+ * La version 6 a les objectifs d'ère et les défis. Une partie déjà gagnée garde son premier
+ * objectif, sans revoir de bilan.
+ */
+function fromVersion5(save: SaveData): void {
+  const won = save.outcome?.type === 'victory' ? save.outcome.tick : undefined
+  save.milestones ??= won === undefined ? {} : { [`ere:${ERAS[0]!.id}`]: won }
+  save.report ??= null
+  save.winter ??= { calm: 0, hungry: false }
 }

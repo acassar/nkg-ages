@@ -1,6 +1,6 @@
 /**
- * Ères du jeu. Seule la première a un objectif (la victoire) ; les suivantes servent déjà à
- * ranger l'arbre des savoirs : on y entre en faisant leur savoir clé (voir `key` dans les
+ * Ères du jeu. Chacune a un objectif : la tribu les vise l'un après l'autre (le premier fait
+ * la victoire), et la partie continue après chaque bilan. On entre dans une ère en faisant leur savoir clé (voir `key` dans les
  * inventions), après assez de savoirs de l'ère d'avant (`ERA_GATE`).
  */
 export interface EraGoal {
@@ -8,6 +8,8 @@ export interface EraGoal {
   population: number
   camps: number
   inventions: number
+  villages?: number
+  cities?: number
 }
 
 export type EraId = 'paleolithique' | 'neolithique' | 'metaux' | 'antiquite'
@@ -27,8 +29,8 @@ export interface EraRules {
    * court en jeu mais long dans l'histoire, file donc vite).
    */
   yearsPerYear: number
-  /** Ce qui achève l'ère : pour l'instant, la victoire, et seulement pour la première. */
-  goal?: EraGoal
+  /** Ce que la tribu vise dans cette ère. */
+  goal: EraGoal
 }
 
 export const ERAS: readonly EraRules[] = [
@@ -40,7 +42,7 @@ export const ERAS: readonly EraRules[] = [
     startYear: -12000,
     // Agriculture vers l'an 19 de jeu : 3 000 ans d'histoire.
     yearsPerYear: 160,
-    goal: { population: 250, camps: 3, inventions: 6 },
+    goal: { population: 40, camps: 3, inventions: 6 },
   },
   {
     id: 'neolithique',
@@ -50,6 +52,7 @@ export const ERAS: readonly EraRules[] = [
     startYear: -9000,
     // Métallurgie vers l'an 26 : 4 000 ans en 7 ans de jeu.
     yearsPerYear: 570,
+    goal: { population: 150, camps: 5, villages: 4, inventions: 13 },
   },
   {
     id: 'metaux',
@@ -59,6 +62,7 @@ export const ERAS: readonly EraRules[] = [
     startYear: -5000,
     // Écriture vers l'an 35 : 2 000 ans en 9 ans de jeu.
     yearsPerYear: 220,
+    goal: { population: 500, camps: 7, villages: 6, inventions: 18 },
   },
   {
     id: 'antiquite',
@@ -68,10 +72,11 @@ export const ERAS: readonly EraRules[] = [
     startYear: -3000,
     // Dernière ère pour l'instant : le temps ralentit vers le rythme des chroniques.
     yearsPerYear: 50,
+    goal: { population: 1500, camps: 8, cities: 3, inventions: 23 },
   },
 ]
 
-export const FIRST_ERA = ERAS[0] as EraRules & { goal: EraGoal }
+export const FIRST_ERA = ERAS[0]!
 
 /** « du Néolithique », « de l’Antiquité » ; « dans le Néolithique », « dans l’Antiquité ». */
 export function eraWith(era: EraRules, word: 'de' | 'dans'): string {
@@ -101,6 +106,9 @@ export const SCORE_RULES = {
   /** Pour une invention, multiplié par la puissance de son rang (E = 1 … S = 4,5). */
   perInvention: 20,
   perYear: 1,
+  /** Pour chaque objectif d'ère atteint après le premier, et chaque défi relevé. */
+  perEraGoal: 300,
+  perChallenge: 50,
   /** Bonus de victoire, qui s'amenuise avec les années (on gagne plus en gagnant vite). */
   victory: 1000,
   victoryHalfLifeYears: 100,

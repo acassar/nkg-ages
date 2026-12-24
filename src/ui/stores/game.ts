@@ -308,6 +308,11 @@ export const useGameStore = defineStore('game', () => {
   const buildVillage = (campId?: number) => send({ type: 'buildVillage', campId })
   const buildCity = (campId?: number) => send({ type: 'buildCity', campId })
   const choose = (choice: string) => send({ type: 'choose', choice: choice as ChoiceId })
+  /** Ferme le bilan d'ère et relance le temps. */
+  const closeReport = async () => {
+    await send({ type: 'closeReport' })
+    await send({ type: 'setPaused', paused: false })
+  }
   const gift = (people: number) => send({ type: 'gift', people })
   const trade = (people: number) => send({ type: 'trade', people })
   const buy = (people: number, kind: 'cuivre' | 'etain') => send({ type: 'buy', people, kind })
@@ -405,6 +410,7 @@ export const useGameStore = defineStore('game', () => {
     buildVillage,
     buildCity,
     choose,
+    closeReport,
     gift,
     trade,
     buy,

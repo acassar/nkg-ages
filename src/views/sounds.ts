@@ -20,7 +20,11 @@ export function cueOf(event: GameEvent): SoundCue | null {
     case 'defeat':
       return 'defaite'
     case 'achievement':
+    case 'eraGoal':
+    case 'challenge':
       return 'succes'
+    case 'climate':
+      return event.phase === 'froid' ? 'coupDuSort' : 'aubaine'
     // Un village déménagé s'est réinstallé : un travail achevé, comme un succès.
     case 'relocated':
     // Un troupeau apprivoisé : un travail de longue haleine qui aboutit.

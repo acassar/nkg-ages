@@ -122,6 +122,13 @@ export {
   wonderHeld,
   achievementFacts,
   cropsOf,
+  goalEra,
+  openChallenges,
+  challengeHave,
+  climatePhaseOf,
+  climateFactor,
+  yearOfHistory,
+  perk,
   START_CHOICES,
 } from './game'
 export type {
@@ -136,6 +143,7 @@ export type {
   People,
   PlayerTribe,
   RaidParty,
+  EraReport,
 } from './game'
 export { goalSteps, goalReached, scoreOf } from './score/score'
 export type { Tally, GoalStep } from './score/score'
@@ -168,3 +176,8 @@ export type { WorldSize } from './content/setup'
 export { ACHIEVEMENTS } from './content/achievements'
 export { currentEra, historicalYear, historicalEra, historyGap } from './history/history'
 export type { EraTicks } from './history/history'
+export { CLIMATE_ACTS, CLIMATE_PHASES, type ClimatePhase } from './content/climateActs'
+export { climatePhase, climateStrength, climateYield, climateSwing } from './climate/acts'
+export { CHALLENGES, type ChallengeRules, type ChallengeFact } from './content/challenges'
+export { PROPERTIES, PROPERTY_RANK, type Property } from './content/properties'
+export { propertyOf, propertyBonus } from './inventions/properties'

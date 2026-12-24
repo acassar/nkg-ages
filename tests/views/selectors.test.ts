@@ -341,7 +341,7 @@ describe('vues de partie', () => {
     expect(view.outcome!.dateLabel).toBe('11\u202f830 av. J.-C.')
     expect(view.notices).toEqual([
       'Défaite : la tribu a disparu.',
-      "Victoire : la tribu a atteint l'objectif du paléolithique.",
+      "Victoire : la tribu a atteint l'objectif du Paléolithique.",
     ])
   })
 
