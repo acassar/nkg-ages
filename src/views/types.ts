@@ -263,6 +263,9 @@ export type JournalKind =
   | 'relocated'
   | 'dilemma'
   | 'chosen'
+  | 'mammothHunt'
+  | 'smoke'
+  | 'abandonedCamp'
 
 export interface JournalEntryView {
   id: number
