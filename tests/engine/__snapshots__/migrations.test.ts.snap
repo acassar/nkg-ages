@@ -80,6 +80,7 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".options.randomStart",
     ".options.seed",
     ".options.width",
+    ".orientations",
     ".outcome",
     ".peopleRng",
     ".peoples",
@@ -129,6 +130,6 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".wonders[].y",
     ".world",
   ],
-  "version": 9,
+  "version": 10,
 }
 `;

@@ -32,10 +32,12 @@ export function cueOf(event: GameEvent): SoundCue | null {
       return event.phase === 'froid' ? 'coupDuSort' : 'aubaine'
     // Un village déménagé s'est réinstallé : un travail achevé, comme un succès.
     case 'feast':
+    case 'oriented':
     case 'relocated':
     // Un troupeau apprivoisé : un travail de longue haleine qui aboutit.
     case 'herdTamed':
       return 'succes'
+    case 'riverCrossed':
     case 'peopleMet':
       return 'rencontre'
     case 'famine':

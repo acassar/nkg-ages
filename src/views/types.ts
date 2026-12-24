@@ -276,6 +276,8 @@ export interface GameView {
   goalEra: string | null
   /** L'objectif en vue est celui d'une ère déjà dépassée. */
   goalLate: boolean
+  /** Les voies suivies, de la plus ancienne à la plus récente. */
+  orientations: OrientationView[]
   /** Défis ouverts, les trois premiers. */
   challenges: ChallengeView[]
   /** Bilan d'ère à présenter, ou null. */
@@ -327,6 +329,8 @@ export type JournalKind =
   | 'invented'
   | 'discovered'
   | 'eraReached'
+  | 'oriented'
+  | 'riverCrossed'
   | 'victory'
   | 'defeat'
   | 'rare'
@@ -392,6 +396,25 @@ export interface PassageView {
   historyGap: number
   /** Savoirs de la nouvelle ère que la tribu connaît de nom. */
   opens: string[]
+  /** Les voies de cette ère ; `chosen` : celle qu'on a prise, ou null (à choisir). */
+  choices: OrientationView[]
+  chosen: string | null
+}
+
+export interface OrientationView {
+  /** À renvoyer dans la commande `orient`. */
+  id:
+    | 'semeurs'
+    | 'familles'
+    | 'guetteurs'
+    | 'forgerons'
+    | 'guerriers'
+    | 'marchands'
+    | 'batisseurs'
+    | 'lettres'
+    | 'legions'
+  name: string
+  gain: string
 }
 
 export interface SeasonView {

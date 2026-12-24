@@ -48,6 +48,14 @@ const list = computed(() =>
         <span class="count">{{ c.have }} / {{ c.need }}</span>
       </li>
     </ul>
+    <div
+      v-if="game.view.orientations.length"
+      class="achievements"
+      data-testid="ways"
+      :title="game.view.orientations.map((o) => `${o.name} : ${o.gain}`).join('\n')"
+    >
+      Voies <b>{{ game.view.orientations.map((o) => o.name.replace('Les ', '')).join(', ') }}</b>
+    </div>
     <div class="achievements" :title="list">
       Succès <b data-testid="achievements">{{ won }}</b> / {{ achievements.length }}
     </div>

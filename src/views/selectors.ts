@@ -77,6 +77,8 @@ import {
   FIRST_ERA,
   goalEra,
   openChallenges,
+  orientationRules,
+  orientationsOf,
   challengeHave,
   climatePhaseOf,
   climateFactor,
@@ -354,6 +356,10 @@ export function buildGameView(state: GameState, full = false): GameView {
     dilemma: dilemmaView(state),
     alerts: alertsOf(state),
     ...goalViews(state),
+    orientations: ERAS.flatMap((era) => {
+      const rules = state.orientations[era.id] && orientationRules(state.orientations[era.id]!)
+      return rules ? [{ id: rules.id, name: rules.name, gain: rules.gain }] : []
+    }),
     challenges: openChallenges(state)
       // Un défi qui répète une ligne de l'objectif n'est pas montré deux fois.
       .filter((c) => {
@@ -567,6 +573,8 @@ function passageView(state: GameState): PassageView | null {
         ranks[kind] === undefined &&
         !isSecret(state.inventions, kind),
     ).map((kind) => INVENTION_RULES[kind].name),
+    choices: orientationsOf(era.id).map(({ id, name, gain }) => ({ id, name, gain })),
+    chosen: state.orientations[era.id] ?? null,
   }
 }
 
@@ -589,11 +597,13 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'invented':
     case 'discovered':
     case 'eraReached':
+    case 'oriented':
       return 'savoir'
     case 'alliance':
     case 'request':
     case 'requestAnswered':
     case 'peopleMet':
+    case 'riverCrossed':
     case 'peopleGone':
     case 'smoke':
     case 'abandonedCamp':
@@ -680,6 +690,12 @@ function noticeOf(state: GameState, event: GameEvent): string {
       return event.several
         ? `Famine : la réserve de ${campIn(event.camp) ?? 'l’une de vos bandes'} est vide, les siens meurent chaque mois.`
         : 'Famine : les réserves sont vides, la tribu perd des siens chaque mois.'
+    case 'oriented': {
+      const rules = orientationRules(event.orientation)!
+      return `La tribu suit la voie ${rules.way} : ${rules.gain.toLowerCase()}.`
+    }
+    case 'riverCrossed':
+      return `${campIn(event.camp) ?? 'Une bande'} franchit un fleuve pour la première fois.`
     case 'eraReached': {
       const era = ERAS.find((e) => e.id === event.era)!
       return `Nouvelle ère : la tribu entre ${eraWith(era, 'dans')}, de nouveaux savoirs s’ouvrent.`
