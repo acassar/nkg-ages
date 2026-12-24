@@ -3,6 +3,7 @@
  * En bureau puis en téléphone. Usage : pnpm build && pnpm e2e
  */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { launch } from './browser.mjs'
 import { serveBuild } from './serve.mjs'
 
@@ -92,6 +93,29 @@ await scenario('partie', { width: 1280, height: 720 }, async (page) => {
   await page.mouse.click(box.x + 300, box.y + 500)
   await page.keyboard.press('Tab')
   await page.waitForSelector('[data-testid=camp-selection]')
+})
+
+await scenario('menu devant les messages', { width: 1280, height: 720 }, async (page) => {
+  // Une partie avancée, où les menus de la barre du haut sont là.
+  await page.goto(url)
+  const save = readFileSync('tests/fixtures/saves/v17-batiments.json', 'utf8')
+  await page.evaluate((text) => {
+    localStorage.setItem('nkg-ages:sauvegarde', text)
+    const summary = { seed: 'x', dateLabel: 'x', savedAt: 1 }
+    localStorage.setItem('nkg-ages:sauvegarde:resume', JSON.stringify(summary))
+  }, save)
+  await page.reload()
+  await page.getByRole('button', { name: /Reprendre/ }).click()
+  await page.waitForSelector('[data-testid=date]')
+  // Un message couvrant la place du menu, comme ceux qui s'empilent en haut de l'écran.
+  await page.evaluate(() => {
+    const notice = document.createElement('p')
+    notice.style.cssText = 'width:640px;height:300px;margin:0;pointer-events:auto'
+    document.querySelector('.notices').append(notice)
+  })
+  await page.click('[data-testid=open-usage]')
+  // Playwright refuse de cliquer un bouton recouvert.
+  await page.click('[data-testid=use-garder]', { timeout: 3000 })
 })
 
 await scenario('savoirs', { width: 1280, height: 720 }, async (page) => {

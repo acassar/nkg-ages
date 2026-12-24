@@ -53,7 +53,19 @@ export function upgradeSave(data: SaveData): SaveData {
     migrate(save)
     save.version++
   }
+  retellOldVictory(save)
   return save
+}
+
+/**
+ * Avant les voies de réussite, le premier objectif atteint s'écrivait « victoire » au journal,
+ * sans voie : le jeu ne sait plus raconter cette ligne. Elle redevient ce qu'elle annonçait.
+ * Faite pour toutes les versions : une partie déjà convertie peut encore porter la ligne.
+ */
+function retellOldVictory(save: SaveData): void {
+  for (const entry of save.journal)
+    if (entry.event.type === 'victory' && !entry.event.path)
+      entry.event = { type: 'eraGoal', era: ERAS[0]!.id }
 }
 
 /**

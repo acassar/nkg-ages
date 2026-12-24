@@ -4,6 +4,7 @@ import { createGame, step } from '@/engine/game'
 import { MIGRATIONS, SAVE_VERSION, upgradeSave } from '@/engine/save/migrations'
 import { loadGame, saveGame, worldPrint, type SaveData } from '@/engine/save/save'
 import { generateWorld } from '@/engine/world/generate'
+import { buildGameView } from '@/views/selectors'
 
 /** Une sauvegarde d'exemple par version du format : on ne les réécrit jamais. */
 const folder = 'tests/fixtures/saves'
@@ -38,6 +39,8 @@ describe('conversion des sauvegardes', () => {
       const state = loadGame(data)
       expect(state.clock.tick).toBe(data.clock.tick)
       expect(state.tribe.population).toBe(data.tribe.population)
+      // La partie se charge aussi à l'écran : le journal entier se raconte.
+      expect(() => buildGameView(state, true)).not.toThrow()
       for (let month = 0; month < 36; month++) step(state)
       const again = saveGame(state)
       expect(again.version).toBe(SAVE_VERSION)
@@ -45,6 +48,19 @@ describe('conversion des sauvegardes', () => {
     },
     60_000,
   )
+
+  it('raconte la « victoire » sans voie d’un vieux journal comme l’objectif atteint', () => {
+    for (const version of [1, SAVE_VERSION]) {
+      const data = read('v1-avancee.json')
+      const save = version === 1 ? data : upgradeSave(data)
+      // Telle que l'écrivaient les jeux d'avant les voies de réussite.
+      const event = { type: 'victory' } as SaveData['journal'][number]['event']
+      save.journal = [...(save.journal ?? []), { id: 9999, tick: save.clock.tick, at: null, event }]
+      const state = loadGame(save)
+      expect(state.journal.at(-1)!.event).toEqual({ type: 'eraGoal', era: 'paleolithique' })
+      expect(() => buildGameView(state, true)).not.toThrow()
+    }
+  })
 
   it('ne modifie pas la sauvegarde qu’elle convertit', () => {
     const data = read('v1-jeune.json')
