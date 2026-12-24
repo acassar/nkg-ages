@@ -13,7 +13,7 @@ import {
   PRACTICE_RULES,
   type PracticeKind,
 } from '../content/practice'
-import { RESOURCE_RULES, type ResourceKind } from '../content/resources'
+import { MATERIAL_CAP, RESOURCE_RULES, type ResourceKind } from '../content/resources'
 import type { Rng } from '../core/random'
 import { bestRank, rollRankWithDice, statAt, type RankedStat } from '../rarity/rarity'
 
@@ -224,7 +224,7 @@ export function nextCost(
   const rules = INVENTION_RULES[kind]
   const materials: Partial<Record<ResourceKind, number>> = {}
   for (const [k, v] of Object.entries(rules.cost) as [ResourceKind, number][])
-    materials[k] = Math.ceil(v * factor)
+    materials[k] = Math.min(Math.ceil(v * factor), MATERIAL_CAP[k] ?? Infinity)
   const work = attempts === 0 ? (rules.firstWork ?? rules.work) : Math.ceil(rules.work * factor)
   return { work, materials }
 }

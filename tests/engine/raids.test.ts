@@ -13,7 +13,14 @@ import {
   type GameState,
   type NewGameOptions,
 } from '@/engine/game'
-import { assault, defenseOf, raidChance, raidSize, repelOdds } from '@/engine/raids/raids'
+import {
+  assault,
+  defenseOf,
+  fightersOf,
+  raidChance,
+  raidSize,
+  repelOdds,
+} from '@/engine/raids/raids'
 import { loadGame, saveGame } from '@/engine/save/save'
 import { PLAYER } from '@/engine/territory/territory'
 import { buildGameView } from '@/views/selectors'
@@ -52,7 +59,8 @@ describe('raids visibles', () => {
     const g = threatened()
     const p = g.peoples[0]!
     const party = launchRaid(g, p)!
-    expect(party.size).toBe(raidSize(p.tribe.population))
+    const target = g.camps.find((c) => c.id === party.campId)!
+    expect(party.size).toBe(raidSize(p.tribe.population, fightersOf(target)))
     expect(p.met).toBe(true)
     expect(g.events.map((e) => e.type)).toEqual(['peopleMet', 'raidComing'])
     const view = buildGameView(g)
@@ -236,5 +244,34 @@ describe('le joueur automatique face aux pillards', () => {
       if (expected === 'payé') expect(g.raids).toEqual([])
       else expect(g.camps.find((c) => c.owner === PLAYER)!.target).toBeTruthy()
     }
+  })
+})
+
+describe('troupe à la mesure de sa cible', () => {
+  it('un grand peuple n’envoie pas une armée contre une petite bande', () => {
+    const g = threatened()
+    const p = g.peoples[0]!
+    p.tribe.population = 1000
+    const mine = g.camps.find((c) => c.owner === PLAYER)!
+    mine.members = 30
+    expect(launchRaid(g, p)!.size).toBe(Math.ceil(15 * RAID_RULES.maxPerFighter))
+  })
+
+  it('la troupe reste bornée par la cible, le peuple et les limites', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 5000 }),
+        fc.integer({ min: 0, max: 2000 }),
+        (population, fighters) => {
+          const size = raidSize(population, fighters)
+          expect(size).toBeGreaterThanOrEqual(RAID_RULES.minSize)
+          expect(size).toBeLessThanOrEqual(RAID_RULES.maxSize)
+          expect(size).toBeLessThanOrEqual(
+            Math.max(RAID_RULES.minSize, Math.ceil(fighters * RAID_RULES.maxPerFighter)),
+          )
+          expect(size).toBeLessThanOrEqual(raidSize(population))
+        },
+      ),
+    )
   })
 })

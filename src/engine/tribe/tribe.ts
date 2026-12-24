@@ -1,4 +1,4 @@
-import type { ResourceKind } from '../content/resources'
+import { MATERIAL_CAP, type ResourceKind } from '../content/resources'
 import { TRIBE_RULES, type TribeRules } from '../content/tribe'
 
 export interface TribeState {
@@ -16,8 +16,21 @@ export interface TribeState {
   lastSpoiled: number
   /** Rations moissonnées dans les champs des villages au dernier mois. */
   lastCrops: number
-  /** Matériaux entassés (silex…), sans limite pour l'instant. */
+  /** Matériaux entassés (silex…), jusqu'à `MATERIAL_CAP`. */
   materials: Partial<Record<ResourceKind, number>>
+}
+
+/**
+ * Ajoute un gain de matériau, jusqu'au plafond. Une réserve déjà au-delà (ancienne
+ * sauvegarde) est gardée telle quelle.
+ */
+export function addMaterial(
+  materials: TribeState['materials'],
+  kind: ResourceKind,
+  amount: number,
+): void {
+  const have = materials[kind] ?? 0
+  materials[kind] = Math.max(have, Math.min(MATERIAL_CAP[kind] ?? Infinity, have + amount))
 }
 
 /**
