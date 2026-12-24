@@ -249,6 +249,7 @@ export const useGameStore = defineStore('game', () => {
     clearToasts()
     journal.value = []
     chronicle.value = []
+    finalMap.value = null
     passage.value = null
     journalOpen.value = false
     try {
@@ -363,6 +364,12 @@ export const useGameStore = defineStore('game', () => {
     send({ type: 'buildWork', campId, work })
   const choose = (choice: string) => send({ type: 'choose', choice: choice as ChoiceId })
   /** Ferme le bilan d'ère et relance le temps. */
+  /** La carte telle qu'elle était à la fin de la partie (image), prise par MapView. */
+  const finalMap = ref<string | null>(null)
+  const closeEnding = async () => {
+    finalMap.value = null
+    await send({ type: 'closeEnding' })
+  }
   const closeReport = async () => {
     await send({ type: 'closeReport' })
     // La planche d'ère attend son tour : c'est elle qui relancera le temps.
@@ -434,6 +441,7 @@ export const useGameStore = defineStore('game', () => {
     journalOpen.value = false
     journal.value = []
     chronicle.value = []
+    finalMap.value = null
     passage.value = null
     clearToasts()
     report(null)
@@ -491,6 +499,8 @@ export const useGameStore = defineStore('game', () => {
     setPosture,
     choose,
     closeReport,
+    closeEnding,
+    finalMap,
     gift,
     trade,
     buy,

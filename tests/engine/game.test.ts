@@ -3,7 +3,6 @@ import {
   applyCommand,
   clearDirty,
   createGame,
-  currentScore,
   depositHeld,
   foodCapacity,
   huntersOf,
@@ -15,7 +14,7 @@ import {
 import { HUNT_RULES } from '@/engine/content/fauna'
 import { BAND_RULES } from '@/engine/content/bands'
 import { bandSight } from '@/engine/bands/sight'
-import { FIRST_ERA, SCORE_RULES } from '@/engine/content/eras'
+import { FIRST_ERA } from '@/engine/content/eras'
 import { INVENTION_KINDS } from '@/engine/content/inventions'
 import { BIOMES, isWater, type BiomeId } from '@/engine/content/biomes'
 import { RICHNESS_RULES } from '@/engine/content/richness'
@@ -341,43 +340,34 @@ describe('commandes', () => {
     [{}, true],
     [{ spectator: true }, false],
     [{ autopilot: true }, false],
-  ])(
-    'victoire à l’objectif de l’ère (options %o : pause %s), une seule fois, puis la partie continue',
-    (extra, pauses) => {
-      const g = createGame({ ...options, ...extra })
-      const goal = FIRST_ERA.goal
-      g.tribe.population = goal.population
-      // Les petits campements ajoutés ont une personne chacun ; la bande de départ, le reste.
-      g.camps[0]!.members = goal.population - (goal.camps - 1)
-      home(g).food = 10_000
-      for (let i = 1; i < goal.camps; i++)
-        g.camps.push({
-          id: 100 + i,
-          owner: PLAYER,
-          x: 1.5 + i,
-          y: 1.5,
-          members: 1,
-          larder: createLarder(10),
-        })
-      const kinds = INVENTION_KINDS.slice(0, goal.inventions)
-      for (const k of kinds) g.inventions.ranks[k] = 'E'
-      g.clock.paused = false
-      step(g)
-      expect(g.outcome?.type).toBe('victory')
-      expect(g.events).toContainEqual({ type: 'victory' })
-      // Une partie jouée par les IA ne s'arrête pas sur la victoire.
-      expect(g.clock.paused).toBe(pauses)
-      const won = g.outcome!.score
-      expect(won).toBeGreaterThan(SCORE_RULES.victory * 0.9)
-      expect(currentScore(g)).toBe(won)
-      // On peut continuer : pas de seconde victoire.
-      expect(applyCommand(g, { type: 'setPaused', paused: false }).ok).toBe(true)
-      clearDirty(g)
-      for (let i = 0; i < 12; i++) step(g)
-      expect(g.events.filter((e) => e.type === 'victory')).toEqual([])
-      expect(g.outcome?.tick).toBe(1)
-    },
-  )
+  ])('bilan à l’objectif de l’ère (options %o : pause %s), sans victoire', (extra, pauses) => {
+    const g = createGame({ ...options, ...extra })
+    const goal = FIRST_ERA.goal
+    g.tribe.population = goal.population
+    // Les petits campements ajoutés ont une personne chacun ; la bande de départ, le reste.
+    g.camps[0]!.members = goal.population - (goal.camps - 1)
+    home(g).food = 10_000
+    for (let i = 1; i < goal.camps; i++)
+      g.camps.push({
+        id: 100 + i,
+        owner: PLAYER,
+        x: 1.5 + i,
+        y: 1.5,
+        members: 1,
+        larder: createLarder(10),
+      })
+    const kinds = INVENTION_KINDS.slice(0, goal.inventions)
+    for (const k of kinds) g.inventions.ranks[k] = 'E'
+    g.clock.paused = false
+    step(g)
+    expect(g.outcome).toBeNull()
+    expect(g.events).toContainEqual({ type: 'eraGoal', era: FIRST_ERA.id })
+    expect(g.clock.paused).toBe(pauses)
+    expect(applyCommand(g, { type: 'setPaused', paused: false }).ok).toBe(true)
+    clearDirty(g)
+    for (let i = 0; i < 12; i++) step(g)
+    expect(g.events.filter((e) => e.type === 'eraGoal')).toEqual([])
+  })
 
   it('refuse une commande inconnue sans planter', () => {
     const g = createGame(options)

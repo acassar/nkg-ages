@@ -36,7 +36,7 @@ describe('chronique', () => {
     const events: GameEvent[] = [
       raid,
       { type: 'famine', campId: 1 },
-      { type: 'victory' },
+      { type: 'victory', path: 'savoir' },
       { type: 'winter', yieldFactor: 0.5 },
       { type: 'peopleMet', name: 'Peuple du Cerf' },
       { type: 'hunterKilled', animal: 'mammouth' },

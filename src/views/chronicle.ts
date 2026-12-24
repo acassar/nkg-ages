@@ -9,6 +9,7 @@ import {
   INVENTION_RULES,
   orientationRules,
   type GameEvent,
+  victoryRules,
 } from '@/engine'
 import type { StoryView } from './types'
 
@@ -35,8 +36,10 @@ export function storyOf(who: string, event: GameEvent): StoryView | null {
       return big(`${who} choisit de suivre la voie ${orientationRules(event.orientation)!.way}.`)
     case 'riverCrossed':
       return small(`La bande ${event.camp?.name ?? 'des éclaireurs'} franchit son premier fleuve.`)
-    case 'victory':
-      return big(`${who} n’est plus une poignée de rôdeurs : sa première grande œuvre est faite.`)
+    case 'victory': {
+      const { story } = victoryRules(event.path)
+      return big(`${who} ${story}`)
+    }
     case 'defeat':
       return big(`Le dernier des siens s’éteint : ${who} n’est plus.`)
     case 'invented': {

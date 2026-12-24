@@ -4,6 +4,7 @@ import { choose } from './dilemmas'
 import { huntMammothCommand } from './hunting'
 import { moveCamp, setRoaming, splitBand } from './march'
 import { closeReport } from './milestones'
+import { closeEnding } from './victory'
 import { orient } from './orientations'
 import { setPosture } from './posture'
 import { fightEpidemic } from './epidemics'
@@ -41,6 +42,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return feast(state)
     case 'closeReport':
       return closeReport(state)
+    case 'closeEnding':
+      return closeEnding(state)
     case 'unqueue':
       return unqueue(state, command)
     case 'moveCamp':

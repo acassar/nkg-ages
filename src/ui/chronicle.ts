@@ -37,3 +37,16 @@ export function highlights(
     .filter((e) => e.story?.major && (chapter === undefined || e.chapter === chapter))
     .slice(-count)
 }
+
+/** Au plus `count` grands moments répartis sur toute l'histoire, le premier et le dernier compris. */
+export function keyMoments(
+  entries: readonly JournalEntryView[],
+  count: number,
+): JournalEntryView[] {
+  const major = entries.filter((e) => e.story?.major)
+  if (major.length <= count) return major
+  return Array.from(
+    { length: count },
+    (_, i) => major[Math.round((i * (major.length - 1)) / (count - 1))]!,
+  )
+}

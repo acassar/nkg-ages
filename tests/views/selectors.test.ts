@@ -343,13 +343,13 @@ describe('vues de partie', () => {
     expect(view.goal[0]).toMatchObject({ have: 12, done: false })
     expect(view.outcome).toBeNull()
     g.outcome = { type: 'defeat', tick: 13, score: 42 }
-    g.events.push({ type: 'defeat' }, { type: 'victory' })
+    g.events.push({ type: 'defeat' }, { type: 'victory', path: 'savoir' })
     view = buildGameView(g)
     expect(view.outcome).toMatchObject({ type: 'defeat', score: 42 })
     expect(view.outcome!.dateLabel).toBe('11\u202f830 av. J.-C.')
     expect(view.notices).toEqual([
       'Défaite : la tribu a disparu.',
-      "Victoire : la tribu a atteint l'objectif du Paléolithique.",
+      'Victoire : le peuple des sages.',
     ])
   })
 

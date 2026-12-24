@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ending } from '../outcome'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,9 +47,10 @@ describe('panneau de décision', () => {
       await flushPromises()
       return panel.find('[data-testid="dilemma"]').exists()
     }
-    expect(await shown({ outcome: { type: 'victory' }, report: null })).toBe(true)
-    expect(await shown({ outcome: { type: 'victory' }, report: { era: 'x' } })).toBe(false)
-    expect(await shown({ outcome: { type: 'defeat' }, report: null })).toBe(false)
+    expect(await shown({ outcome: ending('victory', true), report: null })).toBe(true)
+    expect(await shown({ outcome: ending('victory', true), report: { era: 'x' } })).toBe(false)
+    expect(await shown({ outcome: ending('victory'), report: null })).toBe(false)
+    expect(await shown({ outcome: ending('defeat'), report: null })).toBe(false)
   })
 
   it('se replie pour voir la carte, et se rouvre à la question suivante', async () => {

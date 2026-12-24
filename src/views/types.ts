@@ -304,6 +304,8 @@ export interface GameView {
   orientations: OrientationView[]
   /** Défis ouverts, les trois premiers. */
   challenges: ChallengeView[]
+  /** Voies de réussite ; vide tant qu'elles ne sont pas ouvertes (avant l'Antiquité). */
+  victories: VictoryView[]
   /** Bilan d'ère à présenter, ou null. */
   report: ReportView | null
   /** Succès de la partie, gagnés ou non. */
@@ -357,6 +359,8 @@ export type JournalKind =
   | 'postured'
   | 'riverCrossed'
   | 'victory'
+  | 'pathStarted'
+  | 'pathBroken'
   | 'defeat'
   | 'rare'
   | 'winter'
@@ -545,6 +549,34 @@ export interface OutcomeView {
   score: number
   /** Date de la fin, déjà rédigée. */
   dateLabel: string
+  /** « Le peuple des sages », « Défaite ». */
+  title: string
+  /** Ce qui est arrivé, en une phrase. */
+  text: string
+  /** Écran de victoire déjà fermé : la partie continue. */
+  closed: boolean
+  /** Un point par an, pour les courbes. */
+  annals: AnnalView[]
+}
+
+export interface AnnalView {
+  /** Années de jeu. */
+  year: number
+  population: number
+  territory: number
+  inventions: number
+}
+
+/** Une voie de réussite et où en est la tribu. */
+export interface VictoryView {
+  id: string
+  name: string
+  /** Années de suite à tenir, et années déjà tenues. */
+  years: number
+  held: number
+  /** Toutes les conditions sont réunies en ce moment. */
+  met: boolean
+  steps: GoalView[]
 }
 
 export interface InventionView {

@@ -43,6 +43,7 @@ export type Command =
     }
   /** Ferme le bilan d'ère : il ne reviendra pas. */
   | { type: 'closeReport' }
+  | { type: 'closeEnding' }
   /** Répond à l'événement à choix en attente. */
   | { type: 'choose'; choice: ChoiceId }
   /** Retire une invention de la file (et celles qui en dépendaient). */

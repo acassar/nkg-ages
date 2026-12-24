@@ -70,6 +70,8 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     wonders: placeWonders(world, site, createRng(`merveilles:${world.seed}`)),
     achievements: {},
     milestones: {},
+    paths: {},
+    annals: [],
     report: null,
     winter: { calm: 0, hungry: false },
     herds: placeHerds(world, createRng(`faune:${world.seed}`)),

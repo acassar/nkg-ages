@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ending } from '../outcome'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -641,7 +642,19 @@ describe('fin de partie', () => {
     await wrapper.find('[data-testid=keep-playing]').trigger('click')
     await flushPromises()
     expect(sent).toHaveBeenCalledOnce()
-    const defeat = { type: 'defeat' as const, score: 10, dateLabel: '8 000 av. J.-C.' }
+    game.view = { ...game.view!, report, outcome: ending('victory') }
+    await flushPromises()
+    expect(wrapper.find('h2').text()).toBe('Le peuple des sages')
+    expect(wrapper.findAll('[data-testid=curves] figure')).toHaveLength(3)
+    const closed = vi.spyOn(game, 'closeEnding')
+    await wrapper.find('[data-testid=keep-playing]').trigger('click')
+    await flushPromises()
+    expect(closed).toHaveBeenCalledOnce()
+    // Victoire fermée : le bilan d'ère reprend sa place.
+    game.view = { ...game.view!, report, outcome: ending('victory', true) }
+    await flushPromises()
+    expect(wrapper.find('[data-testid=report]').exists()).toBe(true)
+    const defeat = ending('defeat')
     game.view = { ...game.view!, report, outcome: defeat }
     await flushPromises()
     expect(wrapper.find('h2').text()).toBe('Défaite')
@@ -800,7 +813,7 @@ describe('sauvegarde automatique', () => {
     await game.newGame({ seed: 'perdue', randomStart: false, width: 128, height: 64 })
     await game.saveNow()
     expect(slot.read()).not.toBeNull()
-    push!({ ...game.view!, outcome: { type: 'defeat', score: 0, dateLabel: 'x' } })
+    push!({ ...game.view!, outcome: ending('defeat') })
     expect(slot.read()).toBeNull()
     expect(game.savedGame).toBeNull()
     await game.saveNow()

@@ -396,6 +396,10 @@
         {
           "title": "Fin de partie : posture du peuple, coût d’étalement, villages regroupés sur la carte",
           "status": "done"
+        },
+        {
+          "title": "Une vraie fin : quatre voies de victoire et un écran qui raconte la partie",
+          "status": "done"
         }
       ]
     },
@@ -427,6 +431,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "Une vraie fin de partie : à partir de l’Antiquité, quatre voies de victoire à tenir dans la durée (les sages, l’empire, la concorde, les bâtisseurs) et un écran de fin avec la carte, les courbes et les grands moments ; l’objectif paléolithique n’est plus une victoire"
+    },
     {
       "date": "2026-12-24",
       "text": "Fin de partie plus lisible : une posture pour tout le peuple (prospérer, apprendre, se défendre), un étalement qui freine naissances et savoirs, les villages voisins regroupés quand on voit la carte de loin, et la barre du haut sur une ligne à 1280 px"

@@ -1,6 +1,6 @@
 /**
- * Ères du jeu. Chacune a un objectif : la tribu les vise l'un après l'autre (le premier fait
- * la victoire), et la partie continue après chaque bilan. On entre dans une ère en faisant leur savoir clé (voir `key` dans les
+ * Ères du jeu. Chacune a un objectif : la tribu les vise l'un après l'autre, et la partie
+ * continue après chaque bilan (la victoire, elle, vient des voies : content/victories). On entre dans une ère en faisant leur savoir clé (voir `key` dans les
  * inventions), après assez de savoirs de l'ère d'avant (`ERA_GATE`).
  */
 export interface EraGoal {
@@ -120,7 +120,7 @@ export const SCORE_RULES = {
   /** Pour une invention, multiplié par la puissance de son rang (E = 1 … S = 4,5). */
   perInvention: 20,
   perYear: 1,
-  /** Pour chaque objectif d'ère atteint après le premier, et chaque défi relevé. */
+  /** Pour chaque objectif d'ère atteint, et chaque défi relevé. */
   perEraGoal: 300,
   perChallenge: 50,
   /** Bonus de victoire, qui s'amenuise avec les années (on gagne plus en gagnant vite). */

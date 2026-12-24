@@ -83,6 +83,10 @@ import {
   SEASON_RULES,
   FIRST_ERA,
   goalEra,
+  victoriesOpen,
+  victoryProgress,
+  victoryRules,
+  type VictoryFact,
   openChallenges,
   orientationRules,
   postureRules,
@@ -172,6 +176,8 @@ import { alertsOf, idleReason } from './alerts'
 import { campTitle } from './names'
 import { cuesOf } from './sounds'
 import {
+  type OutcomeView,
+  type VictoryView,
   BIOME_IDS,
   type BandView,
   type UsageView,
@@ -436,13 +442,57 @@ export function buildGameView(state: GameState, full = false): GameView {
         tension:
           closeCamps(state, p.owner) > 0 ? 'Vos campements sont trop proches des leurs' : null,
       })),
-    outcome: state.outcome
-      ? {
-          type: state.outcome.type,
-          score: state.outcome.score,
-          dateLabel: historyView(state, state.outcome.tick).dateLabel,
-        }
-      : null,
+    victories: victoryViews(state),
+    outcome: outcomeView(state),
+  }
+}
+
+const VICTORY_LABELS: Readonly<Record<VictoryFact, string>> = {
+  inventions: 'Savoirs',
+  temples: 'Grands temples',
+  land: 'Terres du monde (%)',
+  cities: 'Cités',
+  allies: 'Voisins alliés',
+  works: 'Ouvrages bâtis',
+  wonders: 'Merveilles tenues',
+}
+
+function victoryViews(state: GameState): VictoryView[] {
+  // La partie gagnée, il n'y a plus rien à tenir.
+  if (!victoriesOpen(state) || state.outcome) return []
+  return victoryProgress(state).map(({ rules, steps, met, months }) => ({
+    id: rules.id,
+    name: rules.name,
+    years: rules.years,
+    held: Math.floor(months / 12),
+    met,
+    steps: steps.map((s) => ({
+      label: VICTORY_LABELS[s.fact],
+      have: s.have,
+      need: s.need,
+      done: s.have >= s.need,
+    })),
+  }))
+}
+
+function outcomeView(state: GameState): OutcomeView | null {
+  const outcome = state.outcome
+  if (!outcome) return null
+  const rules = outcome.path && victoryRules(outcome.path)
+  const people = state.identity.name
+  return {
+    type: outcome.type,
+    score: outcome.score,
+    dateLabel: historyView(state, outcome.tick).dateLabel,
+    title: rules ? rules.title : 'Défaite',
+    text: rules ? `Le ${people} ${rules.story}` : `Le dernier membre du ${people} s’est éteint.`,
+    closed: outcome.closed === true,
+    annals: state.annals.map((a) => ({
+      year: a.tick / 12,
+      population: a.population,
+      territory: a.territory,
+      inventions: a.inventions,
+    })),
   }
 }
 
@@ -640,6 +690,8 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'eraGoal':
     case 'challenge':
     case 'victory':
+    case 'pathStarted':
+    case 'pathBroken':
     case 'meatLost':
       return 'tribu'
   }
@@ -767,7 +819,13 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'relocated':
       return `${event.camp?.name ?? (event.city ? 'La cité' : 'Le village')} s’est ${event.city ? 'réinstallée' : 'réinstallé'} sur son nouveau site : ses terres vont repousser.`
     case 'victory':
-      return `Victoire : la tribu a atteint l'objectif ${eraWith(FIRST_ERA, 'de')}.`
+      return `Victoire : ${victoryRules(event.path).title.toLowerCase()}.`
+    case 'pathStarted': {
+      const { name, years } = victoryRules(event.path)
+      return `Voie « ${name} » : les conditions sont réunies. Tenez-les ${years} ans.`
+    }
+    case 'pathBroken':
+      return `Voie « ${victoryRules(event.path).name} » : une condition est perdue, le décompte repart de zéro.`
     case 'defeat':
       return 'Défaite : la tribu a disparu.'
     case 'famine':
