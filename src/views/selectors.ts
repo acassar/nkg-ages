@@ -12,9 +12,14 @@ import {
   inventionMean,
   MAMMOTH_HUNT,
   cannotPayRaid,
+  requestCost,
+  REQUEST_RULES,
+  REQUESTS,
   raidMonths,
   repelOdds,
   tributeFor,
+  TRIBUTE_KINDS,
+  type TributeKind,
   cannotTrade,
   cannotBuy,
   buyPrice,
@@ -501,6 +506,8 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'discovered':
     case 'eraReached':
       return 'savoir'
+    case 'request':
+    case 'requestAnswered':
     case 'peopleMet':
     case 'peopleGone':
     case 'smoke':
@@ -522,6 +529,17 @@ function categoryOf(event: GameEvent): JournalCategory {
   }
 }
 
+const TRIBUTE_NOUNS: Readonly<Record<TributeKind, string>> = {
+  vivres: 'rations',
+  silex: 'silex',
+  cuivre: 'cuivre',
+  etain: 'étain',
+}
+
+function tributeLabel(amount: number, kind: TributeKind): string {
+  return `${amount} ${TRIBUTE_NOUNS[kind]}`
+}
+
 /** Les pillards en marche, avec ce qu'on peut leur opposer. */
 function raidViews(state: GameState): RaidView[] {
   return state.raids.flatMap((party) => {
@@ -541,10 +559,13 @@ function raidViews(state: GameState): RaidView[] {
         target: { x: camp.x, y: camp.y },
         defense: odds >= 0.65 ? 'solide' : odds >= 0.35 ? 'incertaine' : 'faible',
         canFlee: !camp.village,
-        tribute: {
-          cost: `${tributeFor(party.size)} rations`,
-          blocked: cannotPayRaid(state, party),
-        },
+        tributes: TRIBUTE_KINDS.filter(
+          (kind) => kind === 'vivres' || (state.tribe.materials[kind] ?? 0) > 0,
+        ).map((kind) => ({
+          kind,
+          cost: tributeLabel(tributeFor(party.size, kind), kind),
+          blocked: cannotPayRaid(state, party, kind),
+        })),
       } satisfies RaidView,
     ]
   })
@@ -598,6 +619,14 @@ function noticeOf(state: GameState, event: GameEvent): string {
     }
     case 'chosen':
       return chosenNotice(event)
+    case 'request':
+      return `Le ${event.name} ${REQUESTS[event.kind].title}. Ils attendent votre réponse.`
+    case 'requestAnswered': {
+      const how = event.expired ? ' (faute de réponse)' : ''
+      return event.granted
+        ? `Vous accordez au ${event.name} ce qu’il demandait. Il s’en souviendra.`
+        : `Le ${event.name} repart les mains vides${how}. Il s’en souviendra.`
+    }
     case 'winter':
       return `L'hiver arrive : la cueillette tombe à ${Math.round(event.yieldFactor * 100)} % jusqu'au printemps.`
     case 'year': {
@@ -620,7 +649,7 @@ function noticeOf(state: GameState, event: GameEvent): string {
       return `Raid du ${event.name} : ${[loot, dead].filter(Boolean).join(', ') || 'ils ne trouvent rien à prendre'}.`
     }
     case 'raidPaid':
-      return `Le ${event.name} accepte votre tribut de ${event.food} rations et rentre chez lui.`
+      return `Le ${event.name} accepte votre tribut (${tributeLabel(event.amount, event.with)}) et rentre chez lui.`
     case 'raidEscaped':
       return `Les pillards du ${event.name} abandonnent la poursuite.`
     case 'peopleGone':
@@ -687,9 +716,11 @@ function choiceText(state: GameState, choice: ChoiceRules): string[] {
 }
 
 function dilemmaView(state: GameState): DilemmaView | null {
+  if (state.outcome?.type === 'defeat') return null
   const pending = state.dilemma
   const rules = pending && DILEMMAS[pending.event]
-  if (!pending || !rules || state.outcome?.type === 'defeat') return null
+  if (!pending) return requestView(state)
+  if (!rules) return null
   const event = EVENT_RULES[pending.event]
   return {
     id: `${pending.event}-${pending.since}`,
@@ -704,6 +735,33 @@ function dilemmaView(state: GameState): DilemmaView | null {
     })),
     fallback: rules.choices.find((c) => c.id === rules.fallback)!.label,
     monthsLeft: Math.max(1, CHOICE_RULES.months - (state.clock.tick - pending.since)),
+  }
+}
+
+/** Une demande d'un voisin se présente comme une question : accorder ou refuser. */
+function requestView(state: GameState): DilemmaView | null {
+  const request = state.request
+  const people = request && state.peoples.find((p) => p.owner === request.owner)
+  if (!request || !people) return null
+  const rules = REQUESTS[request.kind]
+  const { food, silex } = requestCost(state)
+  const cost = [food > 0 ? `−${food} rations` : null, silex > 0 ? `−${silex} silex` : null]
+  return {
+    id: `demande-${request.owner}-${request.since}`,
+    title: `Le ${people.name} ${rules.title}`,
+    rank: null,
+    story: rules.story,
+    choices: [
+      {
+        id: 'accorder',
+        label: 'Accorder',
+        effects: [...cost.filter((c) => c !== null), `relation +${rules.granted}`],
+        blocked: cannotChoose(state, 'accorder'),
+      },
+      { id: 'refuser', label: 'Refuser', effects: [`relation −${rules.refused}`], blocked: null },
+    ],
+    fallback: 'Refuser',
+    monthsLeft: Math.max(1, REQUEST_RULES.months - (state.clock.tick - request.since)),
   }
 }
 

@@ -1,3 +1,4 @@
+import { tributeFor } from '@/engine/raids/raids'
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { createBot } from '@/bot/bot'
@@ -75,9 +76,52 @@ describe('raids visibles', () => {
     const party = launchRaid(g, p)!
     home(g).food = 100
     expect(applyCommand(g, { type: 'payRaid', raidId: party.id })).toEqual({ ok: true })
-    expect(home(g).food).toBe(100 - party.size * RAID_RULES.tributePerRaider)
+    expect(home(g).food).toBe(100 - tributeFor(party.size))
     expect(g.raids).toEqual([])
     expect(p.relation).toBeGreaterThan(-100)
+  })
+
+  it('le tribut se paie aussi en silex, que le peuple emporte', () => {
+    const g = threatened()
+    const p = g.peoples[0]!
+    const party = launchRaid(g, p)!
+    home(g).food = 0
+    g.tribe.materials.silex = 100
+    expect(applyCommand(g, { type: 'payRaid', raidId: party.id, with: 'silex' })).toEqual({
+      ok: true,
+    })
+    expect(g.tribe.materials.silex).toBe(100 - tributeFor(party.size, 'silex'))
+    expect(p.tribe.materials.silex).toBe(tributeFor(party.size, 'silex'))
+    expect(g.raids).toEqual([])
+  })
+
+  it('la fiche des pillards propose les matériaux que la tribu détient, en plus des vivres', () => {
+    const g = threatened()
+    launchRaid(g, g.peoples[0]!)
+    g.tribe.materials = { silex: 50 }
+    const tributes = buildGameView(g).raids[0]!.tributes
+    expect(tributes.map((t) => t.kind)).toEqual(['vivres', 'silex'])
+    expect(tributes[1]!.cost).toMatch(/silex$/)
+  })
+
+  it('sans le métal demandé, on ne paie pas avec', () => {
+    const g = threatened()
+    const party = launchRaid(g, g.peoples[0]!)!
+    expect(applyCommand(g, { type: 'payRaid', raidId: party.id, with: 'cuivre' })).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining('cuivre'),
+    })
+    expect(g.raids).toHaveLength(1)
+  })
+
+  it('un tribut d’une nature inconnue est refusé, pas gratuit', () => {
+    const g = threatened()
+    const party = launchRaid(g, g.peoples[0]!)!
+    const kind = 'sel' as unknown as 'silex'
+    expect(applyCommand(g, { type: 'payRaid', raidId: party.id, with: kind })).toMatchObject({
+      ok: false,
+    })
+    expect(g.raids).toHaveLength(1)
   })
 
   it('sans assez de vivres, on ne peut pas payer', () => {

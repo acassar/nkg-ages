@@ -44,9 +44,17 @@ export const RAID_RULES = {
   maxKillShare: 0.5,
   /** Part des pillards que coûte un assaut repoussé. */
   repelledLosses: 0.25,
-  /** Tribut : rations par pillard, et relation gagnée. */
-  tributePerRaider: 2,
+  /**
+   * Tribut par pillard, selon ce qu'on offre : des vivres, ou des matériaux qui s'entassent
+   * (on les accepte contre moins d'unités). En vivres il coûte plus que le butin qu'un
+   * pillard emporte (`carry`) : on paie pour épargner des vies. Et relation gagnée.
+   */
+  tributePerRaider: { vivres: 4, silex: 1, cuivre: 0.25, etain: 0.25 },
   tributeRelation: 10,
   /** Après un raid, la colère retombe un peu. */
   relief: 10,
 } as const
+
+/** Ce qu'on peut offrir aux pillards. */
+export type TributeKind = keyof typeof RAID_RULES.tributePerRaider
+export const TRIBUTE_KINDS = Object.keys(RAID_RULES.tributePerRaider) as TributeKind[]

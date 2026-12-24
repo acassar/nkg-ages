@@ -103,6 +103,7 @@ export {
   cannotTrade,
   cannotBuy,
   cannotPayRaid,
+  requestCost,
   campDefense,
   planRaid,
   launchRaid,
@@ -181,6 +182,7 @@ export { PEOPLE_RULES, PEOPLE_NAMES } from './content/peoples'
 export { RELATION_RULES, MOODS, BUYABLE_KINDS, type BuyableKind } from './content/relations'
 export { RAID_RULES } from './content/raids'
 export { repelOdds, tributeFor } from './raids/raids'
+export { TRIBUTE_KINDS, type TributeKind } from './content/raids'
 export { WORLD_SIZES, GAME_SETUP } from './content/setup'
 export { PEOPLE_COLORS, EMBLEMS, IDENTITY_RULES, PEOPLE_NAME_IDEAS } from './content/identity'
 export type { PeopleColor, Emblem } from './content/identity'
@@ -199,3 +201,4 @@ export { safePrey } from './bands/sight'
 export * from './hunting/mammoth'
 export { MAMMOTH_HUNT } from './content/fauna'
 export { sameLand } from './units/path'
+export { REQUEST_RULES, REQUESTS, type RequestKind } from './content/requests'

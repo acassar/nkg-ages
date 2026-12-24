@@ -81,6 +81,7 @@ export function openChoices(state: GameState): Set<string> {
     if (camp.owner === PLAYER && cannotRaiseColonists(state, camp) === null)
       open.add(`colons:${camp.id}`)
   if (state.dilemma) open.add(`choix:${state.dilemma.since}`)
+  if (state.request) open.add(`demande:${state.request.since}`)
   if (cannotBuildCity(state) === null) open.add('cité')
   for (const people of state.peoples) {
     if (!people.met) continue

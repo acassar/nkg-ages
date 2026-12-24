@@ -1,3 +1,4 @@
+import type { TributeKind } from '@/engine'
 /**
  * Modèles de vue : ce que l'interface et le rendu reçoivent.
  * Données simples et sérialisables, sans référence au moteur.
@@ -206,7 +207,8 @@ export interface RaidView {
   defense: 'faible' | 'incertaine' | 'solide'
   /** La cible est une bande : elle peut fuir. */
   canFlee: boolean
-  tribute: { cost: string; blocked: string | null }
+  /** Les façons de payer : des vivres, et les matériaux que la tribu détient. */
+  tributes: { kind: TributeKind; cost: string; blocked: string | null }[]
 }
 
 export interface GameView {
@@ -286,8 +288,8 @@ export interface DilemmaView {
   /** Change à chaque nouvelle question. */
   id: string
   title: string
-  /** Rang de rareté de l'événement. */
-  rank: string
+  /** Rang de rareté de l'événement ; null pour la demande d'un voisin. */
+  rank: string | null
   story: string
   choices: ChoiceView[]
   /** Ce que la tribu fera seule, et dans combien de mois. */
@@ -335,6 +337,8 @@ export type JournalKind =
   | 'relocated'
   | 'dilemma'
   | 'chosen'
+  | 'request'
+  | 'requestAnswered'
   | 'mammothHunt'
   | 'smoke'
   | 'abandonedCamp'
