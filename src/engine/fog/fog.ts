@@ -108,6 +108,20 @@ export function updateFog(fog: FogState, viewers: readonly Viewer[]): void {
   }
 }
 
+/** Dévoile des cellules inconnues (« déjà vues ») : un savoir rapporté, pas un regard. */
+export function revealCells(fog: FogState, indices: readonly number[]): void {
+  let rect: Rect | null = null
+  for (const i of indices) {
+    if (fog.cells[i] !== Visibility.Unknown) continue
+    fog.cells[i] = Visibility.Seen
+    fog.known++
+    rect = unionRect(rect, { x: i % fog.width, y: Math.floor(i / fog.width), w: 1, h: 1 })
+  }
+  if (!rect) return
+  fog.version++
+  fog.dirty = unionRect(fog.dirty, rect)
+}
+
 /** Compte les cellules découvertes (pour un brouillard rechargé, une seule fois). */
 export function countKnown(cells: Uint8Array): number {
   let n = 0

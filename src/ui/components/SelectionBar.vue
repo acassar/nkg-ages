@@ -190,6 +190,21 @@ function upgrade() {
         {{ choosingSite ? 'Annuler' : 'Déménager' }}
       </button>
     </template>
+    <template v-for="w in camp.works ?? []" :key="w.id">
+      <span v-if="w.built" class="why" :title="w.description" :data-testid="`work-built-${w.id}`"
+        >✓ {{ w.name }}</span
+      >
+      <button
+        v-else
+        class="ink-button"
+        :data-testid="`work-${w.id}`"
+        :disabled="w.blocked !== null"
+        :title="`${w.description} Coût : ${w.cost}.${w.blocked ? ` ${w.blocked}.` : ''}`"
+        @click="game.buildWork(camp.id, w.id)"
+      >
+        {{ w.name }}
+      </button>
+    </template>
     <button
       v-if="camp.upgrade"
       class="ink-button"

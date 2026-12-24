@@ -8,6 +8,7 @@ import {
   createGame,
   foodCapacity,
   moodOf,
+  personalityOf,
   step,
   type GameState,
 } from '@/engine/game'
@@ -42,7 +43,7 @@ describe('relations', () => {
     const p = g.peoples[0]!
     expect(applyCommand(g, { type: 'gift', people: p.owner })).toEqual({ ok: true })
     expect(home(g).food).toBe(40 - RELATION_RULES.giftFood)
-    expect(p.relation).toBe(RELATION_RULES.giftRelation)
+    expect(p.relation).toBeCloseTo(RELATION_RULES.giftRelation * personalityOf(g, p).gift)
   })
 
   it('on ne traite pas avec un peuple jamais rencontré', () => {

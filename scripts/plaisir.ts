@@ -44,6 +44,7 @@ export const DECISIONS: readonly Command['type'][] = [
   'raiseColonists',
   'relocateVillage',
   'buildCity',
+  'buildWork',
   'payRaid',
   'choose',
 ]
