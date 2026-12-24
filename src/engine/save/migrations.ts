@@ -1,4 +1,3 @@
-import { createEpidemics } from '../epidemics/epidemics'
 import { createUsage } from '../usages/usages'
 /**
  * Conversion des anciennes sauvegardes : une étape par version du format, appliquées à la suite.
@@ -12,6 +11,7 @@ import { ERAS } from '../content/eras'
 import { INVENTION_KINDS, INVENTION_RULES } from '../content/inventions'
 import { allDiscovered, type InventionsState } from '../inventions/inventions'
 import { createLarder } from '../tribe/tribe'
+import { createEpidemics } from '../epidemics/epidemics'
 import type { SaveData } from './format'
 
 /** Version du format écrit par ce jeu. */

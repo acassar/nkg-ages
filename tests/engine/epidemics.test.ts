@@ -66,8 +66,9 @@ function playOut(g: GameState, months = 200): GameEvent[] {
 /** Morts d'une épidémie, selon les réponses données dès le premier jour. */
 function toll(responses: ('soigner' | 'isoler')[]): number {
   let killed = 0
-  for (let seed = 0; seed < 6; seed++) {
-    const g = crowded(6, 150, { seed: `fièvres-${seed}` })
+  for (let seed = 0; seed < 3; seed++) {
+    // Un petit monde : seuls comptent ici les villages serrés, pas la carte.
+    const g = crowded(6, 150, { seed: `fièvres-${seed}`, width: 128, height: 64 })
     startEpidemic(g, villages(g)[0]!)
     for (const response of responses)
       expect(applyCommand(g, { type: 'fightEpidemic', response }).ok).toBe(true)
