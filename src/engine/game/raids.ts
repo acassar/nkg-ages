@@ -18,7 +18,7 @@ import { RIVER_RULES } from '../content/rivers'
 import { PLAYER } from '../territory/territory'
 import { STEPS_PER_MONTH } from '../core/clock'
 import { WORK_EFFECTS, type WorkKind } from '../content/works'
-import { BUILDING_EFFECTS, type BuildingKind } from '../content/buildings'
+import { BUILDING_EFFECTS, BUILDING_PLACES, type BuildingKind } from '../content/buildings'
 import { armsBonus } from '../usages/usages'
 import { RESOURCE_RULES, type ResourceKind } from '../content/resources'
 import { moveAlong } from '../units/units'
@@ -350,7 +350,11 @@ function strike(state: GameState, people: People, party: RaidParty, camp: Camp):
       : {}
   const burned = repelled ? undefined : burnWork(camp, party.aim)
   const sacked = !repelled && (party.aim === 'territoire' || party.aim === 'concorde') && camp.city
-  if (sacked) delete camp.city
+  if (sacked) {
+    delete camp.city
+    // Un village a une place de moins qu'une cité : ce qui ne tient plus est perdu au sac.
+    if (camp.buildings) camp.buildings = camp.buildings.slice(0, BUILDING_PLACES.village)
+  }
   emit(
     state,
     {

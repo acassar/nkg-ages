@@ -107,6 +107,17 @@ describe('voisins qui disputent une victoire', () => {
     expect(g.events).toContainEqual(expect.objectContaining({ type: 'raid', sacked: true }))
   })
 
+  it('une cité mise à sac perd le bâtiment qu’un village ne peut plus tenir', () => {
+    const g = contested()
+    for (const c of cities(g))
+      Object.assign(c, { works: ['temple'], buildings: ['grenier', 'atelier', 'sanctuaire'] })
+    const before = cities(g)
+    launchRaid(g, g.peoples[0]!, 'territoire')
+    overrun(g)
+    const sacked = before.find((c) => !c.city)!
+    expect(sacked.buildings).toEqual(['grenier', 'atelier'])
+  })
+
   it('exigent un tribut : l’accorder achète la paix', () => {
     const g = contested()
     diplomacy(g)
