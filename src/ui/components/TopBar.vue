@@ -235,6 +235,8 @@ const unread = computed(
   top: 10px;
   left: 50%;
   transform: translateX(-50%);
+  /* Ses menus déroulants passent devant les messages, qui sinon couvrent les choix. */
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 18px;
