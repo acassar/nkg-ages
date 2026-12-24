@@ -87,8 +87,11 @@ export const PRACTICE_PACE = {
 export const DISCOVERY_RULES = {
   /** Niveau de pratique en deçà duquel elle n'apprend rien de plus que la rumeur. */
   practiceLevel: 0.15,
-  /** Mois de pratique pleine qui révèlent le savoir (le double à demi-niveau). */
-  practiceMonths: 18,
+  /**
+   * Mois de pratique pleine qui révèlent le savoir (le double à demi-niveau), selon son ère.
+   * Plus courts au Paléolithique : au début il n'y a presque rien d'autre à chercher.
+   */
+  practiceMonths: { paleolithique: 9, neolithique: 18, metaux: 18, antiquite: 18 },
   /** Mois de rumeur avant qu'un savoir à portée apparaisse sans pratique. */
   rumorMonths: 20 * 12,
 } as const

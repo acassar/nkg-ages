@@ -118,9 +118,9 @@ describe('ce que vit le joueur', () => {
     const game = play('plaisir', 6, 'passif')
     expect(game.decisions).toEqual([])
     expect(game.lastEra).toBe('paleolithique')
-    expect(summarizeSlow([game])).toMatchObject({
-      'savoirs révélés en 2 ans': 0,
-      'parties à date hors de leur ère': 0,
-    })
+    const slow = summarizeSlow([game])
+    // Au plus les quatre savoirs du Paléolithique sans prérequis, et non tout l'arbre.
+    expect(slow['savoirs révélés en 2 ans']).toBeLessThanOrEqual(4)
+    expect(slow['parties à date hors de leur ère']).toBe(0)
   }, 60_000)
 })

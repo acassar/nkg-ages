@@ -65,12 +65,12 @@ describe('savoirs secrets : règles', () => {
   it('seule une longue pratique révèle le savoir, qui reste découvert ensuite', () => {
     const inv = createInventions()
     // Deux mois de chasse ne suffisent plus : on ne devine pas la lance aussi vite.
-    for (let m = 0; m < DISCOVERY_RULES.practiceMonths; m++) {
+    for (let m = 0; m < DISCOVERY_RULES.practiceMonths.paleolithique; m++) {
       tickPractice(inv, { chasse: 1 })
       expect(tickDiscoveries(inv)).toEqual([])
     }
     const found: string[] = []
-    let months = DISCOVERY_RULES.practiceMonths
+    let months = DISCOVERY_RULES.practiceMonths.paleolithique
     for (; months < 60 && !found.includes('lance'); months++) {
       tickPractice(inv, { chasse: 1 })
       for (const f of tickDiscoveries(inv)) {
@@ -80,9 +80,9 @@ describe('savoirs secrets : règles', () => {
     }
     expect(found).toContain('lance')
     expect(found).not.toContain('harpon')
-    // Deux à trois ans de chasse soutenue.
-    expect(months).toBeGreaterThanOrEqual(24)
-    expect(months).toBeLessThanOrEqual(36)
+    // Un an et demi à deux ans de chasse soutenue.
+    expect(months).toBeGreaterThanOrEqual(18)
+    expect(months).toBeLessThanOrEqual(24)
     for (let m = 0; m < 120; m++) tickPractice(inv, {})
     expect(isSecret(inv, 'lance')).toBe(false)
     expect(cannotStart(inv, 'lance', STOCK)).toBeNull()

@@ -79,7 +79,8 @@ export type DiscoveryWay = 'pratique' | 'rumeur'
  * la tribu pratique assez (voir `DISCOVERY_RULES`).
  */
 function discoveryPace(state: InventionsState, kind: InventionKind): number {
-  const { practiceLevel: min, practiceMonths, rumorMonths } = DISCOVERY_RULES
+  const { practiceLevel: min, rumorMonths } = DISCOVERY_RULES
+  const practiceMonths = DISCOVERY_RULES.practiceMonths[INVENTION_RULES[kind].era]
   const level = practiceLevel(state, INVENTION_RULES[kind].practice!)
   return level >= min ? Math.max(1, (level * rumorMonths) / practiceMonths) : 1
 }
