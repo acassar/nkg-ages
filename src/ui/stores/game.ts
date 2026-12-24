@@ -311,6 +311,8 @@ export const useGameStore = defineStore('game', () => {
   })
   const buildVillage = (campId?: number) => send({ type: 'buildVillage', campId })
   const buildCity = (campId?: number) => send({ type: 'buildCity', campId })
+  const buildWork = (campId: number, work: 'rempart' | 'aqueduc' | 'temple') =>
+    send({ type: 'buildWork', campId, work })
   const choose = (choice: string) => send({ type: 'choose', choice: choice as ChoiceId })
   /** Ferme le bilan d'ère et relance le temps. */
   const closeReport = async () => {
@@ -417,6 +419,7 @@ export const useGameStore = defineStore('game', () => {
     toggleTree,
     buildVillage,
     buildCity,
+    buildWork,
     choose,
     closeReport,
     gift,

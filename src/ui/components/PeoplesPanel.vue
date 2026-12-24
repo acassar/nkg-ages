@@ -17,6 +17,9 @@ const game = useGameStore()
           <span class="name">{{ p.name }}</span>
           <span class="soft" title="Population, à peu près">≈ {{ p.population }}</span>
         </div>
+        <div class="temper soft" :title="p.temper.hint" data-testid="temper">
+          {{ p.temper.name }}
+        </div>
         <div class="row">
           <span class="mood" :class="{ bad: p.relation < 0, good: p.relation >= 20 }"
             >{{ p.mood }} ({{ p.relation > 0 ? '+' : '' }}{{ p.relation }})</span
@@ -99,6 +102,10 @@ ul {
 .mood.good {
   color: var(--ink);
   font-weight: 600;
+}
+.temper {
+  font-size: 12px;
+  font-style: italic;
 }
 .tension {
   margin: 2px 0 0;

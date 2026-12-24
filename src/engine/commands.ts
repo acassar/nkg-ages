@@ -2,6 +2,7 @@ import type { ChoiceId } from './content/choices'
 import type { InventionKind } from './content/inventions'
 import type { Speed } from './core/clock'
 import type { BuyableKind } from './content/relations'
+import type { WorkKind } from './content/works'
 
 /**
  * Commandes : la seule façon d'agir sur une partie.
@@ -30,9 +31,9 @@ export type Command =
        */
       replace?: boolean
     }
-  /** Répond à l'événement à choix en attente. */
   /** Ferme le bilan d'ère : il ne reviendra pas. */
   | { type: 'closeReport' }
+  /** Répond à l'événement à choix en attente. */
   | { type: 'choose'; choice: ChoiceId }
   /** Retire une invention de la file (et celles qui en dépendaient). */
   | { type: 'unqueue'; invention: InventionKind }
@@ -61,6 +62,8 @@ export type Command =
    * ses terres, marche comme une bande et se réinstalle seul à l'arrivée.
    */
   | { type: 'relocateVillage'; campId: number; x: number; y: number }
+  /** Bâtit un ouvrage dans ce village (remparts) ou cette cité (aqueduc, temple). */
+  | { type: 'buildWork'; campId: number; work: WorkKind }
   /** Fait d'un village une cité (le plus ancien, si aucun n'est donné). */
   | { type: 'buildCity'; campId?: number }
 

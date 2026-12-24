@@ -348,6 +348,18 @@
         {
           "title": "Lire la carte : fiche « Pourquoi ? », infobulles étendues, liste des campements",
           "status": "done"
+        },
+        {
+          "title": "Antiquité : voile, brique, fer, alphabet, lois, mathématiques, astronomie, aqueduc",
+          "status": "done"
+        },
+        {
+          "title": "Ouvrages (remparts, grand temple, aqueduc), entassement et fièvres",
+          "status": "done"
+        },
+        {
+          "title": "Peuples voisins à caractères",
+          "status": "done"
         }
       ]
     },
@@ -379,6 +391,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "Antiquité remplie : huit savoirs qui ouvrent une action ou changent la carte, trois ouvrages à bâtir, les grandes villes freinent les naissances et les voisins ont chacun leur caractère"
+    },
     {
       "date": "2026-12-24",
       "text": "Peuples voisins : ils progressent avec leur époque (récoltes, naissances, villages) et restent des rivaux à l’Antiquité"

@@ -37,6 +37,14 @@ export type InventionKind =
   | 'ecriture'
   | 'monnaie'
   | 'routes'
+  | 'voile'
+  | 'brique'
+  | 'fer'
+  | 'alphabet'
+  | 'lois'
+  | 'mathematiques'
+  | 'astronomie'
+  | 'aqueduc'
 
 /** Branches de l'arbre des savoirs : les grandes familles de gestes de la tribu. */
 export type BranchId = 'feu' | 'chasse' | 'eau' | 'terre' | 'savoir'
@@ -428,6 +436,119 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     practice: 'villages',
     requires: ['ecriture'],
   },
+  // Antiquité : chaque savoir ouvre une action ou change la carte.
+  voile: {
+    name: 'Voile',
+    era: 'antiquite',
+    branch: 'eau',
+    description:
+      'Des navires à voile : les marins rapportent le dessin de toutes les côtes du monde, et la mer nourrit davantage le rivage.',
+    stat: 'Pêche en mer',
+    unit: '%',
+    range: { e: { mean: 10, spread: 0 }, s: { mean: 60, spread: 0 } },
+    work: 900,
+    cost: { silex: 30 },
+    practice: 'peche',
+    requires: ['pirogue', 'ecriture'],
+  },
+  brique: {
+    name: 'Brique cuite',
+    era: 'antiquite',
+    branch: 'feu',
+    description:
+      'Des briques sorties du four : les villages peuvent élever des remparts, et les greniers gardent mieux.',
+    stat: 'Greniers',
+    unit: 'mois',
+    range: { e: { mean: 1, spread: 0 }, s: { mean: 3, spread: 0 } },
+    work: 700,
+    cost: { silex: 40 },
+    practice: 'villages',
+    requires: ['poterie', 'ecriture'],
+  },
+  fer: {
+    name: 'Métallurgie du fer',
+    era: 'antiquite',
+    branch: 'feu',
+    description:
+      'Haches et socs de fer : la forêt et la jungle se défrichent et se cultivent comme la plaine.',
+    stat: 'Rendement',
+    unit: '%',
+    range: { e: { mean: 10, spread: 0 }, s: { mean: 35, spread: 0 } },
+    work: 1400,
+    cost: { cuivre: 20, silex: 60 },
+    practice: 'metal',
+    requires: ['bronze', 'brique'],
+  },
+  alphabet: {
+    name: 'Alphabet',
+    era: 'antiquite',
+    branch: 'savoir',
+    description:
+      'Une trentaine de signes que chacun peut apprendre : toute découverte suivante se tire avec un dé de plus.',
+    stat: 'Savoir',
+    unit: '%',
+    range: { e: { mean: 10, spread: 0 }, s: { mean: 40, spread: 0 } },
+    work: 900,
+    cost: {},
+    practice: 'villages',
+    requires: ['ecriture'],
+  },
+  lois: {
+    name: 'Lois',
+    era: 'antiquite',
+    branch: 'savoir',
+    description:
+      'Des règles gravées pour tous : les greniers des villages et des cités se secourent, aussi loin qu’ils soient.',
+    stat: 'Pertes de famine',
+    unit: '%',
+    range: { e: { mean: -10, spread: 0 }, s: { mean: -40, spread: 0 } },
+    work: 1200,
+    cost: { silex: 40 },
+    practice: 'villages',
+    requires: ['alphabet'],
+  },
+  mathematiques: {
+    name: 'Mathématiques',
+    era: 'antiquite',
+    branch: 'savoir',
+    description:
+      'Compter et arpenter : les champs sont mieux bornés, et les cités peuvent élever un grand temple.',
+    stat: 'Champs',
+    unit: '%',
+    range: { e: { mean: 5, spread: 0 }, s: { mean: 30, spread: 0 } },
+    work: 1100,
+    cost: { cuivre: 6 },
+    practice: 'villages',
+    requires: ['ecriture'],
+  },
+  astronomie: {
+    name: 'Astronomie',
+    era: 'antiquite',
+    branch: 'savoir',
+    description:
+      'Les astres donnent les saisons et les caps : les merveilles du monde apparaissent sur la carte, et les mauvaises années surprennent moins.',
+    stat: 'Mauvaises années',
+    unit: '%',
+    range: { e: { mean: -10, spread: 0 }, s: { mean: -40, spread: 0 } },
+    work: 1500,
+    cost: { cuivre: 8 },
+    practice: 'villages',
+    requires: ['mathematiques', 'calendrier'],
+  },
+  aqueduc: {
+    name: 'Aqueduc',
+    era: 'antiquite',
+    branch: 'eau',
+    description:
+      'L’eau pure portée sur des arches : les cités peuvent bâtir un aqueduc et grandir sans s’étouffer.',
+    stat: 'Place en cité',
+    unit: '%',
+    range: { e: { mean: 0, spread: 0 }, s: { mean: 60, spread: 0 } },
+    work: 1600,
+    cost: { silex: 80, cuivre: 8 },
+    practice: 'fleuve',
+    requires: ['irrigation', 'brique', 'mathematiques'],
+  },
   routes: {
     name: 'Routes',
     era: 'metaux',
@@ -480,6 +601,14 @@ export const INVENTION_EFFECTS = {
     /** Fertilité d'une terre sèche (désert) que l'eau du fleuve atteint. */
     dryFertility: 0.5,
   },
+  fer: {
+    /** Fertilité de la forêt et de la jungle défrichées à la hache de fer (celle de la plaine). */
+    clearedFertility: 1,
+  },
+  alphabet: {
+    /** Dés en plus au tirage de rang des savoirs suivants. */
+    dice: 1,
+  },
   araire: {
     /** Fertilité des collines labourées (celle de la plaine). */
     hillFertility: 1,
@@ -487,9 +616,15 @@ export const INVENTION_EFFECTS = {
 } as const
 
 export const INVENTION_WORK = {
-  /** Points de travail par mois : une base, plus un par tant de personnes. */
+  /**
+   * Points de travail par mois : une base, plus un par tant de personnes. Au-delà de
+   * `crowd` habitants, les têtes de plus comptent moins : sans cela, une tribu de 2 000
+   * finissait l'arbre en quelques mois.
+   */
   base: 1,
   peoplePerPoint: 10,
+  crowd: 300,
+  crowdPeoplePerPoint: 40,
   /** Chaque nouvel essai (perfectionner) coûte ce facteur de plus (travail et matériaux). */
   retryFactor: 1.5,
   /** Recherches qu'on peut mettre en file derrière celle en cours. */

@@ -99,6 +99,8 @@ export interface TribeBonus {
   growth?: number
   /** Pertes de famine en moins (0,3 = -30 %). */
   famineShield?: number
+  /** Part de la natalité que laisse l'entassement (1 : à l'aise). */
+  crowding?: number
   /** Efficacité des cueilleurs (1 : au mieux ; une bande trop grande cueille moins). */
   efficiency?: number
 }
@@ -151,6 +153,7 @@ export function tickTribe(
       tribe.population *
       rules.growthPerMonth *
       (1 + (bonus.growth ?? 0)) *
+      (bonus.crowding ?? 1) *
       growthFactor(tribe.food, eaten, rules)
     if (tribe.growth >= 1) {
       const born = Math.floor(tribe.growth)

@@ -10,7 +10,7 @@ import { goalReached, scoreOf, type Tally } from './score/score'
 import { createClock, isSpeed, dateOfTick, STEPS_PER_MONTH, type ClockState } from './core/clock'
 import { createRng, type Rng } from './core/random'
 import { unionRect, type Rect } from './core/geometry'
-import { createFog, updateFog, Visibility, type FogState } from './fog/fog'
+import { createFog, revealCells, updateFog, Visibility, type FogState } from './fog/fog'
 import { climateAmplitude, seasonalYield, seasonStarting, spoilage } from './climate/seasons'
 import { SEASON_RULES } from './content/seasons'
 import { TRIBE_RULES } from './content/tribe'
@@ -48,6 +48,10 @@ import {
 } from './bands/bands'
 import { bandSight, herdsSeenBy, safePrey } from './bands/sight'
 import { PEOPLE_NAMES, PEOPLE_RULES } from './content/peoples'
+import { PERSONALITIES, type Personality } from './content/personalities'
+import { WORK_EFFECTS, WORK_RULES, type WorkKind } from './content/works'
+import { personalityKind } from './peoples/personality'
+import { comfortOf, crowdingFactor, feverFactor } from './works/crowding'
 import { peopleStage } from './tribe/peopleStage'
 import { BUYABLE_KINDS, MOODS, RELATION_RULES, type BuyableKind } from './content/relations'
 import { CITY_RULES } from './content/cities'
@@ -263,6 +267,8 @@ export interface Camp extends Partial<Mover> {
    * remplissent. Deux campements proches la mettent en commun (BAND_RULES.shareDistance).
    */
   larder?: Larder
+  /** Ouvrages bâtis (remparts, aqueduc, temple). */
+  works?: WorkKind[]
   /** Chasseurs qu'il a envoyés le dernier mois (la bande les répartit seule). */
   hunters?: number
   /** Tick de sa dernière grande chasse : il lui faut se refaire avant de repartir. */
@@ -1130,6 +1136,46 @@ export function cannotBuildCity(state: GameState, campId?: number): string | nul
   return null
 }
 
+/** Pourquoi on ne peut pas bâtir cet ouvrage dans ce village, ou null. */
+export function cannotBuildWork(state: GameState, campId: number, work: WorkKind): string | null {
+  const rules = WORK_RULES[work]
+  if (!rules) return 'Ouvrage inconnu'
+  const camp = state.camps.find((c) => c.id === campId && c.owner === PLAYER)
+  if (!camp?.village) return 'Aucun village choisi'
+  if (!state.inventions.ranks[rules.requires])
+    return `Il faut d'abord : ${INVENTION_RULES[rules.requires].name}`
+  if (camp.works?.includes(work)) return 'Déjà bâti'
+  if (rules.cityOnly && !camp.city) return 'Il faut une cité'
+  for (const [kind, need] of Object.entries(rules.cost) as [ResourceKind, number][])
+    if ((state.tribe.materials[kind] ?? 0) < need)
+      return `Il faut ${need} ${RESOURCE_RULES[kind].name.toLowerCase()}`
+  return null
+}
+
+/** Nombre d'ouvrages de ce genre dans la tribu. */
+export function workCount(state: GameState, work: WorkKind): number {
+  return state.camps.filter((c) => c.owner === PLAYER && c.works?.includes(work)).length
+}
+
+/** Habitants que ce campement loge sans freiner les naissances (aqueduc compris). */
+export function campComfort(state: GameState, camp: Camp): number {
+  return comfortOf(camp, inventionMean(state.inventions, 'aqueduc') / 100)
+}
+
+/** Part de la natalité que laisse l'entassement d'un village ou d'une cité (bandes : 1). */
+export function campCrowding(state: GameState, camp: Camp): number {
+  if (!camp.village) return 1
+  return crowdingFactor(camp.members ?? 0, campComfort(state, camp)) * epidemicFactor(state)
+}
+
+/**
+ * Part de la natalité que laissent les fièvres d'un monde peuplé (1 : aucune). Chaque
+ * aqueduc repousse le seuil.
+ */
+export function epidemicFactor(state: GameState): number {
+  return feverFactor(state.tribe.population, workCount(state, 'aqueduc'))
+}
+
 /** Le village à changer en cité : celui demandé, ou le plus ancien qui ne l'est pas. */
 function citySite(state: GameState, campId?: number): Camp | undefined {
   return state.camps.find(
@@ -1309,7 +1355,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       larderOf(richestCamp(state)!).food -= RELATION_RULES.giftFood
       people.tribe.food += RELATION_RULES.giftFood
       people.lastDeal = state.clock.tick
-      shiftRelation(people, RELATION_RULES.giftRelation)
+      shiftRelation(people, RELATION_RULES.giftRelation * personalityOf(state, people).gift)
       return { ok: true }
     }
     case 'trade': {
@@ -1317,7 +1363,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       const reason = cannotTrade(state, people)
       if (reason || !people) return { ok: false, reason: reason ?? 'Peuple inconnu' }
       state.tribe.materials.silex = (state.tribe.materials.silex ?? 0) - RELATION_RULES.tradeSilex
-      const food = tradeFood(state)
+      const food = tradeFood(state, people)
       people.tribe.food -= food
       larderOf(roomiestCamp(state)!).food += food
       people.lastDeal = state.clock.tick
@@ -1403,6 +1449,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       village.convoy = village.city ? 'city' : 'village'
       village.village = false
       village.city = false
+      delete village.works
       village.roaming = false
       refreshBands(state)
       return { ok: true }
@@ -1414,6 +1461,16 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       larderOf(site).food -= CITY_RULES.foodCost
       state.tribe.materials.cuivre = (state.tribe.materials.cuivre ?? 0) - CITY_RULES.copperCost
       site.city = true
+      return { ok: true }
+    }
+    case 'buildWork': {
+      const reason = cannotBuildWork(state, command.campId, command.work)
+      if (reason) return { ok: false, reason }
+      const site = state.camps.find((c) => c.id === command.campId)!
+      const { materials } = state.tribe
+      for (const [kind, need] of Object.entries(WORK_RULES[command.work].cost))
+        materials[kind as ResourceKind] = (materials[kind as ResourceKind] ?? 0) - need
+      site.works = [...(site.works ?? []), command.work]
       return { ok: true }
     }
     default: {
@@ -1595,7 +1652,8 @@ function month(state: GameState): void {
       state.inventions.entered[rules.era] ??= state.clock.tick
       emit(state, { type: 'eraReached', era: rules.era })
     }
-    if (invented.kind === 'irrigation' || invented.kind === 'araire') refreshFertility(state)
+    if (['irrigation', 'araire', 'fer'].includes(invented.kind)) refreshFertility(state)
+    if (state.inventions.attempts[invented.kind] === 1) chart(state, invented.kind)
   }
   // La suite de la file prend le relais, dès ce mois-ci (ou attend ses matériaux).
   startQueued(state.inventions, state.tribe.materials)
@@ -1607,6 +1665,41 @@ function month(state: GameState): void {
   takeChallenges(state)
   judge(state)
 }
+
+/**
+ * Certains savoirs dévoilent la carte : la voile rapporte le dessin de toutes les côtes,
+ * l'astronomie situe les merveilles.
+ */
+function chart(state: GameState, kind: InventionKind): void {
+  const { width, height } = state.world
+  const cells: number[] = []
+  if (kind === 'voile') {
+    for (let i = 0; i < state.shore.length; i++) {
+      if (!state.shore[i]) continue
+      const x = i % width
+      const y = Math.floor(i / width)
+      // La côte et la mer qui la borde.
+      for (const [dx, dy] of CHART_AROUND)
+        if (x + dx >= 0 && x + dx < width && y + dy >= 0 && y + dy < height)
+          cells.push((y + dy) * width + x + dx)
+    }
+  } else if (kind === 'astronomie') {
+    for (const w of state.wonders)
+      for (let y = Math.max(0, w.y - 4); y <= Math.min(height - 1, w.y + 4); y++)
+        for (let x = Math.max(0, w.x - 4); x <= Math.min(width - 1, w.x + 4); x++)
+          if (Math.hypot(x - w.x, y - w.y) <= 4) cells.push(y * width + x)
+  }
+  revealCells(state.fog, cells)
+}
+
+/** Une cellule et ses quatre voisines. */
+const CHART_AROUND = [
+  [0, 0],
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const
 
 /** Met le brouillard à jour ; le terrain découvert peut couper un chemin prévu. */
 function see(state: GameState): void {
@@ -1691,9 +1784,13 @@ function harvest(state: GameState): void {
   const gather =
     (basket ? Math.max(0, rollStat(basket, state.rng)) / 100 : 0) +
     inventionMean(inv, 'bronze') / 100 +
+    inventionMean(inv, 'fer') / 100 +
     perk(state, 'gather')
   const growth = growthBonus(state)
-  const famineShield = Math.min(0.9, -inventionMean(inv, 'peaux') / 100 + perk(state, 'shield'))
+  const famineShield = Math.min(
+    0.9,
+    -(inventionMean(inv, 'peaux') + inventionMean(inv, 'lois')) / 100 + perk(state, 'shield'),
+  )
   const climate = climateFactor(state)
   // Les campements proches partagent leurs vivres avant le repas.
   poolLarders(state)
@@ -1717,6 +1814,7 @@ function harvest(state: GameState): void {
       storageMonths: storageBonus(state, camp),
       growth,
       famineShield,
+      crowding: campCrowding(state, camp),
       efficiency: campEfficiency(camp),
     }
     // Les moissons rentrent avant le repas du mois ; la réserve les borne comme le reste.
@@ -1806,7 +1904,12 @@ export function yearAt(state: GameState, x: number, y: number): number {
 export function playerYearAt(state: GameState, x: number, y: number): number {
   const year = yearAt(state, x, y)
   if (year >= 1) return year
-  const shield = Math.min(1, -inventionMean(state.inventions, 'calendrier') / 100)
+  const shield = Math.min(
+    1,
+    -(
+      inventionMean(state.inventions, 'calendrier') + inventionMean(state.inventions, 'astronomie')
+    ) / 100,
+  )
   return 1 - (1 - year) * (1 - shield)
 }
 
@@ -1833,7 +1936,8 @@ export function seaFoodOf(state: GameState, cells: readonly number[]): number {
   if (!boat) return 0
   let shore = 0
   for (const i of cells) shore += state.shore[i]!
-  return shore * INVENTION_EFFECTS.pirogue.seaFoodPerShoreCell * (1 + boat.mean / 100)
+  const sail = inventionMean(state.inventions, 'voile')
+  return shore * INVENTION_EFFECTS.pirogue.seaFoodPerShoreCell * (1 + (boat.mean + sail) / 100)
 }
 
 /** Fertilité des champs selon l'irrigation : à recalculer quand elle est faite ou améliorée. */
@@ -1843,6 +1947,7 @@ export function refreshFertility(state: GameState): void {
     RICHNESS_RULES,
     inventionMean(state.inventions, 'irrigation'),
     state.inventions.ranks.araire !== undefined,
+    state.inventions.ranks.fer !== undefined,
   )
 }
 
@@ -1973,6 +2078,7 @@ export function birthOutlook(state: GameState, camp: Camp): BirthOutlook {
     members *
     TRIBE_RULES.growthPerMonth *
     (1 + growthBonus(state)) *
+    campCrowding(state, camp) *
     growthFactor(larder.food, eaten)
   const nextIn =
     blocked === null && rate > 0 ? Math.max(1, Math.ceil((1 - larder.growth) / rate)) : null
@@ -2037,12 +2143,12 @@ export function cannotGift(state: GameState, people: People | undefined): string
 /** Pourquoi le joueur ne peut pas échanger avec ce peuple, ou null. */
 export function cannotTrade(state: GameState, people: People | undefined): string | null {
   if (!people || !people.met || people.tribe.population <= 0) return 'Peuple inconnu'
-  if (people.relation < RELATION_RULES.tradeMinRelation)
+  if (people.relation < RELATION_RULES.tradeMinRelation + personalityOf(state, people).tradeMin)
     return 'Ils ne vous font pas assez confiance'
   if (dealTooSoon(state, people)) return 'Un seul présent ou échange par mois'
   if ((state.tribe.materials.silex ?? 0) < RELATION_RULES.tradeSilex)
     return `Il faut ${RELATION_RULES.tradeSilex} silex`
-  const food = tradeFood(state)
+  const food = tradeFood(state, people)
   const keep =
     people.tribe.population * TRIBE_RULES.rationPerPerson * RELATION_RULES.tradeReserveMonths
   if (people.tribe.food - food < keep) return 'Leurs réserves sont trop maigres'
@@ -2059,8 +2165,14 @@ export function tradeRate(state: GameState): number {
 }
 
 /** Rations reçues pour un échange de silex : plus avec la monnaie. */
-export function tradeFood(state: GameState): number {
-  return Math.round(RELATION_RULES.tradeFood * tradeRate(state))
+export function tradeFood(state: GameState, people?: People): number {
+  const temper = people ? personalityOf(state, people).trade : 1
+  return Math.round(RELATION_RULES.tradeFood * tradeRate(state) * temper)
+}
+
+/** Le caractère d'un peuple voisin. */
+export function personalityOf(state: GameState, people: People): Personality {
+  return PERSONALITIES[personalityKind(state.world.seed, people.owner)]
 }
 
 /** Rations à payer pour un achat de cuivre ou d'étain : moins avec une meilleure monnaie. */
@@ -2077,7 +2189,7 @@ export function cannotBuy(
   if (!state.inventions.ranks.monnaie) return 'Il faut la monnaie'
   if (!BUYABLE_KINDS.includes(kind)) return 'Ils n’en vendent pas'
   if (!people || !people.met || people.tribe.population <= 0) return 'Peuple inconnu'
-  if (people.relation < RELATION_RULES.tradeMinRelation)
+  if (people.relation < RELATION_RULES.tradeMinRelation + personalityOf(state, people).tradeMin)
     return 'Ils ne vous font pas assez confiance'
   if (dealTooSoon(state, people)) return 'Un seul présent ou échange par mois'
   const richest = richestCamp(state)
@@ -2124,7 +2236,8 @@ export function planRaid(state: GameState, people: People): void {
     state.clock.tick - people.lastRaid < RAID_RULES.cooldownMonths
   )
     return
-  const chance = raidChance(people.relation, RELATION_RULES.raidBelow)
+  const chance =
+    raidChance(people.relation, RELATION_RULES.raidBelow) * personalityOf(state, people).raid
   if (chance > 0 && state.peopleRng.next() < chance) launchRaid(state, people)
 }
 
@@ -2229,7 +2342,7 @@ export function campDefense(state: GameState, camp: Camp): number {
   let defense = 0
   for (const c of state.camps)
     if (c.owner === PLAYER && Math.hypot(c.x - camp.x, c.y - camp.y) <= RAID_RULES.helpDistance)
-      defense += defenseOf(c)
+      defense += defenseOf(c) * (c.works?.includes('rempart') ? WORK_EFFECTS.rempartDefense : 1)
   return armedDefense(state.inventions, defense)
 }
 
@@ -2357,7 +2470,10 @@ function livePeople(state: GameState, people: People, forage: number): void {
       ? Math.max(0, people.relation - drift)
       : Math.min(0, people.relation + drift)
   // Avant la rencontre, les campements voisins s'ignorent : pas de rancune accumulée.
-  if (people.met) shiftRelation(people, -RELATION_RULES.tensionPerMonth * closeCamps(state, owner))
+  if (people.met) {
+    const rancour = RELATION_RULES.tensionPerMonth * personalityOf(state, people).tension
+    shiftRelation(people, -rancour * closeCamps(state, owner))
+  }
   planRaid(state, people)
   const camps = state.camps.filter((c) => c.owner === owner)
   const bands = camps.filter((c) => !c.village)
@@ -2918,8 +3034,13 @@ export function inventionDice(
   )
   const practice = practiceFull(state.inventions, kind)
   const perfect = state.inventions.ranks[kind] !== undefined
+  // L'alphabet fait lire les essais des anciens : un dé de plus pour tout le reste.
+  const letters =
+    kind !== 'alphabet' && state.inventions.ranks.alphabet !== undefined
+      ? INVENTION_EFFECTS.alphabet.dice
+      : 0
   return {
-    dice: 1 + Number(material) + Number(practice) + Number(perfect),
+    dice: 1 + Number(material) + Number(practice) + Number(perfect) + letters,
     material,
     practice,
     perfect,
@@ -2958,6 +3079,7 @@ function storageBonus(state: GameState, camp: Camp): number {
   return (
     inventionMean(state.inventions, 'fumage') +
     inventionMean(state.inventions, 'poterie') +
+    inventionMean(state.inventions, 'brique') +
     perk(state, 'storage') +
     // Un village en route emporte ses greniers.
     (camp.village || camp.convoy ? VILLAGE_RULES.storageMonths : 0) +
@@ -2982,8 +3104,10 @@ function wonderEffect(state: GameState, effect: 'work' | 'growth' | 'storageMont
 /** Travail d'invention en plus (0,2 = +20 %) : écriture et scribes des cités. */
 export function inventionBoost(state: GameState): number {
   return (
-    inventionMean(state.inventions, 'ecriture') / 100 +
+    (inventionMean(state.inventions, 'ecriture') + inventionMean(state.inventions, 'alphabet')) /
+      100 +
     cityCount(state) * CITY_RULES.workBonus +
+    workCount(state, 'temple') * WORK_EFFECTS.templeWork +
     wonderEffect(state, 'work') +
     perk(state, 'research')
   )
@@ -3021,6 +3145,8 @@ function fieldsOf(state: GameState, month: number, self: number = PLAYER): Map<C
   const skill = self === PLAYER ? inventionMean(state.inventions, 'agriculture') / 100 : 0
   const tools = self === PLAYER ? inventionMean(state.inventions, 'bronze') / 100 : 0
   const plough = self === PLAYER ? inventionMean(state.inventions, 'araire') / 100 : 0
+  const iron = self === PLAYER ? inventionMean(state.inventions, 'fer') / 100 : 0
+  const survey = self === PLAYER ? inventionMean(state.inventions, 'mathematiques') / 100 : 0
   const gifts = self === PLAYER ? perk(state, 'crops') : 0
   for (const v of villages) {
     let fertility = 0
@@ -3040,6 +3166,8 @@ function fieldsOf(state: GameState, month: number, self: number = PLAYER): Map<C
         (1 + skill) *
         (1 + tools) *
         (1 + plough) *
+        (1 + iron) *
+        (1 + survey) *
         (1 + gifts),
     )
   }
@@ -3121,6 +3249,10 @@ export function shareDistance(state: GameState): number {
 export function poolLarders(state: GameState): void {
   const camps = state.camps.filter((c) => c.owner === PLAYER)
   const reach = shareDistance(state)
+  // Avec les lois, villages et cités se secourent où qu'ils soient.
+  const lawful = state.inventions.ranks.lois !== undefined
+  const near = (a: Camp, b: Camp) =>
+    (lawful && a.village && b.village) || Math.hypot(a.x - b.x, a.y - b.y) < reach
   const seen = new Set<Camp>()
   for (const start of camps) {
     if (seen.has(start)) continue
@@ -3128,7 +3260,7 @@ export function poolLarders(state: GameState): void {
     const group = [start]
     for (let k = 0; k < group.length; k++)
       for (const c of camps)
-        if (!seen.has(c) && Math.hypot(c.x - group[k]!.x, c.y - group[k]!.y) < reach) {
+        if (!seen.has(c) && near(c, group[k]!)) {
           seen.add(c)
           group.push(c)
         }
@@ -3347,7 +3479,12 @@ function territoryOf(state: GameState): number {
 /** Score courant ; après une victoire, il garde le bonus gagné ce jour-là. */
 export function currentScore(state: GameState): number {
   const won = state.outcome?.type === 'victory' ? state.outcome.tick / 12 : null
-  return scoreOf(tallyOf(state), won) + wonderScore(state) + milestoneScore(state)
+  return (
+    scoreOf(tallyOf(state), won) +
+    wonderScore(state) +
+    milestoneScore(state) +
+    workCount(state, 'temple') * WORK_EFFECTS.templeScore
+  )
 }
 
 /** Points des objectifs d'ère (hors le premier, payé par la victoire) et des défis. */

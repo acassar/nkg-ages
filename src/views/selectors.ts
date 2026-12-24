@@ -33,6 +33,10 @@ import {
   RICHNESS_RULES,
   YEAR_RULES,
   cannotBuildCity,
+  cannotBuildWork,
+  campCrowding,
+  epidemicFactor,
+  personalityOf,
   maxCities,
   cityCount,
   inventionBoost,
@@ -132,6 +136,8 @@ import {
   EMBLEMS,
   PEOPLE_COLORS,
 } from '@/engine'
+import { WORK_KINDS, WORK_RULES } from '@/engine/content/works'
+import type { ResourceKind } from '@/engine/content/resources'
 import { alertsOf, idleReason } from './alerts'
 import { campTitle } from './names'
 import { cuesOf } from './sounds'
@@ -257,6 +263,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         city: c.city === true,
         people: state.peoples.find((p) => p.owner === c.owner)?.name ?? null,
         upgrade: upgradeOf(state, c),
+        works: worksOf(state, c),
         // En mode spectateur, on voit aussi combien vivent dans les camps des voisins.
         members: c.owner === PLAYER || state.options.spectator ? (c.members ?? 0) : null,
         band: bandView(state, c),
@@ -348,11 +355,15 @@ export function buildGameView(state: GameState, full = false): GameView {
         id: p.owner,
         name: p.name,
         population: Math.max(10, Math.round(p.tribe.population / 10) * 10),
+        temper: {
+          name: personalityOf(state, p).name,
+          hint: personalityOf(state, p).hint,
+        },
         relation: Math.round(p.relation),
         mood: moodOf(p.relation),
         giftCost: `${RELATION_RULES.giftFood} rations`,
         giftBlocked: cannotGift(state, p),
-        trade: `${RELATION_RULES.tradeSilex} silex → ${tradeFood(state)} rations`,
+        trade: `${RELATION_RULES.tradeSilex} silex → ${tradeFood(state, p)} rations`,
         tradeBlocked: cannotTrade(state, p),
         // Avec la monnaie seulement : on achète les métaux qu'on ne tient pas.
         buys: state.inventions.ranks.monnaie
@@ -805,7 +816,7 @@ function whyView(state: GameState, camp: Camp): WhyView | null {
     reserveMonths: tenth(outlook.reserveMonths),
     emptyIn: balance < 0 ? Math.floor(larder.food / -balance) : null,
     factors: list.filter((f) => f.percent !== 0),
-    births: birthsText(outlook),
+    births: birthsText(outlook) + crowdingText(state, camp),
   }
 }
 
@@ -817,6 +828,35 @@ function birthsText({ blocked, nextIn }: BirthOutlook): string {
   if (blocked === 'fond') return 'Aucune naissance : la réserve a fondu le mois dernier.'
   if (nextIn === null) return 'Aucune naissance en vue.'
   return `Prochaine naissance dans environ ${nextIn} mois ; une réserve pleine les rapproche.`
+}
+
+/** Ce que l'entassement ôte aux naissances, et comment y répondre ; vide si l'on est à l'aise. */
+function crowdingText(state: GameState, camp: Camp): string {
+  const factor = campCrowding(state, camp)
+  if (factor >= 1) return ''
+  const fever = epidemicFactor(state)
+  const crowded = factor < fever
+  const way = camp.city || !crowded ? 'un aqueduc y remédie' : 'une cité ou des colons y remédient'
+  const why = crowded ? 'On s’entasse' : 'Les fièvres courent dans un pays si peuplé'
+  return ` ${why} : ${Math.round((1 - factor) * 100)} % de naissances en moins (${way}).`
+}
+
+/** Les ouvrages de ce village : ceux que les savoirs permettent, bâtis ou non. */
+function worksOf(state: GameState, camp: Camp): CampView['works'] {
+  if (camp.owner !== PLAYER || !camp.village) return null
+  return WORK_KINDS.filter((k) => state.inventions.ranks[WORK_RULES[k].requires]).map((id) => {
+    const rules = WORK_RULES[id]
+    return {
+      id,
+      name: rules.name,
+      description: rules.description,
+      cost: Object.entries(rules.cost)
+        .map(([k, n]) => `${n} ${RESOURCE_RULES[k as ResourceKind].name.toLowerCase()}`)
+        .join(' et '),
+      built: camp.works?.includes(id) === true,
+      blocked: cannotBuildWork(state, camp.id, id),
+    }
+  })
 }
 
 /** La grande chasse que ce campement peut tenter : ses chances et ses risques. */

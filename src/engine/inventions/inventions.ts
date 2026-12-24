@@ -309,7 +309,12 @@ export function startInvention(
 /** Points de travail produits en un mois par la tribu. */
 export function workPerMonth(population: number): number {
   if (population <= 0) return 0
-  return INVENTION_WORK.base + population / INVENTION_WORK.peoplePerPoint
+  const { base, peoplePerPoint, crowd, crowdPeoplePerPoint } = INVENTION_WORK
+  return (
+    base +
+    Math.min(population, crowd) / peoplePerPoint +
+    Math.max(0, population - crowd) / crowdPeoplePerPoint
+  )
 }
 
 /**

@@ -9,9 +9,15 @@ export function climatePhase(year: number): ClimatePhase {
 
 /** Force des actes du climat dans une partie : toujours la même pour la même graine. */
 export function climateStrength(seed: string): number {
-  const { min, max } = CLIMATE_ACTS.strength
-  return createRng(`actes:${seed}`).range(min, max)
+  // Lue pour chaque campement à chaque mois : gardée de côté, elle ne dépend que de la graine.
+  if (last?.seed !== seed) {
+    const { min, max } = CLIMATE_ACTS.strength
+    last = { seed, value: createRng(`actes:${seed}`).range(min, max) }
+  }
+  return last.value
 }
+
+let last: { seed: string; value: number } | null = null
 
 /** Multiplicateur de cueillette et de moisson à cette année (1 : le climat du début). */
 export function climateYield(year: number, strength: number): number {

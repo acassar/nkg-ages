@@ -77,7 +77,7 @@ const relocationTitle = computed(() => {
   if (!r) return ''
   return (
     r.blocked ??
-    `Déménager (${r.cost}) : le village lève le camp, abandonne ses terres et ne récolte plus jusqu’à sa réinstallation, à ${r.reach} cases au plus et à ${r.spacing} cases de tout autre village. Il se réinstalle seul à l’arrivée.`
+    `Déménager (${r.cost}) : le village lève le camp, abandonne ses terres et ses ouvrages, et ne récolte plus jusqu’à sa réinstallation, à ${r.reach} cases au plus et à ${r.spacing} cases de tout autre village. Il se réinstalle seul à l’arrivée.`
   )
 })
 
@@ -188,6 +188,21 @@ function upgrade() {
         @click="game.startRelocation(choosingSite ? null : camp.id)"
       >
         {{ choosingSite ? 'Annuler' : 'Déménager' }}
+      </button>
+    </template>
+    <template v-for="w in camp.works ?? []" :key="w.id">
+      <span v-if="w.built" class="why" :title="w.description" :data-testid="`work-built-${w.id}`"
+        >✓ {{ w.name }}</span
+      >
+      <button
+        v-else
+        class="ink-button"
+        :data-testid="`work-${w.id}`"
+        :disabled="w.blocked !== null"
+        :title="`${w.description} Coût : ${w.cost}.${w.blocked ? ` ${w.blocked}.` : ''}`"
+        @click="game.buildWork(camp.id, w.id)"
+      >
+        {{ w.name }}
       </button>
     </template>
     <button
