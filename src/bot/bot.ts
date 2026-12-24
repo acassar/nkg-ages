@@ -22,6 +22,7 @@ import {
   bandsOf,
   cannotGift,
   cannotPayRaid,
+  TRIBUTE_KINDS,
   campDefense,
   repelOdds,
   type Camp,
@@ -241,7 +242,9 @@ function raids(state: GameState, send: Send): void {
   for (const party of [...state.raids]) {
     const camp = state.camps.find((c) => c.id === party.campId)
     if (!camp || repelOdds(campDefense(state, camp), party.size) >= BOT_RULES.fightOdds) continue
-    if (cannotPayRaid(state, party) === null) send(state, { type: 'payRaid', raidId: party.id })
+    // Les matériaux d'abord (ils s'entassent), les vivres ensuite.
+    const kind = [...TRIBUTE_KINDS].reverse().find((k) => cannotPayRaid(state, party, k) === null)
+    if (kind) send(state, { type: 'payRaid', raidId: party.id, with: kind })
     else if (!camp.village && !camp.target) flee(state, camp, party, send)
   }
 }

@@ -1,3 +1,4 @@
+import type { TributeKind } from '@/engine'
 /**
  * Modèles de vue : ce que l'interface et le rendu reçoivent.
  * Données simples et sérialisables, sans référence au moteur.
@@ -206,7 +207,8 @@ export interface RaidView {
   defense: 'faible' | 'incertaine' | 'solide'
   /** La cible est une bande : elle peut fuir. */
   canFlee: boolean
-  tribute: { cost: string; blocked: string | null }
+  /** Les façons de payer : des vivres, et les matériaux que la tribu détient. */
+  tributes: { kind: TributeKind; cost: string; blocked: string | null }[]
 }
 
 export interface GameView {

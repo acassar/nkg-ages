@@ -55,7 +55,7 @@ import { comfortOf, crowdingFactor, feverFactor } from './works/crowding'
 import { peopleStage } from './tribe/peopleStage'
 import { BUYABLE_KINDS, MOODS, RELATION_RULES, type BuyableKind } from './content/relations'
 import { CITY_RULES } from './content/cities'
-import { RAID_RULES } from './content/raids'
+import { RAID_RULES, TRIBUTE_KINDS, type TributeKind } from './content/raids'
 import { armedDefense, assault, defenseOf, raidChance, raidSize, tributeFor } from './raids/raids'
 import { ACHIEVEMENTS } from './content/achievements'
 import { unlockAchievements, type AchievementFacts } from './achievements/achievements'
@@ -348,7 +348,7 @@ export type GameEvent =
       repelled?: boolean
     }
   /** Un tribut a renvoyé les pillards chez eux. */
-  | { type: 'raidPaid'; name: string; food: number }
+  | { type: 'raidPaid'; name: string; amount: number; with: TributeKind }
   /** Les pillards abandonnent la poursuite. */
   | { type: 'raidEscaped'; name: string }
   /** Un peuple déjà rencontré a disparu. */
@@ -1384,17 +1384,23 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     }
     case 'payRaid': {
       const party = state.raids.find((r) => r.id === command.raidId)
-      const reason = cannotPayRaid(state, party)
+      const kind = command.with ?? 'vivres'
+      const reason = cannotPayRaid(state, party, kind)
       const people = party && state.peoples.find((p) => p.owner === party.owner)
       if (reason || !party || !people)
         return { ok: false, reason: reason ?? 'Aucun pillard à payer' }
-      const food = tributeFor(party.size)
-      larderOf(richestCamp(state)!).food -= food
-      people.tribe.food += food
+      const amount = tributeFor(party.size, kind)
+      if (kind === 'vivres') {
+        larderOf(richestCamp(state)!).food -= amount
+        people.tribe.food += amount
+      } else {
+        state.tribe.materials[kind] = (state.tribe.materials[kind] ?? 0) - amount
+        people.tribe.materials[kind] = (people.tribe.materials[kind] ?? 0) + amount
+      }
       people.lastRaid = state.clock.tick
       shiftRelation(people, RAID_RULES.tributeRelation)
       dropRaid(state, party)
-      emit(state, { type: 'raidPaid', name: people.name, food }, party)
+      emit(state, { type: 'raidPaid', name: people.name, amount, with: kind }, party)
       return { ok: true }
     }
     case 'buildVillage': {
@@ -2347,9 +2353,19 @@ export function campDefense(state: GameState, camp: Camp): number {
 }
 
 /** Pourquoi on ne peut pas payer ces pillards, ou null. */
-export function cannotPayRaid(state: GameState, party: RaidParty | undefined): string | null {
+export function cannotPayRaid(
+  state: GameState,
+  party: RaidParty | undefined,
+  kind: TributeKind = 'vivres',
+): string | null {
   if (!party) return 'Aucun pillard à payer'
-  const cost = tributeFor(party.size)
+  // Une commande venue d'ailleurs pourrait nommer n'importe quoi : le tribut serait gratuit.
+  if (!TRIBUTE_KINDS.includes(kind)) return 'Ils n’en veulent pas'
+  const cost = tributeFor(party.size, kind)
+  if (kind !== 'vivres')
+    return (state.tribe.materials[kind] ?? 0) < cost
+      ? `Il faut ${cost} ${RESOURCE_RULES[kind].name.toLowerCase()} en réserve`
+      : null
   const richest = richestCamp(state)
   if (!richest || larderOf(richest).food < cost) return `Il faut ${cost} rations dans une réserve`
   return null
