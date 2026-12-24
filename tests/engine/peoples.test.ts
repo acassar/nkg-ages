@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { PEOPLE_RULES } from '@/engine/content/peoples'
+import { PEOPLE_RULES, peopleStage } from '@/engine/content/peoples'
 import { Visibility } from '@/engine/fog/fog'
 import { bandsOf, bandsOwnedBy, createGame, step, type GameState } from '@/engine/game'
 import { BAND_RULES } from '@/engine/content/bands'
@@ -175,7 +175,9 @@ describe('peuples voisins', () => {
       for (const p of g.peoples) {
         const camps = g.camps.filter((c) => c.owner === p.owner)
         expect(camps.filter((c) => !c.village).length).toBeLessThanOrEqual(PEOPLE_RULES.maxBands)
-        expect(camps.filter((c) => c.village).length).toBeLessThanOrEqual(PEOPLE_RULES.maxVillages)
+        expect(camps.filter((c) => c.village).length).toBeLessThanOrEqual(
+          peopleStage(g.clock.tick).maxVillages,
+        )
       }
     }
     expect(checked).toBeGreaterThan(0)
