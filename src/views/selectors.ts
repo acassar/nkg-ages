@@ -18,6 +18,15 @@ import {
   inventionMean,
   MAMMOTH_HUNT,
   cannotPayRaid,
+  cannotSendMission,
+  missionHint,
+  missionOf,
+  missionsOpen,
+  MISSIONS,
+  MISSION_KINDS,
+  MISSION_RULES,
+  STEPS_PER_MONTH,
+  type MissionParty,
   cannotFightEpidemic,
   careCost,
   EPIDEMIC_RULES,
@@ -204,6 +213,8 @@ import {
   type TribeView,
   type WorldSnapshot,
   type RaidView,
+  type MissionView,
+  type CampMissionsView,
   type EpidemicView,
 } from './types'
 
@@ -301,6 +312,7 @@ export function buildGameView(state: GameState, full = false): GameView {
     historyGap,
     season: seasonView(state, month),
     raids: raidViews(state),
+    missions: missionViews(state),
     epidemic: epidemicView(state),
     camps: state.camps
       .filter((c) => c.owner === PLAYER || known(state, c.x, c.y))
@@ -326,6 +338,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         colonists: colonistsOf(state, c),
         relocation: relocationOf(state, c),
         mammoth: mammothView(state, c),
+        missions: campMissions(state, c),
         larder: larderView(state, c),
         idle: idleReason(state, c)?.text ?? null,
         why: whyView(state, c),
@@ -694,6 +707,7 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'epidemicStarted':
     case 'hunterKilled':
     case 'bandGaveUp':
+    case 'missionLost':
     case 'defeat':
       return 'danger'
     case 'mammothHunt':
@@ -709,6 +723,7 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'oriented':
       return 'savoir'
     case 'postured':
+    case 'missionReturned':
       return 'tribu'
     case 'alliance':
     case 'request':
@@ -850,9 +865,81 @@ function raidViews(state: GameState): RaidView[] {
   })
 }
 
+/** Mois avant qu'un groupe n'atteigne son but, ou son campement. */
+function missionEta(state: GameState, party: MissionParty): number {
+  const to = party.target ?? party
+  const distance = Math.hypot(to.x - party.x, to.y - party.y)
+  return Math.max(1, Math.ceil(distance / (MISSION_RULES.speed * STEPS_PER_MONTH)))
+}
+
+function missionLabel(state: GameState, party: MissionParty): string {
+  const months = missionEta(state, party)
+  return `${MISSIONS[party.kind].name} : ${party.returning ? 'retour' : 'arrivée'} dans environ ${months} mois`
+}
+
+function missionViews(state: GameState): MissionView[] {
+  return state.missions.map((m) => ({
+    id: m.id,
+    campId: m.campId,
+    kind: m.kind,
+    x: m.x,
+    y: m.y,
+    target: { ...(m.target ?? m.goal) },
+    size: m.size,
+    returning: m.returning,
+    label: missionLabel(state, m),
+  }))
+}
+
+function campMissions(state: GameState, camp: Camp): CampMissionsView | null {
+  if (camp.owner !== PLAYER || !missionsOpen(state)) return null
+  const party = missionOf(state, camp.id)
+  return {
+    options: MISSION_KINDS.map((kind) => ({
+      kind,
+      name: MISSIONS[kind].name,
+      hint: missionHint(kind),
+      blocked: cannotSendMission(state, camp, kind),
+    })),
+    active: party
+      ? { id: party.id, label: missionLabel(state, party), recallable: !party.returning }
+      : null,
+  }
+}
+
+function missionNotice(
+  event: Extract<GameEvent, { type: 'missionReturned' | 'missionLost' }>,
+): string {
+  const name = MISSIONS[event.mission].name.toLowerCase()
+  const home = campIn(event.camp) ?? 'votre campement'
+  if (event.type === 'missionLost') return `Mission « ${name} » : personne n’est revenu à ${home}.`
+  const goods = Object.entries(event.goods ?? {}).map(
+    ([kind, n]) => `${n} ${RESOURCE_RULES[kind as ResourceKind].name.toLowerCase()}`,
+  )
+  const brought = [
+    event.food > 0 ? `${event.food} rations` : null,
+    ...goods,
+    event.seen
+      ? `des nouvelles de ${event.seen.deposits} gisement${event.seen.deposits > 1 ? 's' : ''} et ${event.seen.herds} troupeau${event.seen.herds > 1 ? 'x' : ''}`
+      : null,
+  ].filter((t) => t !== null)
+  const result = event.name
+    ? `le ${event.name} a reçu le présent`
+    : brought.length
+      ? brought.join(', ')
+      : event.recalled
+        ? 'rappelé les mains vides'
+        : 'les mains vides'
+  const dead = event.killed > 0 ? ` En route, ${deadText(event.killed)}.` : ''
+  return `Le groupe de la mission « ${name} » rentre à ${home} : ${result}.${dead}`
+}
+
 /** Rédige un événement du moteur pour le joueur. */
 function noticeOf(state: GameState, event: GameEvent): string {
   switch (event.type) {
+    case 'missionReturned':
+    case 'missionLost':
+      return missionNotice(event)
     case 'mammothHunt':
       return mammothNotice(event)
     case 'smoke':
@@ -910,7 +997,7 @@ function noticeOf(state: GameState, event: GameEvent): string {
       const stat = statAt(rules.range, event.rank)
       const kept = event.kept ? ` (le rang ${event.kept} obtenu avant est gardé)` : ''
       const property = propertyText(propertyOf(state.world.seed, event.invention, event.rank))
-      return `Invention : ${rules.name} de rang ${event.rank}, ${rules.stat.toLowerCase()} ${formatStat(stat, rules.unit)}${kept}.${property ? ` ${property}.` : ''}`
+      return `Invention : ${rules.name} de rang ${event.rank}, ${rules.stat.toLowerCase()} ${formatStat(stat, rules.unit)}${kept}.${property ? ` ${property}.` : ''}${event.invention === MISSION_RULES.requires ? ' Des groupes peuvent désormais partir en mission : choisissez un campement.' : ''}`
     }
     case 'rare':
       return rareNotice(event)

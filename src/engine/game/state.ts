@@ -13,6 +13,7 @@ import type { EraId } from '../content/eras'
 import type { EventKind } from '../content/events'
 import type { ChoiceId } from '../content/choices'
 import type { ResourceKind } from '../content/resources'
+import type { MissionKind } from '../content/missions'
 import type { TributeKind } from '../content/raids'
 import type { EpidemicsState } from '../epidemics/epidemics'
 import type { ClimatePhase } from '../content/climateActs'
@@ -118,6 +119,32 @@ export interface PeopleRequest {
   since: number
 }
 
+/** Un groupe détaché d'un campement, en route pour une mission (voir content/missions). */
+export interface MissionParty extends Mover {
+  id: number
+  /** Campement d'où il vient : ses gens en font toujours partie. */
+  campId: number
+  kind: MissionKind
+  size: number
+  /** Le point visé. */
+  goal: Point
+  /** Il a fait ce qu'on lui demandait (ou on l'a rappelé) : il rentre. */
+  returning: boolean
+  since: number
+  /** Peuple à qui porter le présent. */
+  people?: number
+  /** Gisement à exploiter. */
+  deposit?: number
+  /** Ce qu'il rapporte (ou porte encore). */
+  food: number
+  goods?: Partial<Record<ResourceKind, number>>
+  /** Gisements et troupeaux vus autour du but. */
+  seen?: { deposits: number; herds: number }
+  /** Gens perdus en route. */
+  killed: number
+  recalled?: true
+}
+
 /** Une troupe de pillards en marche contre un campement du joueur. */
 export interface RaidParty extends Mover {
   id: number
@@ -173,6 +200,8 @@ export interface Camp extends Partial<Mover> {
   hunters?: number
   /** Tick de sa dernière grande chasse : il lui faut se refaire avant de repartir. */
   mammothAt?: number
+  /** Gens partis en mission : comptés ici, mais ni à la cueillette, ni à la chasse, ni au camp. */
+  away?: number
 }
 
 /** La tribu du joueur : ses gens (répartis entre ses campements) et ses matériaux. */
@@ -284,6 +313,22 @@ export type GameEvent =
   | { type: 'challenge'; id: string; name: string }
   /** Une bande ne trouve plus de chemin connu vers sa destination : elle s'arrête. */
   | { type: 'bandGaveUp'; campId: number }
+  /** Un groupe rentre de mission, avec ce qu'il rapporte. */
+  | {
+      type: 'missionReturned'
+      mission: MissionKind
+      campId: number
+      camp?: CampRef
+      food: number
+      goods?: Partial<Record<ResourceKind, number>>
+      seen?: { deposits: number; herds: number }
+      /** Peuple qui a reçu le présent. */
+      name?: string
+      killed: number
+      recalled?: true
+    }
+  /** Aucun du groupe n'est revenu. */
+  | { type: 'missionLost'; mission: MissionKind; campId: number; camp?: CampRef; killed: number }
   /** Un village (ou une cité) déménagé s'est réinstallé sur son nouveau site. */
   | { type: 'relocated'; campId: number; city: boolean; camp?: CampRef }
   /** La tribu choisit la voie de son ère. */
@@ -368,6 +413,8 @@ export interface GameState {
   camps: Camp[]
   /** Pillards en marche contre le joueur. */
   raids: RaidParty[]
+  /** Groupes du joueur en mission. */
+  missions: MissionParty[]
   epidemics: EpidemicsState
   fog: FogState
   territory: TerritoryState

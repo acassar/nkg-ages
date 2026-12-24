@@ -60,6 +60,7 @@ export {
 export type { PracticeKind } from './content/practice'
 export { SKIP_RULES } from './content/skip'
 export { CAMP_RULES } from './content/camps'
+export { MISSIONS, MISSION_KINDS, MISSION_RULES, type MissionKind } from './content/missions'
 export { BAND_RULES } from './content/bands'
 export { ANIMAL_KINDS, ANIMAL_RULES, HUNT_RULES } from './content/fauna'
 export type { AnimalKind } from './content/fauna'
@@ -176,8 +177,15 @@ export {
   orientationBonus,
   mammothSeenBy,
   smokeOf,
+  missionsOpen,
+  missionOf,
+  missionHint,
+  missionMonths,
+  cannotSendMission,
+  atCamp,
 } from './game'
 export type {
+  MissionParty,
   GameState,
   SkipStop,
   CampRef,

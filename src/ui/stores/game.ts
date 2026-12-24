@@ -7,6 +7,7 @@ import {
   type Command,
   type GameClient,
   type GameView,
+  type MissionKindView,
   type JournalEntryView,
   type InventionKind,
   type NewGameOptions,
@@ -70,6 +71,8 @@ export const useGameStore = defineStore('game', () => {
   const selectedCamp = ref<number | null>(null)
   /** Village qui attend son nouveau site (clic droit sur la carte), ou null. */
   const relocating = ref<number | null>(null)
+  /** Mission choisie, qui attend son point sur la carte (clic droit), ou null. */
+  const aiming = ref<{ campId: number; kind: MissionKindView } | null>(null)
   /** Fiche « Pourquoi ? » du campement choisi ouverte (affichage seulement). */
   const whyOpen = ref(false)
   const toggleWhy = (open = !whyOpen.value) => (whyOpen.value = open)
@@ -403,11 +406,22 @@ export const useGameStore = defineStore('game', () => {
   function selectCamp(id: number | null) {
     selectedCamp.value = id
     if (id !== relocating.value) relocating.value = null
+    if (id !== aiming.value?.campId) aiming.value = null
   }
+
+  /** La mission choisie attend son point (ou n'attend plus, avec null). */
+  function aimMission(kind: MissionKindView | null) {
+    const campId = selectedCamp.value
+    aiming.value = kind && campId !== null ? { campId, kind } : null
+    if (kind) relocating.value = null
+  }
+
+  const recallMission = (id: number) => send({ type: 'recallMission', id })
 
   /** Le village choisi attend son nouveau site (ou n'attend plus, avec false). */
   function startRelocation(campId: number | null) {
     relocating.value = campId
+    if (campId !== null) aiming.value = null
   }
 
   /**
@@ -415,6 +429,19 @@ export const useGameStore = defineStore('game', () => {
    * c'est ce point qu'on lui donne (le moteur dit s'il convient).
    */
   async function moveSelectedTo(x: number, y: number) {
+    const mission = aiming.value
+    if (mission && mission.campId === selectedCamp.value) {
+      const result = await send({
+        type: 'sendMission',
+        campId: mission.campId,
+        mission: mission.kind,
+        x,
+        y,
+      })
+      // Un point refusé (trop loin, pas de gisement) : on peut viser ailleurs.
+      if (result) aiming.value = null
+      return result
+    }
     const id = relocating.value
     if (id !== null && id === selectedCamp.value) {
       relocating.value = null
@@ -436,6 +463,7 @@ export const useGameStore = defineStore('game', () => {
     view.value = null
     selectedCamp.value = null
     relocating.value = null
+    aiming.value = null
     whyOpen.value = false
     treeOpen.value = false
     journalOpen.value = false
@@ -458,6 +486,9 @@ export const useGameStore = defineStore('game', () => {
     selectedCamp,
     relocating,
     startRelocation,
+    aiming,
+    aimMission,
+    recallMission,
     whyOpen,
     toggleWhy,
     treeOpen,

@@ -6,6 +6,7 @@ import type {
   HerdView,
   IdentityView,
   SignView,
+  MissionView,
   RaidView,
   WonderView,
   WorldSnapshot,
@@ -27,6 +28,8 @@ export interface OverlayState {
   selectedCamp?: number | null
   /** Village qui attend son nouveau site : sa portée et les sites trop proches sont tracés. */
   relocating?: number | null
+  /** Groupes en mission. */
+  missions?: readonly MissionView[]
 }
 
 /**

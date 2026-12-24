@@ -26,6 +26,7 @@ import { harvest } from './harvest'
 import { pastureOf, tendHerds } from './hunting'
 import { marchBands } from './march'
 import { countWinter, judge, reward, takeChallenges } from './milestones'
+import { marchMissions, tickMissions } from './missions'
 import { marchPeoples, roam } from './movement'
 import { emit } from './news'
 import { livePeople, settlePeople } from './peoples'
@@ -71,6 +72,7 @@ function skipStopOf(state: GameState, lastNews: number, marching: Camp[]): SkipS
 function playStep(state: GameState): void {
   const pace = 1 + inventionMean(state.inventions, 'portage') / 100 + perk(state, 'speed')
   if (marchBands(state, pace)) refreshBands(state)
+  marchMissions(state, pace)
   marchPeoples(state)
   marchRaids(state)
   // Un assaut a pu emporter la tribu : le temps s'arrête là.
@@ -97,6 +99,8 @@ function month(state: GameState): void {
   turnClimate(state)
   // Chaque campement vit de ses gens : ils doivent compter toute la population.
   syncMembers(state)
+  // Les groupes en route risquent leurs gens ; les camps savent qui leur manque.
+  tickMissions(state)
   // Le joueur et les peuples poussent chacun avec leur aléa : tant qu'ils ne se touchent pas,
   // la présence des voisins ne change rien au territoire du joueur. Seuls les villages du
   // joueur étendent ses terres : une bande n'a que sa zone, qui la suit.

@@ -199,6 +199,7 @@ export class OverlayPainter {
     }
 
     this.paintLabels(paper)
+    this.paintMissions(camera, state)
     this.paintRaids(camera, state, red)
   }
 
@@ -307,6 +308,49 @@ export class OverlayPainter {
       ctx.textBaseline = 'middle'
       ctx.fillStyle = paper
       ctx.fillText(String(raid.size), p.x, p.y + 0.5)
+    }
+  }
+
+  /**
+   * Groupes en mission : une pastille de papier cerclée d'encre, leur nombre, et un trait en
+   * pointillés vers leur but (ou vers leur campement au retour).
+   */
+  private paintMissions(camera: Camera, state: OverlayState): void {
+    const { ctx } = this
+    const ink = cssColor(INK)
+    const paper = cssColor(PAPER)
+    for (const party of state.missions ?? []) {
+      const p = worldToScreen(camera, party.x, party.y)
+      const t = worldToScreen(camera, party.target.x, party.target.y)
+      ctx.beginPath()
+      ctx.moveTo(p.x, p.y)
+      ctx.lineTo(t.x, t.y)
+      ctx.setLineDash([2, 5])
+      ctx.lineWidth = 1.8
+      ctx.strokeStyle = ink
+      ctx.stroke()
+      ctx.setLineDash([])
+      // Le but, tant qu'ils n'y sont pas : une petite croix.
+      if (!party.returning) {
+        ctx.beginPath()
+        ctx.moveTo(t.x - 4, t.y - 4)
+        ctx.lineTo(t.x + 4, t.y + 4)
+        ctx.moveTo(t.x + 4, t.y - 4)
+        ctx.lineTo(t.x - 4, t.y + 4)
+        ctx.stroke()
+      }
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, 8, 0, Math.PI * 2)
+      ctx.fillStyle = paper
+      ctx.fill()
+      ctx.lineWidth = 1.8
+      ctx.strokeStyle = ink
+      ctx.stroke()
+      ctx.font = 'bold 10px Georgia, serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillStyle = ink
+      ctx.fillText(String(party.size), p.x, p.y + 0.5)
     }
   }
 

@@ -205,6 +205,39 @@ function upgrade() {
         {{ w.name }}
       </button>
     </template>
+    <template v-if="camp.missions">
+      <template v-if="camp.missions.active">
+        <span class="why" data-testid="mission-active">{{ camp.missions.active.label }}</span>
+        <button
+          v-if="camp.missions.active.recallable"
+          class="ink-button"
+          data-testid="mission-recall"
+          title="Le groupe rentre sans finir sa mission"
+          @click="game.recallMission(camp.missions.active.id)"
+        >
+          Rappeler
+        </button>
+      </template>
+      <template v-else>
+        <span v-if="game.aiming" class="why alarm" data-testid="mission-hint"
+          >Clic droit : le point visé · Échap : annuler</span
+        >
+        <span v-else class="why">Mission :</span>
+        <button
+          v-for="m in camp.missions.options"
+          :key="m.kind"
+          class="ink-button"
+          :data-testid="`mission-${m.kind}`"
+          :class="{ on: game.aiming?.kind === m.kind }"
+          :aria-pressed="game.aiming?.kind === m.kind"
+          :disabled="m.blocked !== null"
+          :title="m.blocked ? `${m.hint} ${m.blocked}.` : m.hint"
+          @click="game.aimMission(game.aiming?.kind === m.kind ? null : m.kind)"
+        >
+          {{ m.name }}
+        </button>
+      </template>
+    </template>
     <button
       v-if="camp.upgrade"
       class="ink-button"

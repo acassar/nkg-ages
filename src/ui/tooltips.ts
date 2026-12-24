@@ -5,6 +5,7 @@ import {
   type CampView,
   type GameView,
   type HerdView,
+  type MissionView,
   type RaidView,
 } from '@/views/types'
 import type { WorldSnapshot } from '@/client'
@@ -59,6 +60,10 @@ export function describeHerd(herd: HerdView): string {
 
 export function describeRaid(raid: RaidView): string {
   return `Pillards du ${raid.people} · ${raid.size} guerriers\nassaut dans ${raid.months} mois`
+}
+
+export function describeMission(party: MissionView): string {
+  return `Groupe de ${party.size}\n${party.label}`
 }
 
 /** Ce que le joueur connaît d'une grille de la carte, tenu à jour depuis les vues. */
@@ -133,6 +138,8 @@ export function describeThingAt(
 ): string | null {
   const raid = view.raids.find((r) => near(camera, r, x, y, CAMP_RADIUS))
   if (raid) return describeRaid(raid)
+  const party = view.missions.find((m) => near(camera, m, x, y, CAMP_RADIUS))
+  if (party) return describeMission(party)
   const cluster = clusterCamps(view.camps, camera).find(({ camp }) =>
     near(camera, camp, x, y, camp.city ? CITY_RADIUS : CAMP_RADIUS),
   )

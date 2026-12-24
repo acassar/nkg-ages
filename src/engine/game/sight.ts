@@ -6,6 +6,7 @@ import { PLAYER } from '../territory/territory'
 import { ALLY_RULES } from '../content/relations'
 import { directionTo, smokeSpot, type Point } from '../signs/signs'
 import { SIGN_RULES } from '../content/signs'
+import { MISSION_RULES } from '../content/missions'
 import { bandsOf } from './camps'
 import { replanBand } from './movement'
 import { campOf, emit } from './news'
@@ -25,9 +26,17 @@ export function see(state: GameState): void {
 export function viewersOf(state: GameState) {
   const sight = bandSight(state.inventions)
   const allies = new Set(state.peoples.filter((p) => p.ally).map((p) => p.owner))
-  return state.camps
+  const viewers = state.camps
     .filter((c) => c.owner === PLAYER || allies.has(c.owner))
     .map((c) => ({ x: c.x, y: c.y, sight: c.owner === PLAYER ? sight : ALLY_RULES.sight }))
+  // Les groupes en mission voient aussi ; les éclaireurs, plus loin.
+  for (const party of state.missions)
+    viewers.push({
+      x: party.x,
+      y: party.y,
+      sight: sight + (party.kind === 'reconnaitre' ? MISSION_RULES.scoutSight : 0),
+    })
+  return viewers
 }
 
 /**

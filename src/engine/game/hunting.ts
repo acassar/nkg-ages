@@ -12,7 +12,7 @@ import { PLAYER } from '../territory/territory'
 import { Visibility } from '../fog/fog'
 import type { CommandResult } from '../commands'
 import { perk } from './bonuses'
-import { larderOf, loseMember, syncMembers } from './camps'
+import { atCamp, larderOf, loseMember, syncMembers } from './camps'
 import { campCapacity } from './larders'
 import { emit } from './news'
 import type { Camp, CommandOf, GameState } from './state'
@@ -49,7 +49,7 @@ export function hunt(state: GameState, camp: Camp, available: number, bonus: Tri
   const { world, rng, faunaRng } = state
   const larder = larderOf(camp)
   camp.hunters = 0
-  const members = camp.members ?? 0
+  const members = atCamp(camp)
   const stocked = larder.food >= campCapacity(state, camp)
   if (stocked && camp.village) return 0
   // Les troupeaux ne bougent pas pendant la chasse : on ne les cherche qu'une fois.
@@ -113,7 +113,7 @@ export function cannotHuntMammoth(state: GameState, camp: Camp | undefined): str
   if (!camp || camp.owner !== PLAYER) return 'Aucun campement choisi'
   if (camp.convoy) return 'Pas en plein déménagement'
   if (!mammothSeenBy(state, camp)) return 'Aucun mammouth en vue'
-  if (mammothHunters(camp.members ?? 0) < MAMMOTH_HUNT.minHunters)
+  if (mammothHunters(atCamp(camp)) < MAMMOTH_HUNT.minHunters)
     return `Il faut au moins ${MAMMOTH_HUNT.minHunters} chasseurs (${MAMMOTH_HUNT.minHunters * 2} personnes)`
   const rest = (camp.mammothAt ?? -Infinity) + MAMMOTH_HUNT.restMonths - state.clock.tick
   if (rest > 0) return `Les chasseurs se refont (encore ${rest} mois)`
@@ -127,7 +127,7 @@ export function cannotHuntMammoth(state: GameState, camp: Camp | undefined): str
 function huntMammoth(state: GameState, camp: Camp): void {
   const { world, rng, faunaRng, inventions } = state
   const prey = mammothSeenBy(state, camp)!
-  const hunters = mammothHunters(camp.members ?? 0)
+  const hunters = mammothHunters(atCamp(camp))
   const spear = inventionStat(inventions, 'lance') ?? INVENTION_WORK.bareDamage
   const bow = inventionStat(inventions, 'arc')
   const power = hunterPower(inventions, rollStat(spear, rng), bow ? rollStat(bow, rng) : 0)

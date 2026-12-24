@@ -199,6 +199,9 @@ function updateRival(state: GameState): void {
     delete rival.ally
     emit(state, { type: 'alliance', name: rival.name, broken: true })
   }
+  // La dispute déjà annoncée change de main (l'ancien rival a disparu) : on le redit.
+  if (path && (state.paths[path] ?? 0) > CONTEST_RULES.afterMonths)
+    emit(state, { type: 'pathContested', path, rival: rival.name })
 }
 
 /** Le mois où une voie atteint un an, on dit qui va la disputer. */

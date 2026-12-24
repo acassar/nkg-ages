@@ -15,6 +15,10 @@ export function cueOf(event: GameEvent): SoundCue | null {
     // Un savoir secret se révèle : une bonne surprise, plus légère qu'une invention achevée.
     case 'discovered':
       return 'aubaine'
+    case 'missionReturned':
+      return 'succes'
+    case 'missionLost':
+      return 'danger'
     case 'mammothHunt':
       return event.success ? 'aubaine' : 'danger'
     case 'smoke':

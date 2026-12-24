@@ -6,6 +6,7 @@ import type {
   Camp,
   Dilemma,
   GameState,
+  MissionParty,
   NewGameOptions,
   Outcome,
   People,
@@ -61,6 +62,8 @@ export interface SaveData {
   camps: Camp[]
   /** Pillards en marche (absents des sauvegardes d'avant les raids visibles). */
   raids?: RaidParty[]
+  /** Groupes en mission (depuis la version 15). */
+  missions?: MissionParty[]
   /** Épidémie en cours (absente des sauvegardes d'avant la version 11). */
   epidemics?: EpidemicsState
   /** Avant les réserves par bande, la tribu tenait aussi les vivres de tous (`food`…). */

@@ -2,6 +2,7 @@
 import type { Command, CommandResult } from '../commands'
 import { choose } from './dilemmas'
 import { huntMammothCommand } from './hunting'
+import { recallMission, sendMission } from './missions'
 import { moveCamp, setRoaming, splitBand } from './march'
 import { closeReport } from './milestones'
 import { closeEnding } from './victory'
@@ -48,6 +49,10 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return unqueue(state, command)
     case 'moveCamp':
       return moveCamp(state, command)
+    case 'sendMission':
+      return sendMission(state, command)
+    case 'recallMission':
+      return recallMission(state, command)
     case 'huntMammoth':
       return huntMammothCommand(state, command)
     case 'splitBand':
