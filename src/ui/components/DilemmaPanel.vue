@@ -61,7 +61,7 @@ watch(
 <style scoped>
 .dilemma {
   position: absolute;
-  bottom: 112px;
+  bottom: var(--bas, 112px);
   left: 50%;
   transform: translateX(-50%);
   width: min(460px, calc(100% - 32px));

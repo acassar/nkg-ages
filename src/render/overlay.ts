@@ -1,6 +1,7 @@
 import { worldToScreen, type Camera } from './camera'
 import type { OverlayState } from './MapRenderer'
 import { iconOf } from './icons'
+import { placeLabels, type Box, type LabelRequest } from './labels'
 import {
   cssColor,
   FALLBACK_RESOURCE_COLOR,
@@ -21,10 +22,24 @@ const DEPOSIT_MIN_ZOOM = 2.5
 /** En deçà de ce zoom, seul le campement choisi porte son nom : les noms se chevaucheraient. */
 const NAME_MIN_ZOOM = 3
 
+const NAME_FONT = 'italic 12px Georgia, serif'
+
+/** Priorités des écritures quand la place manque : la plus haute s'écrit. */
+const PRIORITY = { city: 6, village: 5, wonder: 4, count: 3, band: 2, herd: 1, sign: 0 }
+
+interface Label extends LabelRequest {
+  text: string
+  font: string
+  color: string
+}
+
 /** Pions et campements, dessinés à l'encre sur un calque 2D au-dessus du terrain. */
 export class OverlayPainter {
   private readonly ctx: CanvasRenderingContext2D
   private pixelRatio = 1
+  /** Écritures et pions de l'image en cours : placés ensemble, à la fin. */
+  private labels: Label[] = []
+  private obstacles: Box[] = []
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d')
@@ -42,6 +57,8 @@ export class OverlayPainter {
     const { ctx } = this
     ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0)
     ctx.clearRect(0, 0, camera.viewWidth, camera.viewHeight)
+    this.labels = []
+    this.obstacles = []
     // L'encre du joueur (historiquement rouge).
     const red = cssColor(playerInk(state.identity?.color))
     const paper = cssColor(PAPER)
@@ -84,36 +101,51 @@ export class OverlayPainter {
         ctx.lineTo(p.x - s, p.y + s * 0.7)
       }
       ctx.closePath()
+      this.obstacles.push(
+        camp.city
+          ? { x: p.x - 14, y: p.y - 15, w: 28, h: 26 }
+          : camp.village
+            ? { x: p.x - 10, y: p.y - 11, w: 20, h: 19 }
+            : { x: p.x - 9, y: p.y - 9, w: 18, h: 15 },
+      )
       ctx.fillStyle = paper
       ctx.fill()
       ctx.lineWidth = 1.6
       ctx.strokeStyle = camp.mine ? red : rival
       ctx.stroke()
+      const chosen = camp.id === state.selectedCamp
       if (camp.members !== null) {
         // Les gens de la bande ou du village, sous la tente.
-        ctx.font = 'bold 10px Georgia, serif'
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'top'
-        ctx.lineWidth = 3
-        ctx.strokeStyle = paper
         const y = p.y + (camp.village ? (camp.city ? 13 : 10) : 8)
-        ctx.strokeText(String(camp.members), p.x, y)
-        ctx.fillStyle = red
-        ctx.fillText(String(camp.members), p.x, y)
+        this.label(String(camp.members), 'bold 10px Georgia, serif', red, {
+          priority: PRIORITY.count,
+          force: chosen,
+          at: [{ x: p.x, y }],
+          height: 10,
+        })
       }
       if (camp.mine) {
         const top = p.y - (camp.city ? 16 : camp.village ? 11 : 9)
-        if (state.identity) this.paintEmblem(state.identity.emblem, p.x, top - 8, red, paper)
-        if (camp.name && (camera.zoom >= NAME_MIN_ZOOM || camp.id === state.selectedCamp)) {
-          ctx.font = 'italic 12px Georgia, serif'
-          ctx.textAlign = 'center'
-          ctx.textBaseline = 'top'
-          ctx.lineWidth = 3
-          ctx.strokeStyle = paper
-          const y = p.y + (camp.city ? 25 : camp.village ? 22 : 20)
-          ctx.strokeText(camp.name, p.x, y)
-          ctx.fillStyle = cssColor(INK)
-          ctx.fillText(camp.name, p.x, y)
+        if (state.identity) {
+          this.paintEmblem(state.identity.emblem, p.x, top - 8, red, paper)
+          this.obstacles.push({ x: p.x - 7, y: top - 15, w: 14, h: 14 })
+        }
+        if (camp.name && (camera.zoom >= NAME_MIN_ZOOM || chosen)) {
+          const below = p.y + (camp.city ? 25 : camp.village ? 22 : 20)
+          const half = this.textWidth(camp.name, NAME_FONT) / 2
+          const side = (camp.city ? 14 : 10) + 4 + half
+          this.label(camp.name, NAME_FONT, cssColor(INK), {
+            priority: camp.city ? PRIORITY.city : camp.village ? PRIORITY.village : PRIORITY.band,
+            force: chosen,
+            // Sous le pion, sinon au-dessus de l'emblème, à droite ou à gauche.
+            at: [
+              { x: p.x, y: below },
+              { x: p.x, y: top - 30 },
+              { x: p.x + side, y: p.y - 6 },
+              { x: p.x - side, y: p.y - 6 },
+            ],
+            height: 13,
+          })
         }
       }
       // Un campement qui attend un ordre porte un point d'exclamation.
@@ -134,7 +166,54 @@ export class OverlayPainter {
         this.paintRoute(camera, p, camp.band.target, camp.band.path)
     }
 
+    this.paintLabels(paper)
     this.paintRaids(camera, state, red)
+  }
+
+  private textWidth(text: string, font: string): number {
+    this.ctx.font = font
+    // Hors navigateur (tests), pas de mesure : une estimation suffit.
+    return this.ctx.measureText?.(text)?.width ?? text.length * 6
+  }
+
+  /** Demande une écriture ; `at` donne le milieu haut de chaque emplacement possible. */
+  private label(
+    text: string,
+    font: string,
+    color: string,
+    spot: {
+      priority: number
+      force?: boolean
+      at: readonly { x: number; y: number }[]
+      height: number
+    },
+  ): void {
+    const w = this.textWidth(text, font)
+    this.labels.push({
+      text,
+      font,
+      color,
+      priority: spot.priority,
+      force: spot.force,
+      candidates: spot.at.map((a) => ({ x: a.x - w / 2, y: a.y, w, h: spot.height })),
+    })
+  }
+
+  private paintLabels(paper: string): void {
+    const { ctx } = this
+    const placed = placeLabels(this.labels, this.obstacles)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    ctx.lineWidth = 3
+    ctx.strokeStyle = paper
+    this.labels.forEach((label, i) => {
+      const box = placed[i]
+      if (!box) return
+      ctx.font = label.font
+      ctx.fillStyle = label.color
+      ctx.strokeText(label.text, box.x + box.w / 2, box.y)
+      ctx.fillText(label.text, box.x + box.w / 2, box.y)
+    })
   }
 
   /**
@@ -262,9 +341,6 @@ export class OverlayPainter {
   /** Fumées (des volutes, visibles même sur le blanc de la carte) et camps abandonnés. */
   private paintSigns(camera: Camera, state: OverlayState): void {
     const { ctx } = this
-    ctx.font = 'italic 12px Georgia, serif'
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
     for (const sign of state.signs) {
       const p = worldToScreen(camera, sign.x, sign.y)
       if (p.x < -90 || p.y < -30 || p.x > camera.viewWidth + 30 || p.y > camera.viewHeight + 30)
@@ -293,8 +369,13 @@ export class OverlayPainter {
         ctx.stroke()
       }
       if (camera.zoom >= DEPOSIT_MIN_ZOOM) {
-        ctx.fillStyle = cssColor(INK, 0.85)
-        ctx.fillText(sign.kind === 'fumee' ? 'fumées' : 'camp abandonné', p.x + 12, p.y)
+        const text = sign.kind === 'fumee' ? 'fumées' : 'camp abandonné'
+        const x = p.x + 12 + this.textWidth(text, NAME_FONT) / 2
+        this.label(text, NAME_FONT, cssColor(INK, 0.85), {
+          priority: PRIORITY.sign,
+          at: [{ x, y: p.y - 6 }],
+          height: 13,
+        })
       }
     }
   }
@@ -302,9 +383,6 @@ export class OverlayPainter {
   /** Troupeaux : quelques traces de bêtes à l'encre brune, et leur nombre. */
   private paintHerds(camera: Camera, state: OverlayState): void {
     const { ctx } = this
-    ctx.font = 'bold 11px Georgia, serif'
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
     const brown = cssColor(INK, 0.85)
     for (const herd of state.herds) {
       const p = worldToScreen(camera, herd.x, herd.y)
@@ -321,8 +399,22 @@ export class OverlayPainter {
         ctx.fillStyle = brown
         ctx.fill()
       }
-      ctx.fillStyle = brown
-      ctx.fillText(big > 1 ? `${herd.size} mammouths` : String(herd.size), p.x + 9 * big, p.y)
+      if (big > 1) {
+        const text = `${herd.size} mammouths`
+        const font = 'bold 11px Georgia, serif'
+        const x = p.x + 9 * big + this.textWidth(text, font) / 2
+        this.label(text, font, brown, {
+          priority: PRIORITY.herd,
+          at: [{ x, y: p.y - 5 }],
+          height: 11,
+        })
+      } else {
+        ctx.font = 'bold 11px Georgia, serif'
+        ctx.textAlign = 'left'
+        ctx.textBaseline = 'middle'
+        ctx.fillStyle = brown
+        ctx.fillText(String(herd.size), p.x + 9, p.y)
+      }
       // Troupeau gardé par un village : un enclos de pieux en pointillé autour des bêtes.
       if (herd.tame) {
         ctx.beginPath()
@@ -407,13 +499,11 @@ export class OverlayPainter {
   private paintWonders(camera: Camera, state: OverlayState, red: string): void {
     const { ctx } = this
     const r = 8
-    ctx.font = 'italic 12px Georgia, serif'
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
     for (const w of state.wonders) {
       const p = worldToScreen(camera, w.x, w.y)
       if (p.x < -120 || p.y < -r || p.x > camera.viewWidth + r || p.y > camera.viewHeight + r)
         continue
+      this.obstacles.push({ x: p.x - r, y: p.y - r, w: 2 * r, h: 2 * r })
       this.starPath(p.x, p.y, r)
       ctx.fillStyle = cssColor(RANK_COLORS.S, 0.95)
       ctx.fill()
@@ -421,8 +511,16 @@ export class OverlayPainter {
       ctx.strokeStyle = w.held ? red : cssColor(INK, 0.85)
       ctx.stroke()
       if (camera.zoom >= DEPOSIT_MIN_ZOOM) {
-        ctx.fillStyle = cssColor(INK, 0.85)
-        ctx.fillText(w.name, p.x + r + 3, p.y)
+        const side = r + 3 + this.textWidth(w.name, NAME_FONT) / 2
+        this.label(w.name, NAME_FONT, cssColor(INK, 0.85), {
+          priority: PRIORITY.wonder,
+          at: [
+            { x: p.x + side, y: p.y - 6 },
+            { x: p.x - side, y: p.y - 6 },
+            { x: p.x, y: p.y + r + 2 },
+          ],
+          height: 13,
+        })
       }
     }
   }

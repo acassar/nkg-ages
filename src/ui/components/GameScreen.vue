@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { cssColor, RARITY_STARS } from '@/render'
 import { useGameStore } from '../stores/game'
 import { useSoundStore } from '../stores/sound'
@@ -23,6 +23,25 @@ import TreePlate from './TreePlate.vue'
 
 const game = useGameStore()
 
+/**
+ * Le bas de l'écran change de hauteur (bande choisie, conseil, retours à la ligne) : ce qui
+ * s'y trouve s'empile, et les panneaux s'arrêtent au-dessus, à la variable CSS `--bas`.
+ */
+const dock = ref<HTMLElement | null>(null)
+let observer: ResizeObserver | null = null
+watch(dock, (element) => {
+  observer?.disconnect()
+  if (!element || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(() => {
+    const parent = element.parentElement
+    if (!parent) return
+    const height = parent.clientHeight - element.offsetTop
+    parent.style.setProperty('--bas', `${height + 8}px`)
+  })
+  observer.observe(element)
+})
+onBeforeUnmount(() => observer?.disconnect())
+
 // L'onglet passe en arrière-plan (ou se ferme) : on range la partie sans attendre le prochain tour.
 function onHidden() {
   if (document.visibilityState === 'hidden') void game.saveNow()
@@ -41,6 +60,9 @@ onBeforeUnmount(() => stopSound?.())
 
 defineProps<{ benchmark?: boolean }>()
 
+const KEYS =
+  'Clic : choisir une bande · clic droit : l’y envoyer · glisser ou ZQSD : carte · molette : zoom · Espace : pause · 1 à 5 : vitesse · N : prochain événement · T : savoirs · J : journal · Tab : camp suivant · I : camp en attente'
+
 /** Légende de la rareté : les étoiles que la carte pose au-dessus des gisements. */
 const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
   rank,
@@ -54,7 +76,6 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
     <MapView :benchmark="benchmark" />
     <TopBar />
     <InventionsPanel />
-    <SelectionBar />
     <CampSheet />
     <div class="side">
       <RaidPanel />
@@ -64,8 +85,6 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
       <PeoplesPanel />
     </div>
     <DilemmaPanel />
-    <HintBox />
-    <FieldsLegend />
     <JournalPanel />
     <div class="notices" role="status">
       <p v-if="game.error" class="notice refusal parchment" role="alert" data-testid="notice">
@@ -79,17 +98,23 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
         <button class="close" aria-label="Fermer" @click="game.dismissToast(t.id)">×</button>
       </p>
     </div>
-    <p class="hint parchment">
-      Clic : choisir une bande · clic droit : l’y envoyer · glisser ou ZQSD : carte · molette : zoom
-      · Espace : pause · 1 à 5 : vitesse · N : prochain événement · T : savoirs · J : journal · Tab
-      : camp suivant · I : camp en attente ·
-      <span class="legend" data-testid="rarity-legend" title="Rareté des gisements, de E à S"
-        >rareté
-        <span v-for="r in ranks" :key="r.rank" class="rank"
-          >{{ r.rank }} <span class="stars" :style="{ color: r.color }">{{ r.stars }}</span></span
-        ></span
-      >
-    </p>
+    <div ref="dock" class="dock" data-testid="dock">
+      <FieldsLegend />
+      <div class="dock-row">
+        <HintBox />
+        <SelectionBar />
+      </div>
+      <p class="help parchment">
+        <span class="keys">{{ KEYS }} · </span>
+        <span class="keys-short" :title="KEYS">Commandes (survoler) · </span>
+        <span class="legend" data-testid="rarity-legend" title="Rareté des gisements, de E à S"
+          >rareté
+          <span v-for="r in ranks" :key="r.rank" class="rank"
+            >{{ r.rank }} <span class="stars" :style="{ color: r.color }">{{ r.stars }}</span></span
+          ></span
+        >
+      </p>
+    </div>
     <TreePlate />
     <EraPlate />
     <OutcomeDialog />
@@ -107,7 +132,7 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
   position: absolute;
   top: var(--sous-barre, 84px);
   right: 12px;
-  bottom: 110px;
+  bottom: var(--bas, 110px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -161,16 +186,47 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
   cursor: pointer;
   color: inherit;
 }
-.hint {
+/* Le bas de l'écran : légende, puis conseil et bande choisie, puis l'aide. Rien ne se couvre. */
+.dock {
   position: absolute;
   left: 12px;
+  right: 12px;
   bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+.dock :deep(.parchment) {
+  pointer-events: auto;
+}
+.dock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px 8px;
+}
+.help {
+  align-self: flex-start;
   margin: 0;
   padding: 6px 10px;
   font-size: 13px;
   color: var(--ink-soft);
   border-radius: 3px;
-  max-width: calc(100% - 24px);
+}
+.keys-short {
+  display: none;
+}
+/* Écran étroit : la liste des commandes passe dans une infobulle, pour laisser voir la carte. */
+@media (max-width: 1180px) {
+  .keys {
+    display: none;
+  }
+  .keys-short {
+    display: inline;
+    cursor: help;
+  }
 }
 .legend {
   white-space: nowrap;

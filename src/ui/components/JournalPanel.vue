@@ -126,7 +126,7 @@ function toggle(id: AutoPauseId, on: boolean) {
   position: absolute;
   top: var(--sous-barre, 84px);
   right: 12px;
-  bottom: 56px;
+  bottom: var(--bas, 56px);
   z-index: 2;
   width: 320px;
   display: flex;

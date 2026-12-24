@@ -405,6 +405,10 @@
   "log": [
     {
       "date": "2026-12-24",
+      "text": "Affichage : les noms et les effectifs ne se chevauchent plus sur la carte ; le bas de l'écran s'empile, rien ne se recouvre en 1024×640"
+    },
+    {
+      "date": "2026-12-24",
       "text": "Alertes allégées : les campements dans le même cas tiennent en une ligne, une bande à peine trop grande n'est plus signalée, et une réserve presque vide ne dit plus « 0 mois »"
     },
     {

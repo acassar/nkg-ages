@@ -22,11 +22,7 @@ const max = computed(() =>
 
 <style scoped>
 .fields {
-  position: absolute;
-  left: 50%;
-  /* Au-dessus de la barre de la bande choisie, qui occupe le bas à droite. */
-  bottom: 100px;
-  transform: translateX(-50%);
+  align-self: center;
   padding: 4px 8px;
   border-radius: 4px;
   font-size: 13px;

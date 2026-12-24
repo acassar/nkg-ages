@@ -223,9 +223,7 @@ function upgrade() {
 
 <style scoped>
 .selection {
-  position: absolute;
-  right: 12px;
-  bottom: 52px;
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -234,7 +232,7 @@ function upgrade() {
   font-size: 13px;
   flex-wrap: wrap;
   justify-content: flex-end;
-  max-width: calc(100% - 24px);
+  max-width: 100%;
 }
 .who {
   font-family: var(--serif);
@@ -257,14 +255,5 @@ function upgrade() {
 .ink-button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-@media (max-width: 560px) {
-  .selection {
-    bottom: auto;
-    top: 124px;
-    right: 8px;
-    flex-wrap: wrap;
-    max-width: 220px;
-  }
 }
 </style>
