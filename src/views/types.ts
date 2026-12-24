@@ -248,6 +248,10 @@ export interface GameView {
    */
   journal: JournalEntryView[]
   journalFull: boolean
+  /** Première phrase de la chronique : le commencement. */
+  origin: { year: string; chapter: string; text: string }
+  /** La dernière entrée dans une ère, ou null dans la première. */
+  passage: PassageView | null
   /** Sons des événements nés depuis la vue précédente (sans doublon). */
   cues: SoundCue[]
   tribe: TribeView
@@ -356,6 +360,33 @@ export interface JournalEntryView {
   text: string
   /** Lieu à revoir d'un clic, ou null. */
   target: { x: number; y: number } | null
+  /** L'année seule, et l'ère où était la tribu (les chapitres de la chronique). */
+  year: string
+  chapter: string
+  /** La phrase de la chronique, si l'événement fait date ; sinon null. */
+  story: StoryView | null
+}
+
+export interface StoryView {
+  text: string
+  /** Un grand moment, repris dans les résumés (passage d'ère, défaite). */
+  major: boolean
+}
+
+/** L'entrée dans l'ère actuelle, pour la mettre en scène. */
+export interface PassageView {
+  era: 'neolithique' | 'metaux' | 'antiquite'
+  name: string
+  sub: string
+  dateLabel: string
+  /** Ère qu'on quitte : son nom (le chapitre qui se ferme). */
+  previous: string
+  population: number
+  inventions: number
+  /** Écart à l'histoire au moment d'entrer (voir `historyGap`). */
+  historyGap: number
+  /** Savoirs de la nouvelle ère que la tribu connaît de nom. */
+  opens: string[]
 }
 
 export interface SeasonView {

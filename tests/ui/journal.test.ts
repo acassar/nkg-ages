@@ -19,6 +19,9 @@ const entry = (id: number, kind: JournalKind, extra: Partial<JournalEntryView> =
   kind,
   text: `événement ${id}`,
   target: null,
+  year: '11 000 av. J.-C.',
+  chapter: 'Paléolithique',
+  story: null,
   ...extra,
 })
 
@@ -95,6 +98,13 @@ describe('pause automatique', () => {
     const { game, send } = await pushable(true)
     await send({ journal: [entry(1, 'raid')] })
     expect(game.view!.paused).toBe(false)
+  })
+
+  it('met encore en pause après la victoire : la partie continue', async () => {
+    const { game, send } = await pushable()
+    const outcome = { type: 'victory' as const, score: 10, dateLabel: 'x' }
+    await send({ outcome, journal: [entry(1, 'raid')] })
+    expect(game.view!.paused).toBe(true)
   })
 
   it('repère la file vide quand la recherche s’arrête sans suite', async () => {

@@ -7,6 +7,7 @@ import AlertsPanel from './AlertsPanel.vue'
 import CampList from './CampList.vue'
 import CampSheet from './CampSheet.vue'
 import DilemmaPanel from './DilemmaPanel.vue'
+import EraPlate from './EraPlate.vue'
 import GoalsPanel from './GoalsPanel.vue'
 import HintBox from './HintBox.vue'
 import InventionsPanel from './InventionsPanel.vue'
@@ -90,6 +91,7 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
       >
     </p>
     <TreePlate />
+    <EraPlate />
     <OutcomeDialog />
   </div>
 </template>
