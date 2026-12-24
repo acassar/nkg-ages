@@ -107,13 +107,13 @@ describe('événements à choix vus par le joueur', () => {
       {
         id: 'veiller',
         label: 'Veiller les malades',
-        effects: ['2 personnes de moins', '60 rations de moins'],
+        effects: ['1 personne de moins', '60 rations de moins'],
         blocked: 'Il faut 60 rations en réserve',
       },
       {
         id: 'ecarter',
         label: 'Les tenir à l’écart',
-        effects: ['5 personnes de moins'],
+        effects: ['3 personnes de moins'],
         blocked: null,
       },
     ])

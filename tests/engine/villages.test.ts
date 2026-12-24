@@ -5,6 +5,8 @@ import {
   applyCommand,
   cannotBuildVillage,
   cannotRaiseColonists,
+  colonistDemand,
+  colonistFoodNeed,
   createGame,
   cropsOf,
   foodCapacity,
@@ -81,6 +83,42 @@ describe('villages', () => {
     expect(applyCommand(g, { type: 'buildVillage' })).toEqual({ ok: true })
     expect(far.village).toBe(true)
     expect(near.village).toBeFalsy()
+  })
+
+  it('passé quelques foyers, chaque nouveau départ coûte plus cher', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 60 }), (n) => {
+        const now = colonistDemand(n)
+        const next = colonistDemand(n + 1)
+        if (n < VILLAGE_RULES.freeSettlements) {
+          expect(next).toEqual({ minVillage: VILLAGE_RULES.colonistMinVillage, outfit: 0 })
+        } else {
+          expect(next.minVillage).toBeGreaterThan(now.minVillage)
+          expect(next.outfit).toBeGreaterThan(now.outfit)
+        }
+      }),
+    )
+  })
+
+  it('un peuple étendu doit un village plus peuplé, et paie l’équipement des colons', () => {
+    const g = farmers()
+    applyCommand(g, { type: 'buildVillage' })
+    const village = g.camps[0]!
+    for (let i = 1; i <= VILLAGE_RULES.freeSettlements; i++) pushBand(g, 10 + i, 10)
+    const { minVillage, outfit } = colonistDemand(VILLAGE_RULES.freeSettlements + 1)
+    village.members = minVillage - 1
+    home(g).food = 10_000
+    expect(cannotRaiseColonists(g, village)).toBe(`Il faut ${minVillage} habitants au village`)
+    village.members = minVillage
+    home(g).food = colonistFoodNeed(village, outfit) - 1
+    expect(cannotRaiseColonists(g, village)).toMatch(/rations/)
+    // La commande répartit d'abord la population entre les foyers : on en donne assez.
+    g.tribe.population = 400
+    home(g).food = 10_000
+    expect(applyCommand(g, { type: 'raiseColonists', campId: village.id })).toEqual({ ok: true })
+    // Les colons n'emportent que leurs vivres : l'équipement est dépensé au départ.
+    expect(g.camps.at(-1)!.larder!.food).toBe(VILLAGE_RULES.colonistFood)
+    expect(home(g).food).toBe(10_000 - VILLAGE_RULES.colonistFood - outfit)
   })
 
   it('un village agrandit la réserve', () => {

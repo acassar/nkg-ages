@@ -36,6 +36,7 @@ import {
   RELATION_RULES,
   cannotBuildVillage,
   cannotRaiseColonists,
+  playerColonistDemand,
   cannotRelocate,
   relocationCost,
   RELOCATION_RULES,
@@ -1126,7 +1127,7 @@ function colonistsOf(state: GameState, camp: Camp): CampView['colonists'] {
   if (camp.owner !== PLAYER || !camp.village) return null
   return {
     count: VILLAGE_RULES.colonists,
-    cost: `${VILLAGE_RULES.colonists} habitants et ${VILLAGE_RULES.colonistFood} rations`,
+    cost: `${VILLAGE_RULES.colonists} habitants et ${VILLAGE_RULES.colonistFood + playerColonistDemand(state).outfit} rations`,
     blocked: cannotRaiseColonists(state, camp),
   }
 }

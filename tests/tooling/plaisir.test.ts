@@ -30,6 +30,8 @@ const blank = (): Game => ({
   mammoths: { tried: 0, won: 0 },
   raidOutcomes: { pillaged: 0, repelled: 0, paid: 0, escaped: 0 },
   famineMonths: 0,
+  villages: 0,
+  neighbours: { months: 0, hostile: 0 },
   deaths: { total: 0, raids: 0, hunt: 0, sickness: 0 },
 })
 

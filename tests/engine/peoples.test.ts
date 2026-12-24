@@ -332,3 +332,26 @@ describe('peuples voisins', () => {
     expect(births(40)).toBeGreaterThan(births(0) * 1.3)
   })
 })
+
+describe('brouille entre voisins', () => {
+  /** Ce que perd la relation en un mois quand `pairs` campements du joueur serrent le leur. */
+  function loss(pairs: number): number {
+    const g = createGame(options)
+    const people = g.peoples[0]!
+    people.met = true
+    people.relation = 0
+    const theirs = g.camps.find((c) => c.owner === people.owner)!
+    for (let i = 0; i < pairs; i++)
+      g.camps.push({ ...theirs, id: 900 + i, owner: PLAYER, village: true, members: 10 })
+    step(g)
+    return -people.relation
+  }
+
+  it('s’aggrave avec un deuxième campement, puis plafonne', () => {
+    const one = loss(1)
+    const two = loss(2)
+    expect(two).toBeGreaterThan(one)
+    expect(loss(12)).toBeCloseTo(two)
+    expect(two).toBeLessThanOrEqual(RELATION_RULES.tensionMaxPerMonth * 1.5)
+  })
+})

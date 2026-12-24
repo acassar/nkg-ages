@@ -121,6 +121,7 @@ export {
   moodOf,
   cannotBuildVillage,
   cannotRaiseColonists,
+  playerColonistDemand,
   villageCount,
   cannotBuildCity,
   cannotBuildWork,

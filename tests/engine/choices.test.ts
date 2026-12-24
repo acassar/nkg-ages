@@ -129,11 +129,11 @@ describe('événements à choix : les réponses', () => {
   it('maladie : veiller coûte des vivres, écarter coûte des vies', () => {
     const care = asked('maladie')
     expect(choose(care, 'veiller').ok).toBe(true)
-    expect(care.tribe.population).toBe(38)
+    expect(care.tribe.population).toBe(39)
     expect(storedFood(care)).toBeCloseTo(140)
     const apart = asked('maladie')
     choose(apart, 'ecarter')
-    expect(apart.tribe.population).toBe(35)
+    expect(apart.tribe.population).toBe(37)
     expect(storedFood(apart)).toBe(200)
   })
 

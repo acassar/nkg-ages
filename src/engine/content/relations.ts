@@ -25,8 +25,14 @@ export const RELATION_RULES = {
   tradeReserveMonths: 1,
   /** Deux campements (le leur, le nôtre) plus proches que ça créent des tensions. */
   tensionDistance: 32,
-  /** Relation perdue chaque mois, par paire de campements trop proches. */
+  /** Relation perdue chaque mois, par paire de campements trop proches… */
   tensionPerMonth: 1,
+  /**
+   * … sans dépasser ce plafond : la brouille est entre deux peuples, pas entre chaque couple
+   * de campements. Sans lui, un grand peuple fâchait ses voisins plus vite qu'aucun présent
+   * ne pouvait réparer.
+   */
+  tensionMaxPerMonth: 1.5,
   /** En dessous de ce seuil, le peuple est hostile : il pille bien plus souvent (content/raids). */
   raidBelow: -40,
   /** Mois à attendre entre deux présents ou échanges avec un même peuple. */

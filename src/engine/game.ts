@@ -1169,11 +1169,32 @@ export function cannotBuildVillage(state: GameState, campId?: number): string | 
   return cannotSettle(state, camp)
 }
 
-/** Rations qu'il faut au village pour lever des colons : leurs vivres, et la réserve de ceux qui restent. */
-export function colonistFoodNeed(camp: Camp): number {
+/**
+ * Ce qu'exigent les colons d'un peuple qui compte `settlements` foyers : habitants au village
+ * de départ, et rations d'équipement, dépensées en plus des vivres qu'ils emportent.
+ */
+export function colonistDemand(settlements: number): { minVillage: number; outfit: number } {
+  const beyond = Math.max(0, settlements - VILLAGE_RULES.freeSettlements)
+  return {
+    minVillage: VILLAGE_RULES.colonistMinVillage + beyond * VILLAGE_RULES.colonistMinPerSettlement,
+    outfit: beyond * VILLAGE_RULES.colonistOutfitPerSettlement,
+  }
+}
+
+/** La demande pour le joueur : une bande partie compte déjà, avant même d'avoir bâti. */
+export function playerColonistDemand(state: GameState): { minVillage: number; outfit: number } {
+  return colonistDemand(state.camps.filter((c) => c.owner === PLAYER).length)
+}
+
+/**
+ * Rations qu'il faut au village pour lever des colons : leurs vivres, leur équipement et la
+ * réserve de ceux qui restent.
+ */
+export function colonistFoodNeed(camp: Camp, outfit = 0): number {
   const staying = Math.max(0, (camp.members ?? 0) - VILLAGE_RULES.colonists)
   return (
     VILLAGE_RULES.colonistFood +
+    outfit +
     Math.ceil(staying * TRIBE_RULES.rationPerPerson * VILLAGE_RULES.colonistReserveMonths)
   )
 }
@@ -1181,11 +1202,11 @@ export function colonistFoodNeed(camp: Camp): number {
 /** Pourquoi ce village ne peut pas lever de colons maintenant, ou null. */
 export function cannotRaiseColonists(state: GameState, camp: Camp | undefined): string | null {
   if (!camp || camp.owner !== PLAYER || !camp.village) return 'Aucun village choisi'
-  if ((camp.members ?? 0) < VILLAGE_RULES.colonistMinVillage)
-    return `Il faut ${VILLAGE_RULES.colonistMinVillage} habitants au village`
-  const need = colonistFoodNeed(camp)
+  const { minVillage, outfit } = playerColonistDemand(state)
+  if ((camp.members ?? 0) < minVillage) return `Il faut ${minVillage} habitants au village`
+  const need = colonistFoodNeed(camp, outfit)
   if (larderOf(camp).food < need)
-    return `Il faut ${need} rations dans la réserve du village (${VILLAGE_RULES.colonistFood} pour les colons, ${VILLAGE_RULES.colonistReserveMonths} mois de repas pour ceux qui restent)`
+    return `Il faut ${need} rations dans la réserve du village (${VILLAGE_RULES.colonistFood + outfit} pour les colons, ${VILLAGE_RULES.colonistReserveMonths} mois de repas pour ceux qui restent)`
   return null
 }
 
@@ -1528,7 +1549,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       syncMembers(state)
       const reason = cannotRaiseColonists(state, village)
       if (reason || !village) return { ok: false, reason: reason ?? 'Aucun village choisi' }
-      larderOf(village).food -= VILLAGE_RULES.colonistFood
+      // L'équipement se compte avant le départ : les colons ne sont pas encore un foyer.
+      larderOf(village).food -= VILLAGE_RULES.colonistFood + playerColonistDemand(state).outfit
       village.members! -= VILLAGE_RULES.colonists
       village.share = village.members
       // Les colons partent d'à côté du village ; le joueur les mène où fonder.
@@ -2792,8 +2814,11 @@ function livePeople(state: GameState, people: People, forage: number): void {
       : Math.min(0, people.relation + drift)
   // Avant la rencontre, les campements voisins s'ignorent : pas de rancune accumulée.
   if (people.met) {
-    const rancour = RELATION_RULES.tensionPerMonth * personalityOf(state, people).tension
-    shiftRelation(people, -rancour * closeCamps(state, owner))
+    const friction = Math.min(
+      RELATION_RULES.tensionMaxPerMonth,
+      RELATION_RULES.tensionPerMonth * closeCamps(state, owner),
+    )
+    shiftRelation(people, -friction * personalityOf(state, people).tension)
   }
   updateAlliance(state, people)
   planRaid(state, people)
