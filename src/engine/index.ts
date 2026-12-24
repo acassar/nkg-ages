@@ -37,7 +37,7 @@ export {
   practiceFull,
   practiceLevel,
   practicedShare,
-  rumorMonthsLeft,
+  discoveryOf,
   workPerMonth,
 } from './inventions/inventions'
 export {

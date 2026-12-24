@@ -360,6 +360,10 @@
         {
           "title": "Peuples voisins à caractères",
           "status": "done"
+        },
+        {
+          "title": "Date retenue quand la tribu traîne ; savoirs secrets révélés à leur ère, après une longue pratique",
+          "status": "done"
         }
       ]
     },
@@ -391,6 +395,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "La date ne file plus dans le futur quand la tribu traîne, les savoirs secrets se révèlent un à un (ère, prérequis, longue pratique), et la sonde du plaisir joue aussi un joueur lent et un passif"
+    },
     {
       "date": "2026-12-24",
       "text": "Antiquité remplie : huit savoirs qui ouvrent une action ou changent la carte, trois ouvrages à bâtir, les grandes villes freinent les naissances et les voisins ont chacun leur caractère"

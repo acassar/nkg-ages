@@ -72,6 +72,24 @@ describe('calendrier historique', () => {
     )
   })
 
+  it('une tribu très en retard ne file pas dans le futur', () => {
+    // Deux siècles de jeu sans quitter le Paléolithique, puis sans quitter les métaux.
+    expect(historicalYear(2400, { paleolithique: 0 })).toBeLessThan(
+      era('paleolithique').horizonYear,
+    )
+    const stuck = { paleolithique: 0, neolithique: 600, metaux: 900 }
+    expect(historicalYear(12 * 500, stuck)).toBeLessThan(era('metaux').horizonYear)
+  })
+
+  it('la date reste sous l’horizon de l’ère de la tribu (fast-check)', () => {
+    fc.assert(
+      fc.property(enteredArb, fc.integer({ min: 0, max: 20000 }), (entered, tick) => {
+        const past = Object.fromEntries(Object.entries(entered).filter(([, t]) => t <= tick))
+        expect(historicalYear(tick, entered)).toBeLessThan(currentEra(past).horizonYear)
+      }),
+    )
+  })
+
   it('l’ère de la tribu est la plus avancée où elle est entrée', () => {
     expect(currentEra({ paleolithique: 0 }).id).toBe('paleolithique')
     expect(currentEra({ paleolithique: 0, neolithique: 3, metaux: 9 }).id).toBe('metaux')

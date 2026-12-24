@@ -493,18 +493,16 @@ onBeforeUnmount(() => {
             <template v-if="chosen.secret && chosen.practice">
               <dt>Le découvrir</dt>
               <dd data-testid="tree-discover">
-                <span class="meter" :title="percent.format(chosen.practice.level)">
-                  <span
-                    :style="{
-                      width: `${Math.min(1, chosen.practice.level / chosen.discoverAt) * 100}%`,
-                    }"
-                  />
-                </span>
-                {{ chosen.practice.name }} : il se révélera quand la tribu s’y sera essayée ({{
-                  percent.format(Math.min(1, chosen.practice.level / chosen.discoverAt))
-                }}).
-                <template v-if="chosen.rumorMonths !== null">
-                  Sinon, la rumeur l’apportera dans {{ yearsOf(chosen.rumorMonths) }}.
+                <template v-if="chosen.discovery">
+                  <span class="meter" :title="percent.format(chosen.discovery.progress)">
+                    <span :style="{ width: `${chosen.discovery.progress * 100}%` }" />
+                  </span>
+                  {{ chosen.practice.name }} : plus la tribu s’y exerce, plus vite il se révélera
+                  ({{ percent.format(chosen.discovery.progress) }}). À ce rythme, dans
+                  {{ yearsOf(chosen.discovery.monthsLeft) }}.
+                </template>
+                <template v-else>
+                  {{ chosen.practice.name }} : il faudra d’abord son ère et ses prérequis.
                 </template>
               </dd>
             </template>

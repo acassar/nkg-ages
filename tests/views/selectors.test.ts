@@ -51,7 +51,7 @@ describe('dates', () => {
     // Toujours au Paléolithique en l'an 25 : l'histoire est au Néolithique depuis 1 000 ans.
     const slow = game()
     slow.clock.tick = 300
-    expect(buildGameView(slow)).toMatchObject({ eraName: 'Paléolithique', historyGap: -1000 })
+    expect(buildGameView(slow)).toMatchObject({ eraName: 'Paléolithique', historyGap: -650 })
   })
 })
 

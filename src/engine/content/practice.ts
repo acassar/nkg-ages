@@ -77,15 +77,18 @@ export const PRACTICE_PACE = {
 } as const
 
 /**
- * Savoirs secrets : un savoir lié à une pratique reste caché tant que la tribu ne l'a pas un
- * peu exercée (on n'imagine pas le harpon sans avoir vu de poisson). Feu et savoirs clés sont
- * toujours visibles. Faute de pratique, la rumeur finit par l'apporter : une fois ses
- * prérequis faits et son ère atteinte, il apparaît au bout de `rumorMonths` (aucune partie ne
- * reste bloquée faute de cuivre ou de fleuve). Une fois découvert, un savoir le reste.
+ * Savoirs secrets : un savoir lié à une pratique reste caché tant que la tribu ne l'a pas
+ * longuement exercée (on n'imagine pas le harpon sans avoir vu beaucoup de poisson). Feu et
+ * savoirs clés sont toujours visibles. Rien ne se révèle avant d'être à portée (prérequis
+ * faits, ère atteinte, palier). Chaque mois à portée compte alors pour un mois de rumeur, et
+ * bien davantage si la tribu pratique : faute de pratique, la rumeur finit par l'apporter
+ * (aucune partie ne reste bloquée faute de cuivre ou de fleuve). Un savoir découvert le reste.
  */
 export const DISCOVERY_RULES = {
-  /** Niveau de pratique qui révèle le savoir (environ deux mois d'activité pleine). */
+  /** Niveau de pratique en deçà duquel elle n'apprend rien de plus que la rumeur. */
   practiceLevel: 0.15,
+  /** Mois de pratique pleine qui révèlent le savoir (le double à demi-niveau). */
+  practiceMonths: 18,
   /** Mois de rumeur avant qu'un savoir à portée apparaisse sans pratique. */
   rumorMonths: 20 * 12,
 } as const

@@ -29,6 +29,12 @@ export interface EraRules {
    * court en jeu mais long dans l'histoire, file donc vite).
    */
   yearsPerYear: number
+  /**
+   * Année à partir de laquelle une tribu encore dans cette ère a pris du retard : le temps
+   * ralentit alors, sans jamais atteindre `horizonYear`. La date ne file pas dans le futur.
+   */
+  slowFrom: number
+  horizonYear: number
   /** Ce que la tribu vise dans cette ère. */
   goal: EraGoal
 }
@@ -42,6 +48,8 @@ export const ERAS: readonly EraRules[] = [
     startYear: -12000,
     // Agriculture vers l'an 19 de jeu : 3 000 ans d'histoire.
     yearsPerYear: 160,
+    slowFrom: -9000,
+    horizonYear: -7000,
     goal: { population: 40, camps: 3, inventions: 6 },
   },
   {
@@ -52,6 +60,8 @@ export const ERAS: readonly EraRules[] = [
     startYear: -9000,
     // Métallurgie vers l'an 26 : 4 000 ans en 7 ans de jeu.
     yearsPerYear: 570,
+    slowFrom: -5000,
+    horizonYear: -3500,
     goal: { population: 150, camps: 5, villages: 4, inventions: 13 },
   },
   {
@@ -62,6 +72,8 @@ export const ERAS: readonly EraRules[] = [
     startYear: -5000,
     // Écriture vers l'an 35 : 2 000 ans en 9 ans de jeu.
     yearsPerYear: 220,
+    slowFrom: -3000,
+    horizonYear: -1200,
     goal: { population: 500, camps: 7, villages: 6, inventions: 18 },
   },
   {
@@ -72,6 +84,8 @@ export const ERAS: readonly EraRules[] = [
     startYear: -3000,
     // Dernière ère pour l'instant : le temps ralentit vers le rythme des chroniques.
     yearsPerYear: 50,
+    slowFrom: -500,
+    horizonYear: 476,
     goal: { population: 1500, camps: 8, cities: 3, inventions: 29 },
   },
 ]
