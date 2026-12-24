@@ -11,9 +11,8 @@ import {
   type Camera,
   type MapRenderer,
 } from '@/render'
-import { depositAt, describeDeposit, describeWonder } from '../deposits'
 import { intentOf, isBrowserShortcut, tabCyclesCamps } from '../keyboard'
-import { describeYield } from '../yields'
+import { cellAt, describeLand, describeThingAt, type Grids } from '../tooltips'
 import { useGameStore } from '../stores/game'
 import { BIOME_IDS, type GameView, type GridPatch } from '@/views/types'
 
@@ -124,6 +123,7 @@ function onKey(event: KeyboardEvent, down: boolean) {
   if (intent.kind === 'cancel') {
     game.startRelocation(null)
     game.toggleJournal(false)
+    game.toggleWhy(false)
   }
 }
 
@@ -143,29 +143,57 @@ function onPointerDown(event: PointerEvent) {
   host.value?.setPointerCapture(event.pointerId)
 }
 
-/** Infobulle du gisement survolé, ou du terrain quand une bande attend sa destination. */
+/** Infobulle de ce que désigne le pointeur, ou du terrain après un instant d'immobilité. */
 const hover = ref<{ x: number; y: number; text: string } | null>(null)
-/** Le terrain ne se décrit qu'après un instant d'immobilité : il ne suit pas le pointeur. */
+/**
+ * Le terrain ne se décrit qu'après un instant d'immobilité : il ne suit pas le pointeur.
+ * Plus vite quand une bande attend sa destination.
+ */
 const TERRAIN_DELAY_MS = 350
+const IDLE_TERRAIN_DELAY_MS = 800
 let terrainTimer: ReturnType<typeof setTimeout> | null = null
+/** Où est le pointeur, pour tenir l'infobulle à jour quand la partie avance. */
+let pointed: { x: number; y: number } | null = null
 
 function hideHover() {
   if (terrainTimer) clearTimeout(terrainTimer)
   terrainTimer = null
+  pointed = null
   hover.value = null
+}
+
+function thingAt(p: { x: number; y: number }): string | null {
+  return game.view ? describeThingAt(game.view, camera, p.x, p.y) : null
+}
+
+function landAt(p: { x: number; y: number }): string | null {
+  const world = game.world
+  if (!world || !game.view) return null
+  const i = cellAt(world, camera, p.x, p.y)
+  return i === null ? null : describeLand(game.view, world, grids, i, props.benchmark)
 }
 
 function updateHover(p: { x: number; y: number }) {
   hideHover()
-  const w = game.view && depositAt(game.view.wonders, camera, p.x, p.y)
-  const d = game.view && depositAt(game.view.deposits, camera, p.x, p.y)
-  const text = w ? describeWonder(w) : d ? describeDeposit(d) : null
-  if (text) hover.value = { x: p.x, y: p.y, text }
-  else if (selectedBandId() !== null)
-    terrainTimer = setTimeout(() => {
-      const terrainText = yieldAt(p)
-      hover.value = terrainText ? { x: p.x, y: p.y, text: terrainText } : null
-    }, TERRAIN_DELAY_MS)
+  pointed = p
+  const text = thingAt(p)
+  if (text) hover.value = { ...p, text }
+  else
+    terrainTimer = setTimeout(
+      () => {
+        terrainTimer = null
+        const terrainText = landAt(p)
+        hover.value = terrainText ? { ...p, text: terrainText } : null
+      },
+      selectedBandId() !== null ? TERRAIN_DELAY_MS : IDLE_TERRAIN_DELAY_MS,
+    )
+}
+
+/** La partie a avancé sous le pointeur immobile : l'infobulle montrée suit. */
+function refreshHover() {
+  if (!pointed || !hover.value) return
+  const text = thingAt(pointed) ?? landAt(pointed)
+  hover.value = text ? { ...pointed, text } : null
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -224,19 +252,6 @@ function selectedBandId(): number | null {
   return camp?.band || (camp && camp.id === game.relocating) ? camp.id : null
 }
 
-/** Ce qu'offre la cellule connue sous le pointeur. */
-function yieldAt(p: { x: number; y: number }): string | null {
-  const world = game.world
-  if (!world) return null
-  const w = screenToWorld(camera, p.x, p.y)
-  const x = Math.floor(w.x)
-  const y = Math.floor(w.y)
-  if (x < 0 || y < 0 || x >= world.width || y >= world.height) return null
-  const i = y * world.width + x
-  if (!props.benchmark && (fogCells === null || fogCells[i] === 0)) return null
-  return describeYield(world, i, abundanceCells?.[i] ?? 255)
-}
-
 /** Le pointeur est-il sur de l'eau déjà découverte (où l'on ne peut envoyer personne) ? */
 function onWater(p: { x: number; y: number }): boolean {
   const world = game.world
@@ -247,13 +262,11 @@ function onWater(p: { x: number; y: number }): boolean {
   if (x < 0 || y < 0 || x >= world.width || y >= world.height) return true
   const i = y * world.width + x
   const water = world.biome[i] === BIOME_IDS.Ocean || world.biome[i] === BIOME_IDS.DeepOcean
-  return water && fogCells !== null && fogCells[i] !== 0
+  return water && grids.fog !== null && grids.fog[i] !== 0
 }
 
-/** Ce que le joueur connaît de la carte (0 : inconnu), tenu à jour depuis les vues. */
-let fogCells: Uint8Array | null = null
-/** Abondance des terres (255 : intactes), tenue à jour de même, pour l'infobulle des vivres. */
-let abundanceCells: Uint8Array | null = null
+/** Brouillard (0 : inconnu), abondance (255 : intacte) et propriétaires, pour les infobulles. */
+const grids: Grids = { fog: null, abundance: null, territory: null }
 
 /** Recopie un morceau de grille dans une grille entière (créée pleine de `fill`). */
 function applyPatch(cells: Uint8Array | null, patch: GridPatch, fill: number): Uint8Array {
@@ -270,8 +283,9 @@ function applyPatch(cells: Uint8Array | null, patch: GridPatch, fill: number): U
 
 function applyGrids(view: GameView) {
   if (!game.world) return
-  if (view.fog) fogCells = applyPatch(fogCells, view.fog, 0)
-  if (view.abundance) abundanceCells = applyPatch(abundanceCells, view.abundance, 255)
+  if (view.fog) grids.fog = applyPatch(grids.fog, view.fog, 0)
+  if (view.abundance) grids.abundance = applyPatch(grids.abundance, view.abundance, 255)
+  if (view.territory) grids.territory = applyPatch(grids.territory, view.territory, 0)
 }
 
 function onContextMenu(event: MouseEvent) {
@@ -338,6 +352,7 @@ onMounted(() => {
     game.onView((view) => {
       renderer?.applyView(view)
       applyGrids(view)
+      refreshHover()
       dirty = true
     }),
   )
@@ -422,11 +437,16 @@ onBeforeUnmount(() => {
 }
 .tooltip {
   position: absolute;
+  /* Au-dessus des panneaux posés sur la carte. */
+  z-index: 5;
   margin: 0;
   padding: 4px 8px;
   font-size: 13px;
   pointer-events: none;
-  white-space: nowrap;
+  white-space: pre-line;
+  width: max-content;
+  max-width: 320px;
+  line-height: 1.35;
 }
 .failure {
   position: absolute;
