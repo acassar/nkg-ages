@@ -11,9 +11,10 @@ import type { Wonder } from '../wonders/wonders'
 import { PLAYER } from '../territory/territory'
 import { WONDER_RULES } from '../content/wonders'
 import { WORK_EFFECTS } from '../content/works'
+import { BUILDING_EFFECTS } from '../content/buildings'
 import { toolsBonus } from '../usages/usages'
 import { heldBy, type Deposit } from '../resources/deposits'
-import { cityCount, workCount } from './camps'
+import { buildingCount, cityCount, workCount } from './camps'
 import { postureBonus, spreadOf } from './posture'
 import type { Camp, GameState } from './state'
 
@@ -79,7 +80,8 @@ export function storageBonus(state: GameState, camp: Camp): number {
     // Un village en route emporte ses greniers.
     (camp.village || camp.convoy ? VILLAGE_RULES.storageMonths : 0) +
     (camp.city || camp.convoy === 'city' ? CITY_RULES.storageMonths : 0) +
-    wonderEffect(state, 'storageMonths')
+    wonderEffect(state, 'storageMonths') +
+    (camp.buildings?.includes('grenier') ? BUILDING_EFFECTS.grenierMonths : 0)
   )
 }
 
@@ -106,6 +108,10 @@ export function inventionBoost(state: GameState): number {
       100 +
     cityCount(state) * CITY_RULES.workBonus +
     workCount(state, 'temple') * WORK_EFFECTS.templeWork +
+    Math.min(
+      BUILDING_EFFECTS.atelierWorkMax,
+      buildingCount(state, 'atelier') * BUILDING_EFFECTS.atelierWork,
+    ) +
     wonderEffect(state, 'work') +
     perk(state, 'research') +
     orientationBonus(state, 'research') +

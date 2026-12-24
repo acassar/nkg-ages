@@ -8,6 +8,7 @@ import { bandEfficiency, refreshZones } from '../bands/bands'
 import { BAND_RULES } from '../content/bands'
 import { RELATION_RULES } from '../content/relations'
 import type { WorkKind } from '../content/works'
+import type { BuildingKind } from '../content/buildings'
 import { CAMP_RULES } from '../content/camps'
 import { VILLAGE_RULES } from '../content/villages'
 import { CITY_RULES } from '../content/cities'
@@ -218,6 +219,11 @@ export function cityCount(state: GameState): number {
 /** Nombre d'ouvrages de ce genre dans la tribu. */
 export function workCount(state: GameState, work: WorkKind): number {
   return state.camps.filter((c) => c.owner === PLAYER && c.works?.includes(work)).length
+}
+
+/** Nombre de villages et de cités du joueur qui ont ce bâtiment. */
+export function buildingCount(state: GameState, building: BuildingKind): number {
+  return state.camps.filter((c) => c.owner === PLAYER && c.buildings?.includes(building)).length
 }
 
 export function seatOf(camp: Camp): Seat {

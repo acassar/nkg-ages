@@ -36,6 +36,7 @@ export {
   villageCount,
   cityCount,
   workCount,
+  buildingCount,
 } from './camps'
 export {
   orientationBonus,
@@ -89,6 +90,8 @@ export {
   maxCities,
   cannotBuildCity,
   cannotBuildWork,
+  cannotConstruct,
+  buildingPlaces,
 } from './settlements'
 export { seaFoodOf, refreshFertility, cropsOf } from './fields'
 export { birthOutlook, forageFactors } from './outlook'

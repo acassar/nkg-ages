@@ -61,6 +61,8 @@ import {
   YEAR_RULES,
   cannotBuildCity,
   cannotBuildWork,
+  cannotConstruct,
+  buildingPlaces,
   campCrowding,
   epidemicFactor,
   personalityOf,
@@ -183,7 +185,8 @@ import {
   PEOPLE_COLORS,
 } from '@/engine'
 import { capitalized, storyOf } from './chronicle'
-import { WORK_KINDS, WORK_RULES } from '@/engine/content/works'
+import { WORK_KINDS, WORK_RULES, type WorkKind } from '@/engine/content/works'
+import { BUILDING_KINDS, BUILDING_RULES, type BuildingKind } from '@/engine/content/buildings'
 import type { ChallengeFact } from '@/engine/content/challenges'
 import type { ResourceKind } from '@/engine/content/resources'
 import { alertsOf, idleReason } from './alerts'
@@ -332,6 +335,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         people: state.peoples.find((p) => p.owner === c.owner)?.name ?? null,
         upgrade: upgradeOf(state, c),
         works: worksOf(state, c),
+        buildings: buildingsOf(state, c),
         // En mode spectateur, on voit aussi combien vivent dans les camps des voisins.
         members: c.owner === PLAYER || state.options.spectator ? (c.members ?? 0) : null,
         band: bandView(state, c),
@@ -795,7 +799,7 @@ function raidForecast(
     ifOverrun: {
       killed: outcome(1).killed,
       stolen: outcome(1).stolen,
-      burned: work ? WORK_RULES[work].name : null,
+      burned: work ? builtName(work) : null,
       sacked: (aim === 'territoire' || aim === 'concorde') && camp.city === true,
     },
   }
@@ -1044,7 +1048,7 @@ function noticeOf(state: GameState, event: GameEvent): string {
       // « 4 rations volées », mais « 4 rations, 2 silex volés ».
       const agreement = event.goods ? 'volés' : 'volées'
       const loot = taken.length ? `${taken.join(', ')} ${agreement}` : null
-      const fire = event.burned ? `${WORK_RULES[event.burned].name.toLowerCase()} en cendres` : null
+      const fire = event.burned ? `${builtName(event.burned).toLowerCase()} en cendres` : null
       const sack = event.sacked ? 'la cité est mise à sac et redevient un village' : null
       return `Raid du ${event.name} : ${[loot, dead, fire, sack].filter(Boolean).join(', ') || 'ils ne trouvent rien à prendre'}.`
     }
@@ -1332,6 +1336,37 @@ function worksOf(state: GameState, camp: Camp): CampView['works'] {
       blocked: cannotBuildWork(state, camp.id, id),
     }
   })
+}
+
+/** Nom d'un ouvrage ou d'un bâtiment. */
+function builtName(kind: WorkKind | BuildingKind): string {
+  return { ...WORK_RULES, ...BUILDING_RULES }[kind].name
+}
+
+/** Les bâtiments de ce village et ses places. */
+function buildingsOf(state: GameState, camp: Camp): CampView['buildings'] {
+  if (camp.owner !== PLAYER || !camp.village) return null
+  return {
+    places: buildingPlaces(camp),
+    used: camp.buildings?.length ?? 0,
+    options: BUILDING_KINDS.map((id) => {
+      const rules = BUILDING_RULES[id]
+      const cost = [
+        `${rules.food} rations`,
+        ...Object.entries(rules.cost).map(
+          ([k, n]) => `${n} ${RESOURCE_RULES[k as ResourceKind].name.toLowerCase()}`,
+        ),
+      ]
+      return {
+        id,
+        name: rules.name,
+        description: rules.description,
+        cost: cost.join(' et '),
+        built: camp.buildings?.includes(id) === true,
+        blocked: cannotConstruct(state, camp.id, id),
+      }
+    }),
+  }
 }
 
 /** La grande chasse que ce campement peut tenter : ses chances et ses risques. */

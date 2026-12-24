@@ -18,6 +18,7 @@ import { RIVER_RULES } from '../content/rivers'
 import { PLAYER } from '../territory/territory'
 import { STEPS_PER_MONTH } from '../core/clock'
 import { WORK_EFFECTS, type WorkKind } from '../content/works'
+import { BUILDING_EFFECTS, type BuildingKind } from '../content/buildings'
 import { armsBonus } from '../usages/usages'
 import { RESOURCE_RULES, type ResourceKind } from '../content/resources'
 import { moveAlong } from '../units/units'
@@ -196,11 +197,16 @@ function defenders(state: GameState, camp: Camp): Camp[] {
   )
 }
 
+/** Ce que les murs ajoutent à la défense : remparts, ou à défaut palissade. */
+function wallsOf(camp: Camp): number {
+  if (camp.works?.includes('rempart')) return WORK_EFFECTS.rempartDefense
+  return camp.buildings?.includes('palissade') ? BUILDING_EFFECTS.palissadeDefense : 1
+}
+
 /** Force qui défendrait ce campement. */
 export function campDefense(state: GameState, camp: Camp): number {
   let defense = 0
-  for (const c of defenders(state, camp))
-    defense += defenseOf(c) * (c.works?.includes('rempart') ? WORK_EFFECTS.rempartDefense : 1)
+  for (const c of defenders(state, camp)) defense += defenseOf(c) * wallsOf(c)
   return (
     armedDefense(state.inventions, defense) *
       (1 + armsBonus(state.usage)) *
@@ -366,17 +372,25 @@ function strike(state: GameState, people: People, party: RaidParty, camp: Camp):
 }
 
 /**
- * L'ouvrage que des pillards vainqueurs incendieraient : les remparts en dernier ; le temple
- * d'abord s'ils en veulent à la voie des sages.
+ * Ce que des pillards vainqueurs incendieraient : un ouvrage d'abord (les remparts en
+ * dernier ; le temple en tête s'ils en veulent à la voie des sages), sinon un bâtiment (la
+ * palissade en dernier).
  */
-export function exposedWork(camp: Camp, aim?: VictoryId): WorkKind | undefined {
+export function exposedWork(camp: Camp, aim?: VictoryId): WorkKind | BuildingKind | undefined {
   if (aim === 'savoir' && camp.works?.includes('temple')) return 'temple'
-  return camp.works?.find((w) => w !== 'rempart') ?? camp.works?.[0]
+  return (
+    camp.works?.find((w) => w !== 'rempart') ??
+    camp.works?.[0] ??
+    camp.buildings?.find((b) => b !== 'palissade') ??
+    camp.buildings?.[0]
+  )
 }
 
-function burnWork(camp: Camp, aim?: VictoryId): WorkKind | undefined {
+function burnWork(camp: Camp, aim?: VictoryId): WorkKind | BuildingKind | undefined {
   const burned = exposedWork(camp, aim)
-  if (burned) camp.works = camp.works!.filter((w) => w !== burned)
+  if (!burned) return undefined
+  if (camp.works?.includes(burned as WorkKind)) camp.works = camp.works.filter((w) => w !== burned)
+  else camp.buildings = camp.buildings!.filter((b) => b !== burned)
   return burned
 }
 

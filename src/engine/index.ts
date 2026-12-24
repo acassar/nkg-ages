@@ -136,6 +136,9 @@ export {
   villageCount,
   cannotBuildCity,
   cannotBuildWork,
+  cannotConstruct,
+  buildingPlaces,
+  buildingCount,
   workCount,
   campComfort,
   campCrowding,
@@ -233,6 +236,12 @@ export {
   type BuyableKind,
 } from './content/relations'
 export { WORK_RULES } from './content/works'
+export {
+  BUILDING_KINDS,
+  BUILDING_PLACES,
+  BUILDING_RULES,
+  type BuildingKind,
+} from './content/buildings'
 export { RAID_RULES } from './content/raids'
 export { assault, exposureOf, repelOdds, tributeFor } from './raids/raids'
 export { TRIBUTE_KINDS, type TributeKind } from './content/raids'

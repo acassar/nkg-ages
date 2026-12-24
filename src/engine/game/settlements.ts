@@ -9,6 +9,7 @@ import { INVENTION_RULES } from '../content/inventions'
 import { TRIBE_RULES } from '../content/tribe'
 import { CITY_RULES } from '../content/cities'
 import { WORK_RULES, type WorkKind } from '../content/works'
+import { BUILDING_PLACES, BUILDING_RULES, type BuildingKind } from '../content/buildings'
 import { RESOURCE_RULES, type ResourceKind } from '../content/resources'
 import type { CommandResult } from '../commands'
 import {
@@ -224,6 +225,49 @@ export function cannotBuildWork(state: GameState, campId: number, work: WorkKind
   return null
 }
 
+/** Places à bâtir de ce village ou de cette cité. */
+export function buildingPlaces(camp: Camp): number {
+  if (!camp.village) return 0
+  return camp.city ? BUILDING_PLACES.city : BUILDING_PLACES.village
+}
+
+/** Pourquoi on ne peut pas bâtir ce bâtiment dans ce village, ou null. */
+export function cannotConstruct(
+  state: GameState,
+  campId: number,
+  building: BuildingKind,
+): string | null {
+  const rules = BUILDING_RULES[building]
+  if (!rules) return 'Bâtiment inconnu'
+  const camp = state.camps.find((c) => c.id === campId && c.owner === PLAYER)
+  if (!camp?.village) return 'Aucun village choisi'
+  if (camp.buildings?.includes(building)) return 'Déjà bâti'
+  if (building === 'palissade' && camp.works?.includes('rempart'))
+    return 'Les remparts la remplacent'
+  if ((camp.buildings?.length ?? 0) >= buildingPlaces(camp))
+    return camp.city ? 'Plus de place à bâtir' : 'Plus de place : une cité en a une de plus'
+  if (larderOf(camp).food < rules.food)
+    return `Il faut ${rules.food} rations dans la réserve du village`
+  for (const [kind, need] of Object.entries(rules.cost) as [ResourceKind, number][])
+    if ((state.tribe.materials[kind] ?? 0) < need)
+      return `Il faut ${need} ${RESOURCE_RULES[kind].name.toLowerCase()}`
+  return null
+}
+
+/** Commande « construct ». */
+export function construct(state: GameState, command: CommandOf<'construct'>): CommandResult {
+  const reason = cannotConstruct(state, command.campId, command.building)
+  if (reason) return { ok: false, reason }
+  const site = state.camps.find((c) => c.id === command.campId)!
+  const rules = BUILDING_RULES[command.building]
+  const { materials } = state.tribe
+  for (const [kind, need] of Object.entries(rules.cost))
+    materials[kind as ResourceKind] = (materials[kind as ResourceKind] ?? 0) - need
+  larderOf(site).food -= rules.food
+  site.buildings = [...(site.buildings ?? []), command.building]
+  return { ok: true }
+}
+
 /** Le village à changer en cité : celui demandé, ou le plus ancien qui ne l'est pas. */
 function citySite(state: GameState, campId?: number): Camp | undefined {
   return state.camps.find(
@@ -304,6 +348,7 @@ export function relocateVillage(
   village.village = false
   village.city = false
   delete village.works
+  delete village.buildings
   village.roaming = false
   refreshBands(state)
   return { ok: true }
@@ -329,5 +374,8 @@ export function buildWork(state: GameState, command: CommandOf<'buildWork'>): Co
   for (const [kind, need] of Object.entries(WORK_RULES[command.work].cost))
     materials[kind as ResourceKind] = (materials[kind as ResourceKind] ?? 0) - need
   site.works = [...(site.works ?? []), command.work]
+  // Des remparts remplacent la palissade : sa place se libère.
+  if (command.work === 'rempart' && site.buildings)
+    site.buildings = site.buildings.filter((b) => b !== 'palissade')
   return { ok: true }
 }
