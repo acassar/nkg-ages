@@ -100,6 +100,13 @@ describe('pause automatique', () => {
     expect(game.view!.paused).toBe(false)
   })
 
+  it('met encore en pause après la victoire : la partie continue', async () => {
+    const { game, send } = await pushable()
+    const outcome = { type: 'victory' as const, score: 10, dateLabel: 'x' }
+    await send({ outcome, journal: [entry(1, 'raid')] })
+    expect(game.view!.paused).toBe(true)
+  })
+
   it('repère la file vide quand la recherche s’arrête sans suite', async () => {
     const { game, send } = await pushable()
     game.setAutoPause({ ...AUTO_PAUSE_DEFAULTS, file: true })

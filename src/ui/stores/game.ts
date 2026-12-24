@@ -177,7 +177,7 @@ export const useGameStore = defineStore('game', () => {
       // Une pause demandée par ailleurs (réglages, bilan) reste après la planche.
       passageResume = !reason && !next.paused
     }
-    if (reason && !next.paused && !next.outcome) {
+    if (reason && !next.paused && next.outcome?.type !== 'defeat') {
       toast(`Pause : ${reason}.`)
       void setPaused(true)
     } else if (entering && !next.paused) void setPaused(true)
