@@ -48,6 +48,7 @@ import {
 } from './bands/bands'
 import { bandSight, herdsSeenBy, safePrey } from './bands/sight'
 import { PEOPLE_NAMES, PEOPLE_RULES } from './content/peoples'
+import { peopleStage } from './tribe/peopleStage'
 import { BUYABLE_KINDS, MOODS, RELATION_RULES, type BuyableKind } from './content/relations'
 import { CITY_RULES } from './content/cities'
 import { RAID_RULES } from './content/raids'
@@ -2367,6 +2368,7 @@ function livePeople(state: GameState, people: People, forage: number): void {
     : 0.5
   const season = seasonalYield(month, swung(state, climateAmplitude(t)))
   const year = (home ? yearAt(state, home.x, home.y) : 1) * climateFactor(state)
+  const stage = peopleStage(state.clock.tick)
   if (bands.length > 0) {
     // Nomade : il cueille ce qui reste des zones de ses bandes, et les use, comme le joueur.
     const zone = people.zone ?? []
@@ -2388,7 +2390,7 @@ function livePeople(state: GameState, people: People, forage: number): void {
     if (rect) state.abundanceDirty = unionRect(state.abundanceDirty, rect)
   } else {
     // Sédentaire : ses villages vivent comme ceux du joueur, d'une part durable de leurs terres
-    // et de leurs champs à la moisson, sans les savoirs du joueur pour les améliorer.
+    // et de leurs champs à la moisson, améliorée par les progrès de son époque.
     const available = forage * BAND_RULES.yieldPerCell * season * year
     let crops = 0
     for (const c of fieldsOf(state, month, owner).values()) crops += c * year
@@ -2396,7 +2398,11 @@ function livePeople(state: GameState, people: People, forage: number): void {
     tickTribe(
       tribe,
       available,
-      { ...NO_BONUS, storageMonths: VILLAGE_RULES.storageMonths },
+      {
+        gather: stage.gather,
+        growth: stage.growth,
+        storageMonths: VILLAGE_RULES.storageMonths,
+      },
       0,
       crops,
     )
@@ -2418,7 +2424,7 @@ function livePeople(state: GameState, people: People, forage: number): void {
     return
   }
   // Comme le joueur, un village assez peuplé lève des colons, qui fondent un village plus loin.
-  if (camps.length >= PEOPLE_RULES.maxVillages) return
+  if (camps.length >= stage.maxVillages) return
   const source = camps.find(
     (c) =>
       (c.members ?? 0) >= VILLAGE_RULES.colonistMinVillage && tribe.food >= colonistFoodNeed(c),
