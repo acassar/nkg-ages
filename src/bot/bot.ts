@@ -1,7 +1,7 @@
 /**
  * Joueur automatique : il joue la tribu dans la sonde d'équilibrage, le mode spectateur et
- * le bench, comme un débutant appliqué. Il ne lit que l'état et n'agit que par des
- * commandes, comme l'interface.
+ * le bench, comme un débutant appliqué (ou avec un autre tempérament, voir `TEMPERS`). Il ne
+ * lit que l'état et n'agit que par des commandes, comme l'interface.
  */
 import {
   applyCommand,
@@ -28,6 +28,11 @@ import {
   type Camp,
   type RaidParty,
   cannotStart,
+  cannotBuy,
+  cannotTrade,
+  BUYABLE_KINDS,
+  MATERIAL_CAP,
+  frontierTarget,
   sameLand,
   cannotChoose,
   storedFood,
@@ -40,17 +45,41 @@ import {
 } from '@/engine'
 import type { BiomeId } from '@/engine/content/biomes'
 
-/** Réglages du joueur automatique. */
+/** Réglages du joueur automatique, communs à tous les tempéraments. */
 export const BOT_RULES = {
-  /** Offre un présent à un voisin dont la relation tombe sous ce seuil, si les vivres le permettent. */
-  giftBelow: RELATION_RULES.raidBelow + 20,
   /** Attaque le mammouth avec au moins ces chances, quand la réserve a de la place. */
   mammothChance: 0.5,
-  /** En dessous de cette chance de repousser des pillards, il paie ou fuit. */
-  fightOdds: 0.6,
   /** Jusqu'où une bande s'enfuit. */
   fleeDistance: 24,
+  /** Il cesse d'envoyer des colons à ce nombre de villages et de cités. */
+  maxVillages: 20,
+  /** Mois de repas devant elle pour qu'une bande parte explorer. */
+  exploreMonths: 3,
+  /** Il achète un métal dont la réserve est sous ce niveau, avec tant de mois de repas. */
+  buyBelow: 50,
+  buyMonths: 6,
+  /** Il échange son silex quand la réserve en déborde (part du plafond) ou que la faim vient. */
+  tradeSurplus: 0.5,
+  tradeMonths: 3,
 } as const
+
+export interface Temper {
+  /** Offre un présent à un voisin dont la relation tombe sous ce seuil, si les vivres le permettent. */
+  giftBelow: number
+  /** En dessous de cette chance de repousser des pillards, il paie ou fuit (0 : il se bat toujours). */
+  fightOdds: number
+  /** Mois entre deux départs vers l'inconnu. */
+  exploreEvery: number
+}
+
+/** Manières de jouer : la sonde les compare, le mode spectateur joue « appliqué ». */
+export const TEMPERS = {
+  applique: { giftBelow: RELATION_RULES.raidBelow + 20, fightOdds: 0.6, exploreEvery: 24 },
+  prudent: { giftBelow: 0, fightOdds: 0.9, exploreEvery: 48 },
+  explorateur: { giftBelow: RELATION_RULES.raidBelow + 20, fightOdds: 0.6, exploreEvery: 6 },
+  guerrier: { giftBelow: RELATION_RULES.min, fightOdds: 0, exploreEvery: 24 },
+} as const satisfies Record<string, Temper>
+export type TemperName = keyof typeof TEMPERS
 
 export interface Bot {
   /** Décide et agit pour ce mois. À appeler avant chaque pas du moteur. */
@@ -60,7 +89,12 @@ export interface Bot {
 /** Par où passent les commandes du robot : la sonde s'y glisse pour les compter. */
 export type Send = typeof applyCommand
 
-export function createBot(_seed: string, send: Send = applyCommand): Bot {
+export function createBot(
+  _seed: string,
+  send: Send = applyCommand,
+  temper: TemperName = 'applique',
+): Bot {
+  const rules: Temper = TEMPERS[temper]
   // Destinations refusées (terre hors d'atteinte) : les redemander chaque mois coûte une
   // recherche de chemin entière pour rien.
   const unreachable = new Set<string>()
@@ -72,8 +106,10 @@ export function createBot(_seed: string, send: Send = applyCommand): Bot {
       mammoth(state, send)
       works(state, send)
       bands(state, send)
-      diplomacy(state, send)
-      raids(state, send)
+      diplomacy(state, send, rules)
+      commerce(state, send)
+      explore(state, send, rules, unreachable)
+      raids(state, send, rules)
     },
   }
 }
@@ -169,8 +205,10 @@ function grow(state: GameState, send: Send, unreachable: Set<string>): void {
   if (!state.inventions.ranks.agriculture) return
   // Pas de nouveaux colons tant que d'autres cherchent encore où s'installer.
   const waiting = bandsOf(state).length > 0
-  for (const village of state.camps.filter((c) => c.owner === PLAYER && c.village))
+  const villages = state.camps.filter((c) => c.owner === PLAYER && c.village)
+  for (const village of villages)
     if (
+      villages.length < BOT_RULES.maxVillages &&
       !waiting &&
       cannotRaiseColonists(state, village) === null &&
       colonySite(state, village.x, village.y, unreachable)
@@ -184,7 +222,10 @@ function grow(state: GameState, send: Send, unreachable: Set<string>): void {
   }
 }
 
-/** Terre connue la plus fertile, à quelques jours de marche, assez loin de tout village. */
+/**
+ * Terre connue la plus fertile, assez loin de tout village : à quelques jours de marche, ou
+ * plus loin quand tout est pris aux alentours.
+ */
 function colonySite(
   state: GameState,
   x: number,
@@ -194,8 +235,9 @@ function colonySite(
   const { world } = state
   const fixed = state.camps.filter((c) => c.owner !== PLAYER || c.village)
   let best: { x: number; y: number } | null = null
-  let bestScore = 0
-  for (let d = 0; d < 5; d++)
+  let bestScore = -Infinity
+  // Au-delà des cinq premiers anneaux, on ne pousse que faute de site plus proche.
+  for (let d = 0; d < 20 && (d < 5 || !best); d++)
     for (let k = 0; k < 16; k++) {
       const r = VILLAGE_RULES.foundDistance + 2 + d * 6
       const a = (k / 16) * Math.PI * 2
@@ -253,10 +295,10 @@ function bands(state: GameState, send: Send): void {
  * Des pillards en vue : se battre si l'on est assez fort, sinon payer, sinon (une bande)
  * prendre la fuite à l'opposé.
  */
-function raids(state: GameState, send: Send): void {
+function raids(state: GameState, send: Send, rules: Temper): void {
   for (const party of [...state.raids]) {
     const camp = state.camps.find((c) => c.id === party.campId)
-    if (!camp || repelOdds(campDefense(state, camp), party.size) >= BOT_RULES.fightOdds) continue
+    if (!camp || repelOdds(campDefense(state, camp), party.size) >= rules.fightOdds) continue
     // Les matériaux d'abord (ils s'entassent), les vivres ensuite.
     const kind = [...TRIBUTE_KINDS].reverse().find((k) => cannotPayRaid(state, party, k) === null)
     if (kind) send(state, { type: 'payRaid', raidId: party.id, with: kind })
@@ -275,9 +317,56 @@ function flee(state: GameState, camp: Camp, party: RaidParty, send: Send): void 
 }
 
 /** Un présent aux voisins qui deviennent hostiles. */
-function diplomacy(state: GameState, send: Send): void {
+function diplomacy(state: GameState, send: Send, rules: Temper): void {
   for (const people of state.peoples) {
-    if (!people.met || people.relation >= BOT_RULES.giftBelow) continue
+    if (!people.met || people.relation >= rules.giftBelow) continue
     if (cannotGift(state, people) === null) send(state, { type: 'gift', people: people.owner })
   }
+}
+
+/** Mois de repas que la tribu a devant elle. */
+function monthsOfFood(state: GameState): number {
+  return storedFood(state) / Math.max(1, state.tribe.population)
+}
+
+/** Échange le silex qui déborde, et achète les métaux qui manquent quand les vivres abondent. */
+function commerce(state: GameState, send: Send): void {
+  for (const people of state.peoples) {
+    if (!people.met) continue
+    const surplus =
+      (state.tribe.materials.silex ?? 0) >= (MATERIAL_CAP.silex ?? 0) * BOT_RULES.tradeSurplus
+    if (
+      (surplus || monthsOfFood(state) < BOT_RULES.tradeMonths) &&
+      cannotTrade(state, people) === null
+    )
+      send(state, { type: 'trade', people: people.owner })
+    for (const kind of BUYABLE_KINDS)
+      if (
+        (state.tribe.materials[kind] ?? 0) < BOT_RULES.buyBelow &&
+        monthsOfFood(state) >= BOT_RULES.buyMonths &&
+        cannotBuy(state, people, kind) === null
+      )
+        send(state, { type: 'buy', people: people.owner, kind })
+  }
+}
+
+/** De temps en temps, la bande la mieux pourvue part voir ce qu'il y a au-delà du connu. */
+function explore(state: GameState, send: Send, rules: Temper, unreachable: Set<string>): void {
+  if (state.clock.tick === 0 || state.clock.tick % rules.exploreEvery !== 0) return
+  let best: Camp | null = null
+  let most = 0
+  for (const band of bandsOf(state)) {
+    const months = larderOf(band).food / Math.max(1, band.members ?? 0)
+    // Une bande déjà en route garde son but ; des colons vont fonder leur village.
+    if (band.target || (!band.roaming && state.inventions.ranks.agriculture)) continue
+    if (months >= BOT_RULES.exploreMonths && months > most) {
+      best = band
+      most = months
+    }
+  }
+  if (!best) return
+  const site = frontierTarget(state.world, state.fog, best)
+  if (!site || unreachable.has(`${site.x},${site.y}`)) return
+  if (!send(state, { type: 'moveCamp', campId: best.id, ...site }).ok)
+    unreachable.add(`${site.x},${site.y}`)
 }

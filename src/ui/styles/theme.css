@@ -51,8 +51,13 @@ button {
   font-size: 16px;
 }
 
-.ink-button:hover {
+.ink-button:hover:not(:disabled) {
   background: rgba(58, 44, 30, 0.08);
+}
+
+.ink-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ink-button.primary {
