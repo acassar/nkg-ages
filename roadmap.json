@@ -298,6 +298,10 @@
           "status": "done"
         },
         {
+          "title": "Une voie à choisir à chaque nouvelle ère",
+          "status": "done"
+        },
+        {
           "title": "Pause automatique, camps en attente signalés, Tab d’un camp à l’autre",
           "status": "done"
         },
@@ -404,6 +408,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "À chaque nouvelle ère, le peuple choisit une voie parmi trois (récoltes, naissances, défense, savoirs, échanges, réserves) ; la chronique retient aussi le premier fleuve franchi"
+    },
     {
       "date": "2026-12-24",
       "text": "Le silex et le métal ne s’entassent plus : on les use en outils ou en armes, ou on donne une grande fête"

@@ -148,6 +148,11 @@ export {
   perk,
   START_CHOICES,
   cannotHuntMammoth,
+  cannotOrient,
+  tradeRate,
+  pendingOrientation,
+  orientationsOf,
+  orientationBonus,
   mammothSeenBy,
   smokeOf,
 } from './game'
@@ -210,3 +215,10 @@ export * from './hunting/mammoth'
 export { MAMMOTH_HUNT } from './content/fauna'
 export { sameLand } from './units/path'
 export { REQUEST_RULES, REQUESTS, type RequestKind } from './content/requests'
+export {
+  ORIENTATIONS,
+  orientationRules,
+  type OrientationId,
+  type OrientationRules,
+  type OrientationEffect,
+} from './content/orientations'

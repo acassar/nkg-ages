@@ -9,6 +9,8 @@ import {
   cannotBuildWork,
   campCrowding,
   cannotHuntMammoth,
+  pendingOrientation,
+  orientationsOf,
   mammothOdds,
   larderOf,
   campCapacity,
@@ -74,6 +76,7 @@ export function createBot(_seed: string, send: Send = applyCommand): Bot {
   return {
     play(state) {
       decide(state, send)
+      orient(state, send)
       invent(state, send)
       grow(state, send, unreachable)
       mammoth(state, send)
@@ -84,6 +87,16 @@ export function createBot(_seed: string, send: Send = applyCommand): Bot {
       raids(state, send)
     },
   }
+}
+
+/** La voie de l'ère : la défense si des pillards rôdent, sinon la première proposée. */
+function orient(state: GameState, send: Send): void {
+  const era = pendingOrientation(state)
+  if (!era) return
+  const ways = orientationsOf(era.id)
+  const threatened = state.raids.length > 0 || state.peoples.some((p) => p.relation < 0)
+  const way = (threatened && ways.find((w) => w.effects.defense)) || ways[0]
+  if (way) send(state, { type: 'orient', orientation: way.id })
 }
 
 /**

@@ -81,13 +81,22 @@ describe('passage d’ère', () => {
         inventions: 6,
         historyGap: -500,
         opens: ['Poterie'],
+        choices: [{ id: 'semeurs', name: 'Les semeurs', gain: 'Champs +10 %' }],
+        chosen: null,
       },
     })
     await flushPromises()
     expect(plate.text()).toContain('500 ans de retard')
     expect(plate.text()).toContain('Poterie')
     expect(game.view!.paused).toBe(true)
-    await plate.find('[data-testid=era-chronicle]').trigger('click')
+    // Pas de suite tant que la voie n'est pas choisie.
+    const button = () => plate.find('[data-testid=era-chronicle]')
+    expect(button().attributes('disabled')).toBeDefined()
+    const passage = game.view!.passage!
+    push({ ...game.view!, journal: [], passage: { ...passage, chosen: 'semeurs' } })
+    await flushPromises()
+    expect(plate.find('[data-testid=orient-semeurs]').classes()).toContain('taken')
+    await button().trigger('click')
     await flushPromises()
     expect(sent).toHaveBeenCalledWith(true)
     expect(plate.find('[data-testid=era-plate]').exists()).toBe(false)

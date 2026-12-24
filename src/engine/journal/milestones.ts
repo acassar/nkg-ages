@@ -20,6 +20,7 @@ export interface Told {
   stolen?: number
   camp?: { name: string }
   campId?: number
+  orientation?: string
 }
 
 const DECADE = 120
@@ -33,6 +34,10 @@ function milestoneKey(event: Told, tick: number): string | null {
       return `ere:${event.era}`
     case 'eraGoal':
       return `objectif:${event.era}`
+    case 'oriented':
+      return `voie:${event.orientation}`
+    case 'riverCrossed':
+      return 'fleuve'
     case 'victory':
     case 'defeat':
       return event.type

@@ -152,7 +152,12 @@ export const useGameStore = defineStore('game', () => {
     if (next.journalFull) {
       journal.value = next.journal
       chronicle.value = next.journal.filter((e) => e.story)
-      passage.value = null
+      // Une partie reprise avec une voie à choisir rouvre la planche.
+      passage.value =
+        pausable && next.outcome?.type !== 'defeat' && next.passage?.chosen === null
+          ? next.passage
+          : null
+      passageResume = false
       journalRead.value = next.journal.at(-1)?.id ?? 0
       wasResearching = researching(next)
       return
@@ -365,6 +370,8 @@ export const useGameStore = defineStore('game', () => {
     else await send({ type: 'setPaused', paused: false })
   }
   const gift = (people: number) => send({ type: 'gift', people })
+  const orient = (orientation: NonNullable<GameView['passage']>['choices'][number]['id']) =>
+    send({ type: 'orient', orientation })
   const setMaterialUse = (use: 'garder' | 'outils' | 'armes') =>
     send({ type: 'setMaterialUse', use })
   const feast = () => send({ type: 'feast' })
@@ -476,6 +483,7 @@ export const useGameStore = defineStore('game', () => {
     buildCity,
     buildWork,
     setMaterialUse,
+    orient,
     feast,
     choose,
     closeReport,

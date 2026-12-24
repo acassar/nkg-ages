@@ -14,7 +14,7 @@ import { createLarder } from '../tribe/tribe'
 import type { SaveData } from './format'
 
 /** Version du format écrit par ce jeu. */
-export const SAVE_VERSION = 9
+export const SAVE_VERSION = 10
 
 /** Convertit, sur place, une sauvegarde d'une version vers la suivante. */
 type Migration = (save: SaveData) => void
@@ -29,6 +29,7 @@ export const MIGRATIONS: readonly Migration[] = [
   fromVersion6,
   fromVersion7,
   fromVersion8,
+  fromVersion9,
 ]
 
 /**
@@ -151,4 +152,9 @@ function fromVersion8(save: SaveData): void {
 /** La version 8 a les demandes des voisins : aucune n'attendait avant elles. */
 function fromVersion7(save: SaveData): void {
   save.request = null
+}
+
+/** La version 10 a les voies d'ère : aucune n'est choisie, celle de l'ère en cours se propose. */
+function fromVersion9(save: SaveData): void {
+  save.orientations = {}
 }

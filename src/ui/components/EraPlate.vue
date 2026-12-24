@@ -12,6 +12,8 @@ const passage = computed(() =>
 const remembered = computed(() =>
   passage.value ? highlights(game.chronicle, 4, passage.value.previous) : [],
 )
+/** La voie prise, lue sur la vue à jour (la planche, elle, est figée). */
+const chosen = computed(() => game.view?.passage?.chosen ?? null)
 const gap = computed(() => {
   const years = passage.value?.historyGap ?? 0
   if (years === 0) return null
@@ -63,11 +65,39 @@ const DRAWINGS = {
         <h3>Ce qui s’ouvre</h3>
         <p>{{ passage.opens.join(' · ') }}</p>
       </div>
+      <div class="block" data-testid="era-orientations">
+        <h3>{{ chosen ? 'La voie choisie' : 'Choisissez la voie de votre peuple' }}</h3>
+        <div class="ways">
+          <button
+            v-for="way in passage.choices"
+            :key="way.id"
+            class="way"
+            :class="{ taken: chosen === way.id }"
+            :disabled="chosen !== null"
+            :aria-pressed="chosen === way.id"
+            :data-testid="`orient-${way.id}`"
+            @click="game.orient(way.id)"
+          >
+            <b>{{ way.name }}</b>
+            <span>{{ way.gain }}</span>
+          </button>
+        </div>
+      </div>
       <div class="actions">
-        <button class="ink-button" data-testid="era-continue" @click="game.closePassage()">
+        <button
+          class="ink-button"
+          data-testid="era-continue"
+          :disabled="!chosen"
+          @click="game.closePassage()"
+        >
           Continuer
         </button>
-        <button class="ink-button" data-testid="era-chronicle" @click="game.closePassage(true)">
+        <button
+          class="ink-button"
+          data-testid="era-chronicle"
+          :disabled="!chosen"
+          @click="game.closePassage(true)"
+        >
           Lire la chronique
         </button>
       </div>
@@ -132,6 +162,55 @@ svg {
 ul {
   margin: 0;
   padding-left: 18px;
+}
+.ways {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+.way {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 6px;
+  border: 1px solid var(--ink-soft);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.way:hover:enabled,
+.way:focus-visible {
+  background: rgba(90, 60, 30, 0.1);
+}
+.way:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.way.taken {
+  opacity: 1;
+  border: 2px solid var(--ink);
+  background: rgba(90, 60, 30, 0.14);
+}
+.way b {
+  font-family: var(--serif);
+  font-weight: normal;
+  font-size: 16px;
+}
+.way span {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+@media (max-width: 480px) {
+  .ways {
+    grid-template-columns: 1fr;
+  }
+}
+.actions .ink-button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .actions {
   display: flex;

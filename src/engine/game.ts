@@ -1,5 +1,12 @@
 import type { Command, CommandResult } from './commands'
 import { ERAS, FIRST_ERA, SCORE_RULES, type EraId, type EraRules } from './content/eras'
+import {
+  ORIENTATIONS,
+  orientationRules,
+  type OrientationEffect,
+  type OrientationId,
+  type OrientationRules,
+} from './content/orientations'
 import { CHALLENGES, type ChallengeFact, type ChallengeRules } from './content/challenges'
 import { CLIMATE_ACTS, type ClimatePhase } from './content/climateActs'
 import { climatePhase, climateStrength, climateSwing, climateYield } from './climate/acts'
@@ -410,6 +417,10 @@ export type GameEvent =
   | { type: 'bandGaveUp'; campId: number }
   /** Un village (ou une cité) déménagé s'est réinstallé sur son nouveau site. */
   | { type: 'relocated'; campId: number; city: boolean; camp?: CampRef }
+  /** La tribu choisit la voie de son ère. */
+  | { type: 'oriented'; orientation: OrientationId }
+  /** Une bande passe un fleuve pour la première fois. */
+  | { type: 'riverCrossed'; campId: number; camp?: CampRef }
   /** La grande fête a attiré des gens. */
   | { type: 'feast'; newcomers: number }
 
@@ -479,6 +490,8 @@ export interface GameState {
   tribe: PlayerTribe
   /** Outils, armes et grandes fêtes : à quoi passent les matériaux. */
   usage: UsageState
+  /** La voie choisie à l'entrée de chaque ère. */
+  orientations: Partial<Record<EraId, OrientationId>>
   /** Gisements de ressources, tous connus du moteur ; la vue ne montre que les découverts. */
   deposits: Deposit[]
   /** Merveilles du monde (souvent aucune ou une ou deux) : fixées à la création. */
@@ -534,7 +547,12 @@ export function emit(
   event: GameEvent,
   at: { x: number; y: number } | null = null,
 ): void {
-  if (event.type === 'famine' || event.type === 'herdTamed' || event.type === 'relocated') {
+  if (
+    event.type === 'famine' ||
+    event.type === 'herdTamed' ||
+    event.type === 'relocated' ||
+    event.type === 'riverCrossed'
+  ) {
     const camp = state.camps.find((c) => c.id === event.campId)
     if (camp?.name) event.camp = { name: camp.name, village: camp.village === true }
   }
@@ -586,6 +604,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     year: drawYear(world, 0),
     tribe: { population: TRIBE_RULES.startPopulation, materials: {} },
     usage: createUsage(),
+    orientations: {},
     deposits: placeDeposits(world, createRng(`ressources:${world.seed}`)),
     wonders: placeWonders(world, site, createRng(`merveilles:${world.seed}`)),
     achievements: {},
@@ -1355,6 +1374,14 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     }
     case 'choose':
       return choose(state, command.choice)
+    case 'orient': {
+      const reason = cannotOrient(state, command.orientation)
+      if (reason) return { ok: false, reason }
+      const rules = orientationRules(command.orientation)!
+      state.orientations[rules.era] = rules.id
+      emit(state, { type: 'oriented', orientation: rules.id })
+      return { ok: true }
+    }
     case 'setMaterialUse': {
       if (!MATERIAL_USES.includes(command.use)) return { ok: false, reason: 'Usage inconnu' }
       if (command.use !== state.usage.use)
@@ -1641,6 +1668,7 @@ function marchBands(state: GameState, pace: number): boolean {
     else if (band.convoy && !band.target) arrived.push(band)
     state.inventions.walked++
     moved = true
+    noteRiver(state, band)
   }
   // Un village en route arrivé à son site s'y réinstalle seul, si le site est encore libre ;
   // sinon il attend qu'on le mène ailleurs (ou qu'on l'installe là où il est).
@@ -1651,6 +1679,39 @@ function marchBands(state: GameState, pace: number): boolean {
     settle(state, convoy)
   }
   return moved
+}
+
+/** Le premier passage d'un fleuve reste dans la chronique (les jalons ne s'effacent pas). */
+function noteRiver(state: GameState, band: Camp): void {
+  if (!state.world.river[cellOf(state, band.x, band.y)]) return
+  if (state.journal.some((e) => e.event.type === 'riverCrossed')) return
+  emit(state, { type: 'riverCrossed', campId: band.id }, band)
+}
+
+/** L'ère dont la voie reste à choisir : l'ère où l'on est, hors la première. */
+export function pendingOrientation(state: GameState): EraRules | null {
+  const era = currentEra(state.inventions.entered)
+  return era.id !== FIRST_ERA.id && !state.orientations[era.id] ? era : null
+}
+
+/** Les voies que propose une ère. */
+export function orientationsOf(era: EraId): OrientationRules[] {
+  return ORIENTATIONS.filter((o) => o.era === era)
+}
+
+export function cannotOrient(state: GameState, id: OrientationId): string | null {
+  const rules = orientationRules(id)
+  if (!rules) return 'Voie inconnue'
+  if (pendingOrientation(state)?.id !== rules.era) return 'Aucune voie à choisir pour cette ère'
+  return null
+}
+
+/** Somme d'un effet sur les voies choisies. */
+export function orientationBonus(state: GameState, effect: OrientationEffect): number {
+  let sum = 0
+  for (const id of Object.values(state.orientations))
+    sum += orientationRules(id)?.effects[effect] ?? 0
+  return sum
 }
 
 /**
@@ -1915,6 +1976,7 @@ function harvest(state: GameState): void {
     inventionMean(inv, 'bronze') / 100 +
     inventionMean(inv, 'fer') / 100 +
     perk(state, 'gather') +
+    orientationBonus(state, 'harvest') +
     toolsBonus(state.usage)
   const growth = growthBonus(state)
   const famineShield = Math.min(
@@ -1950,7 +2012,10 @@ function harvest(state: GameState): void {
     // Les moissons rentrent avant le repas du mois ; la réserve les borne comme le reste.
     const crops =
       (camp.members ?? 0) > 0
-        ? (fields.get(camp) ?? 0) * year * climate * (1 + toolsBonus(state.usage))
+        ? (fields.get(camp) ?? 0) *
+          year *
+          climate *
+          (1 + toolsBonus(state.usage) + orientationBonus(state, 'harvest'))
         : 0
     larder.food += crops
     larder.lastCrops = crops
@@ -2178,7 +2243,8 @@ function growthBonus(state: GameState): number {
   return (
     inventionMean(state.inventions, 'feu') / 100 +
     wonderEffect(state, 'growth') +
-    perk(state, 'growth')
+    perk(state, 'growth') +
+    orientationBonus(state, 'growth')
   )
 }
 
@@ -2244,7 +2310,8 @@ export function forageFactors(state: GameState, camp: Camp): ForageFactors {
       1 +
       Math.max(0, inventionMean(state.inventions, 'panier')) / 100 +
       inventionMean(state.inventions, 'bronze') / 100 +
-      perk(state, 'gather'),
+      perk(state, 'gather') +
+      orientationBonus(state, 'harvest'),
   }
 }
 
@@ -2294,7 +2361,7 @@ export function cannotTrade(state: GameState, people: People | undefined): strin
 
 /** Ce que vaut la monnaie dans un échange : 1, plus sa statistique (+20 % à +80 %). */
 export function tradeRate(state: GameState): number {
-  return 1 + inventionMean(state.inventions, 'monnaie') / 100
+  return 1 + inventionMean(state.inventions, 'monnaie') / 100 + orientationBonus(state, 'trade')
 }
 
 /** Rations reçues pour un échange de silex : plus avec la monnaie. */
@@ -2488,7 +2555,9 @@ export function campDefense(state: GameState, camp: Camp): number {
   for (const c of defenders(state, camp))
     defense += defenseOf(c) * (c.works?.includes('rempart') ? WORK_EFFECTS.rempartDefense : 1)
   return (
-    armedDefense(state.inventions, defense) * (1 + armsBonus(state.usage)) +
+    armedDefense(state.inventions, defense) *
+      (1 + armsBonus(state.usage)) *
+      (1 + orientationBonus(state, 'defense')) +
     allySupport(state, camp)
   )
 }
@@ -3424,6 +3493,7 @@ function storageBonus(state: GameState, camp: Camp): number {
     inventionMean(state.inventions, 'poterie') +
     inventionMean(state.inventions, 'brique') +
     perk(state, 'storage') +
+    orientationBonus(state, 'storage') +
     // Un village en route emporte ses greniers.
     (camp.village || camp.convoy ? VILLAGE_RULES.storageMonths : 0) +
     (camp.city || camp.convoy === 'city' ? CITY_RULES.storageMonths : 0) +
@@ -3453,6 +3523,7 @@ export function inventionBoost(state: GameState): number {
     workCount(state, 'temple') * WORK_EFFECTS.templeWork +
     wonderEffect(state, 'work') +
     perk(state, 'research') +
+    orientationBonus(state, 'research') +
     toolsBonus(state.usage)
   )
 }

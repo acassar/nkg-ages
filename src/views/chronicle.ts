@@ -2,7 +2,14 @@
  * La chronique : les jalons du journal, racontés. Le moteur choisit ce qui fait date
  * (`milestonesOf`), cette vue l'écrit en une phrase.
  */
-import { ANIMAL_RULES, ERAS, eraWith, INVENTION_RULES, type GameEvent } from '@/engine'
+import {
+  ANIMAL_RULES,
+  ERAS,
+  eraWith,
+  INVENTION_RULES,
+  orientationRules,
+  type GameEvent,
+} from '@/engine'
 import type { StoryView } from './types'
 
 const DEEDS: Readonly<Record<string, (who: string) => string>> = {
@@ -24,6 +31,10 @@ export function storyOf(who: string, event: GameEvent): StoryView | null {
       return big(`${who} entre ${eraWith(era(event.era), 'dans')}.`)
     case 'eraGoal':
       return big(`${who} accomplit ce qu’il visait : l’objectif ${eraWith(era(event.era), 'de')}.`)
+    case 'oriented':
+      return big(`${who} choisit de suivre la voie ${orientationRules(event.orientation)!.way}.`)
+    case 'riverCrossed':
+      return small(`La bande ${event.camp?.name ?? 'des éclaireurs'} franchit son premier fleuve.`)
     case 'victory':
       return big(`${who} n’est plus une poignée de rôdeurs : sa première grande œuvre est faite.`)
     case 'defeat':

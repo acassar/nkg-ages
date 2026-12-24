@@ -5,6 +5,7 @@ import type { Speed } from './core/clock'
 import type { BuyableKind } from './content/relations'
 import type { WorkKind } from './content/works'
 import type { MaterialUse } from './content/usages'
+import type { OrientationId } from './content/orientations'
 
 /**
  * Commandes : la seule façon d'agir sur une partie.
@@ -71,6 +72,8 @@ export type Command =
   | { type: 'relocateVillage'; campId: number; x: number; y: number }
   /** Bâtit un ouvrage dans ce village (remparts) ou cette cité (aqueduc, temple). */
   | { type: 'buildWork'; campId: number; work: WorkKind }
+  /** Choisit la voie du peuple pour l'ère où il est (une fois). */
+  | { type: 'orient'; orientation: OrientationId }
   /** Dit à quoi passent les matériaux : gardés, ou usés en outils ou en armes. */
   | { type: 'setMaterialUse'; use: MaterialUse }
   /** Une grande fête : des matériaux et des vivres contre des nouveaux venus et l'amitié. */
