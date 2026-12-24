@@ -101,6 +101,7 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".peoples[].zone",
     ".raids",
     ".report",
+    ".request",
     ".rng",
     ".territory",
     ".territory.frontiers",
@@ -123,6 +124,6 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".wonders[].y",
     ".world",
   ],
-  "version": 7,
+  "version": 8,
 }
 `;

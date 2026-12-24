@@ -47,6 +47,11 @@ export function cueOf(event: GameEvent): SoundCue | null {
     case 'rare':
     case 'dilemma':
       return EVENT_RULES[event.event].harmful ? 'coupDuSort' : 'aubaine'
+    // La réponse à un choix : le joueur vient de la donner.
+    case 'requestAnswered':
+      return null
+    case 'request':
+      return 'rencontre'
     case 'raidPaid':
     case 'raidEscaped':
     case 'winter':

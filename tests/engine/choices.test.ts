@@ -14,6 +14,7 @@ import {
   type GameState,
 } from '@/engine/game'
 import { loadGame, saveGame } from '@/engine/save/save'
+import { MATERIAL_CAP } from '@/engine/content/resources'
 import { home } from '../home'
 
 const options = { seed: 'choix', randomStart: false, width: 192, height: 96, secrets: false }
@@ -284,5 +285,20 @@ describe('événements à choix : le rythme', () => {
       }),
       { numRuns: 20 },
     )
+  })
+})
+
+describe('réserve pleine', () => {
+  it('un choix n’annonce pas plus de matériaux qu’il n’en entre', () => {
+    const g = asked('pierres', 30)
+    const rules = DILEMMAS.pierres!.choices.find((c) => c.id === 'ramasser')!
+    for (const [have, gain] of [
+      [0, 6],
+      [MATERIAL_CAP.silex! - 2, 2],
+      [MATERIAL_CAP.silex! + 50, 0],
+    ] as const) {
+      g.tribe.materials.silex = have
+      expect(choiceEffects(g, rules).silex).toBe(gain)
+    }
   })
 })

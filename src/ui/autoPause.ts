@@ -50,6 +50,7 @@ export function researching(view: GameView): boolean {
 const KINDS: Readonly<Partial<Record<JournalKind, AutoPauseId>>> = {
   raidComing: 'raid',
   dilemma: 'choix',
+  request: 'choix',
   raid: 'raid',
   famine: 'famine',
   invented: 'savoir',
