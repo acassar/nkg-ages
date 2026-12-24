@@ -10,6 +10,7 @@ import {
   type JournalEntryView,
   type InventionKind,
   type NewGameOptions,
+  type PassageView,
   type SaveData,
   type SaveSlot,
   type SaveSummary,
@@ -77,6 +78,14 @@ export const useGameStore = defineStore('game', () => {
   /** Journal de la partie, du plus ancien au plus récent. */
   const journal = shallowRef<JournalEntryView[]>([])
   const journalOpen = ref(false)
+  /** Onglet du panneau : les nouvelles (journal) ou le récit (chronique). */
+  const journalTab = ref<'journal' | 'chronique'>('journal')
+  /** Les moments qui font date, sans limite : la chronique les garde tous. */
+  const chronicle = shallowRef<JournalEntryView[]>([])
+  /** La planche du passage d'ère à l'écran (figée à son ouverture), ou null. */
+  const passage = shallowRef<PassageView | null>(null)
+  /** Le temps tournait quand elle s'est ouverte : la refermer le relance. */
+  let passageResume = false
   /** Dernière ligne lue : au-delà, le bouton du journal compte les dangers. */
   const journalRead = ref(0)
   const toasts = shallowRef<Toast[]>([])
@@ -142,6 +151,8 @@ export const useGameStore = defineStore('game', () => {
   function follow(next: GameView) {
     if (next.journalFull) {
       journal.value = next.journal
+      chronicle.value = next.journal.filter((e) => e.story)
+      passage.value = null
       journalRead.value = next.journal.at(-1)?.id ?? 0
       wasResearching = researching(next)
       return
@@ -149,14 +160,27 @@ export const useGameStore = defineStore('game', () => {
     const last = journal.value.at(-1)?.id ?? 0
     const fresh = next.journal.filter((e) => e.id > last)
     if (fresh.length) journal.value = [...journal.value, ...fresh].slice(-JOURNAL_SHOWN)
+    const told = fresh.filter((e) => e.story)
+    if (told.length) chronicle.value = [...chronicle.value, ...told]
     if (journalOpen.value) journalRead.value = journal.value.at(-1)?.id ?? 0
     const now = researching(next)
     const reason = pausable ? autoPauseReason(autoPause.value, fresh, wasResearching && !now) : null
     wasResearching = now
+    // La victoire n'arrête pas la partie : seule une défaite empêche la planche.
+    const entering =
+      pausable &&
+      next.outcome?.type !== 'defeat' &&
+      fresh.some((e) => e.kind === 'eraReached') &&
+      next.passage !== null
+    if (entering) {
+      passage.value = next.passage
+      // Une pause demandée par ailleurs (réglages, bilan) reste après la planche.
+      passageResume = !reason && !next.paused
+    }
     if (reason && !next.paused && !next.outcome) {
       toast(`Pause : ${reason}.`)
       void setPaused(true)
-    }
+    } else if (entering && !next.paused) void setPaused(true)
   }
 
   function receive(next: GameView) {
@@ -218,6 +242,8 @@ export const useGameStore = defineStore('game', () => {
     report(null)
     clearToasts()
     journal.value = []
+    chronicle.value = []
+    passage.value = null
     journalOpen.value = false
     try {
       disconnect()
@@ -284,6 +310,16 @@ export const useGameStore = defineStore('game', () => {
     treeOpen.value = open
     if (open) journalOpen.value = false
   }
+  /** Referme la planche d'ère ; `read` ouvre la chronique à la place. */
+  const closePassage = async (read = false) => {
+    const resume = passageResume && !view.value?.dilemma && !view.value?.report
+    passage.value = null
+    passageResume = false
+    if (read) {
+      journalTab.value = 'chronique'
+      toggleJournal(true)
+    } else if (resume) await send({ type: 'setPaused', paused: false })
+  }
   const toggleJournal = (open = !journalOpen.value) => {
     journalOpen.value = open
     if (!open) return
@@ -317,7 +353,9 @@ export const useGameStore = defineStore('game', () => {
   /** Ferme le bilan d'ère et relance le temps. */
   const closeReport = async () => {
     await send({ type: 'closeReport' })
-    await send({ type: 'setPaused', paused: false })
+    // La planche d'ère attend son tour : c'est elle qui relancera le temps.
+    if (passage.value) passageResume = true
+    else await send({ type: 'setPaused', paused: false })
   }
   const gift = (people: number) => send({ type: 'gift', people })
   const trade = (people: number) => send({ type: 'trade', people })
@@ -375,6 +413,8 @@ export const useGameStore = defineStore('game', () => {
     treeOpen.value = false
     journalOpen.value = false
     journal.value = []
+    chronicle.value = []
+    passage.value = null
     clearToasts()
     report(null)
   }
@@ -396,6 +436,10 @@ export const useGameStore = defineStore('game', () => {
     mapWash,
     journal,
     journalOpen,
+    journalTab,
+    chronicle,
+    passage,
+    closePassage,
     journalRead,
     toggleJournal,
     toasts,

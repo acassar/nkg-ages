@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { highlights } from '../chronicle'
 import { useGameStore } from '../stores/game'
 
 const game = useGameStore()
 /** La défaite reste à l'écran. Les objectifs atteints ont leur bilan (voir `report`). */
 const defeat = computed(() => (game.view?.outcome?.type === 'defeat' ? game.view.outcome : null))
 const report = computed(() => (defeat.value ? null : (game.view?.report ?? null)))
+/** Ce qu'on retiendra d'un peuple disparu. */
+const remembered = computed(() => highlights(game.chronicle, 4))
 </script>
 
 <template>
@@ -22,6 +25,9 @@ const report = computed(() => (defeat.value ? null : (game.view?.report ?? null)
         Vers {{ defeat.dateLabel }}, le dernier membre du {{ game.view?.identity.name }} s'est
         éteint.
       </p>
+      <ul v-if="remembered.length" class="remembered" data-testid="remembered">
+        <li v-for="e in remembered" :key="e.id">Vers {{ e.year }} : {{ e.story!.text }}</li>
+      </ul>
       <p class="score">
         Score <b>{{ defeat.score }}</b>
       </p>
@@ -77,6 +83,11 @@ h2 {
   font-family: var(--serif);
   font-weight: normal;
   font-size: 28px;
+}
+.remembered {
+  text-align: left;
+  font-family: var(--serif);
+  padding-left: 18px;
 }
 .score b {
   font-family: var(--serif);

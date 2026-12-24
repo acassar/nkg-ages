@@ -11,7 +11,7 @@ export interface JournalEntry<E> {
   event: E
 }
 
-/** Entrées gardées au plus : les plus anciennes s'effacent. */
+/** Entrées gardées au plus : les plus anciennes s'effacent, les jalons en dernier. */
 export const JOURNAL_SIZE = 300
 
 export function record<E>(
@@ -19,6 +19,8 @@ export function record<E>(
   tick: number,
   event: E,
   at: { x: number; y: number } | null,
+  /** Entrées à garder tant qu'il en reste d'autres à effacer (les jalons de la chronique). */
+  protect?: (journal: readonly JournalEntry<E>[]) => ReadonlySet<number>,
 ): JournalEntry<E> {
   const entry = {
     id: (journal.at(-1)?.id ?? 0) + 1,
@@ -27,6 +29,10 @@ export function record<E>(
     event,
   }
   journal.push(entry)
-  if (journal.length > JOURNAL_SIZE) journal.splice(0, journal.length - JOURNAL_SIZE)
+  while (journal.length > JOURNAL_SIZE) {
+    const kept = protect?.(journal)
+    const oldest = kept ? journal.findIndex((e) => !kept.has(e.id)) : 0
+    journal.splice(Math.max(0, oldest), 1)
+  }
   return entry
 }

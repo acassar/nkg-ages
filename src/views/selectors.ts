@@ -50,6 +50,7 @@ import {
   practiceLevel,
   practicedShare,
   isSecret,
+  milestonesOf,
   rumorMonthsLeft,
   rankOdds,
   PRACTICE_RULES,
@@ -143,6 +144,7 @@ import {
   EMBLEMS,
   PEOPLE_COLORS,
 } from '@/engine'
+import { capitalized, storyOf } from './chronicle'
 import { WORK_KINDS, WORK_RULES } from '@/engine/content/works'
 import type { ChallengeFact } from '@/engine/content/challenges'
 import type { ResourceKind } from '@/engine/content/resources'
@@ -163,6 +165,7 @@ import {
   type SeasonView,
   type JournalCategory,
   type JournalEntryView,
+  type PassageView,
   type GameView,
   type GridPatch,
   type TribeView,
@@ -292,6 +295,8 @@ export function buildGameView(state: GameState, full = false): GameView {
     notices: state.events.filter((e) => e.type !== 'dilemma').map((e) => noticeOf(state, e)),
     journal: journalViews(state, full ? state.journal : state.fresh),
     journalFull: full,
+    origin: originView(state),
+    passage: passageView(state),
     cues: cuesOf(state.events),
     tribe: tribeView(state),
     deposits: depositViews(state),
@@ -496,14 +501,57 @@ function roundGap(gap: number): number {
 
 /** Lignes du journal, datées et rédigées. */
 function journalViews(state: GameState, entries: GameState['journal']): JournalEntryView[] {
-  return entries.map((entry) => ({
-    id: entry.id,
-    date: `${SEASON_RULES[seasonOf(dateOfTick(entry.tick, startYear()).month)].name.toLowerCase()}, ${historyView(state, entry.tick).dateLabel}`,
-    category: categoryOf(entry.event),
-    kind: entry.event.type,
-    text: noticeOf(state, entry.event),
-    target: entry.at ? { ...entry.at } : null,
-  }))
+  if (entries.length === 0) return []
+  const milestones = milestonesOf(state.journal)
+  const who = `le ${state.identity.name}`
+  return entries.map((entry) => {
+    const { dateLabel, eraName } = historyView(state, entry.tick)
+    const story = milestones.has(entry.id) ? storyOf(who, entry.event) : null
+    return {
+      id: entry.id,
+      date: `${SEASON_RULES[seasonOf(dateOfTick(entry.tick, startYear()).month)].name.toLowerCase()}, ${dateLabel}`,
+      category: categoryOf(entry.event),
+      kind: entry.event.type,
+      text: noticeOf(state, entry.event),
+      target: entry.at ? { ...entry.at } : null,
+      year: dateLabel,
+      chapter: eraName,
+      story: story && { ...story, text: capitalized(story.text) },
+    }
+  })
+}
+
+function originView(state: GameState): GameView['origin'] {
+  const { dateLabel, eraName } = historyView(state, 0)
+  return {
+    year: dateLabel,
+    chapter: eraName,
+    text: `Le ${state.identity.name} allume ses premiers feux et se met en marche.`,
+  }
+}
+
+function passageView(state: GameState): PassageView | null {
+  const { entered, ranks } = state.inventions
+  const era = currentEra(entered)
+  const tick = entered[era.id]
+  if (era.id === FIRST_ERA.id || tick === undefined) return null
+  const then = historyView(state, tick)
+  return {
+    era: era.id as PassageView['era'],
+    name: era.name,
+    sub: era.sub,
+    dateLabel: then.dateLabel,
+    previous: historyView(state, tick - 1).eraName,
+    population: state.tribe.population,
+    inventions: Object.keys(ranks).length,
+    historyGap: then.historyGap,
+    opens: INVENTION_KINDS.filter(
+      (kind) =>
+        INVENTION_RULES[kind].era === era.id &&
+        ranks[kind] === undefined &&
+        !isSecret(state.inventions, kind),
+    ).map((kind) => INVENTION_RULES[kind].name),
+  }
 }
 
 function categoryOf(event: GameEvent): JournalCategory {

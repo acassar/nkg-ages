@@ -19,6 +19,9 @@ const entry = (id: number, kind: JournalKind, extra: Partial<JournalEntryView> =
   kind,
   text: `événement ${id}`,
   target: null,
+  year: '11 000 av. J.-C.',
+  chapter: 'Paléolithique',
+  story: null,
   ...extra,
 })
 
