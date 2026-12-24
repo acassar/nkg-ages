@@ -81,6 +81,7 @@ import {
   followPath,
   type DiscoveryWay,
   type InventionsState,
+  knowledgeEra,
 } from './inventions/inventions'
 import { rollStat } from './rarity/rarity'
 import { DICE_RULES, type PracticeKind } from './content/practice'
@@ -114,7 +115,7 @@ import { YEAR_RULES } from './content/years'
 import { RICHNESS_RULES } from './content/richness'
 import { RIVER_RULES } from './content/rivers'
 import { EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from './content/events'
-import { pickEvent } from './events/events'
+import { pickEvent, scriptedEvent } from './events/events'
 import {
   CHOICE_RULES,
   DILEMMAS,
@@ -351,6 +352,8 @@ export interface GameState {
   eventRng: Rng
   /** L'événement à choix en attente, ou null. */
   dilemma: Dilemma | null
+  /** Mois où chaque question a été posée pour la dernière fois (voir `spacingMonths`). */
+  asked: Partial<Record<EventKind, number>>
   /** Peuples voisins, et l'aléa de leurs décisions. */
   peoples: People[]
   peopleRng: Rng
@@ -440,6 +443,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     faunaRng: createRng(`errance:${world.seed}`),
     eventRng: createRng(`evenements:${world.seed}`),
     dilemma: null,
+    asked: {},
     peoples: [],
     peopleRng: createRng(`peuples:${world.seed}`),
     camps: [],
@@ -2302,19 +2306,26 @@ function fortune(state: GameState): void {
   if (tribe.population <= 0 || state.options.rareEvents === false) return
   const tick = state.clock.tick
   expireDilemma(state)
-  const kind = pickEvent(
+  const drawn = pickEvent(
     {
       month: tick % 12,
+      era: knowledgeEra(state.inventions),
       years: tick / 12,
       researching: state.inventions.current !== null,
       pending: state.dilemma !== null,
     },
     state.eventRng,
   )
+  // La question du début passe avant le tirage (qui a lieu quand même).
+  const kind = (state.dilemma ? null : scriptedEvent(tick)) ?? drawn
   if (!kind) return
   const rules = EVENT_RULES[kind]
   const camp = state.camps.find((c) => c.owner === PLAYER)
-  if (DILEMMAS[kind] && worthAsking(state, DILEMMAS[kind])) {
+  // Posée il y a moins de dix ans : la tribu fait comme la dernière fois, sans demander.
+  const last = state.asked[kind]
+  const recent = last !== undefined && tick - last < CHOICE_RULES.spacingMonths
+  if (DILEMMAS[kind] && !recent && worthAsking(state, DILEMMAS[kind])) {
+    state.asked[kind] = tick
     state.dilemma = { event: kind, since: tick }
     emit(state, { type: 'dilemma', event: kind }, camp ?? null)
     return
@@ -2354,9 +2365,12 @@ function fortune(state: GameState): void {
  * demander.
  */
 function worthAsking(state: GameState, rules: DilemmaRules): boolean {
-  return rules.choices.every(
-    (c) => c.capacityGain === undefined || choiceEffects(state, c).food >= state.tribe.population,
-  )
+  return rules.choices.every((c) => {
+    if (c.capacityGain !== undefined) return choiceEffects(state, c).food >= state.tribe.population
+    // Une réponse qui ne ferait qu'avancer une recherche, sans recherche, ne dit rien.
+    const onlyResearch = c.research !== undefined && !c.materials && c.population === undefined
+    return !onlyResearch || state.inventions.current !== null
+  })
 }
 
 /**
@@ -2408,7 +2422,7 @@ export function choiceEffects(state: GameState, choice: ChoiceRules): ChoiceEffe
   if (choice.population !== undefined) {
     const count = Math.max(
       choice.minPeople ?? 0,
-      Math.round(Math.abs(choice.population) * population),
+      Math.min(choice.maxPeople ?? Infinity, Math.round(Math.abs(choice.population) * population)),
     )
     // Un choix n'emporte jamais toute la tribu.
     people = choice.population < 0 ? -Math.min(count, Math.max(0, population - 1)) : count

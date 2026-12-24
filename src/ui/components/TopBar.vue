@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { SPEED_VALUES } from '@/client'
 import { useGameStore } from '../stores/game'
 import { useSoundStore } from '../stores/sound'
@@ -7,6 +7,23 @@ import EmblemIcon from './EmblemIcon.vue'
 
 const game = useGameStore()
 const sound = useSoundStore()
+
+/**
+ * La barre change de hauteur (lignes de la date, retour à la ligne sur un écran étroit) :
+ * les panneaux se rangent sous son bas, donné par la variable CSS `--sous-barre`.
+ */
+const bar = ref<HTMLElement | null>(null)
+let observer: ResizeObserver | null = null
+watch(bar, (element) => {
+  observer?.disconnect()
+  if (!element || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(() => {
+    const bottom = element.offsetTop + element.offsetHeight
+    element.parentElement?.style.setProperty('--sous-barre', `${bottom + 8}px`)
+  })
+  observer.observe(element)
+})
+onBeforeUnmount(() => observer?.disconnect())
 /** Dangers inscrits au journal depuis sa dernière lecture. */
 const unread = computed(
   () => game.journal.filter((e) => e.id > game.journalRead && e.category === 'danger').length,
@@ -14,7 +31,7 @@ const unread = computed(
 </script>
 
 <template>
-  <header v-if="game.view" class="topbar parchment">
+  <header v-if="game.view" ref="bar" class="topbar parchment">
     <div class="date">
       <span class="people" data-testid="people-name" :style="{ color: game.view.identity.color }"
         ><EmblemIcon :path="game.view.identity.emblem" />{{ game.view.identity.name }}</span
@@ -199,7 +216,13 @@ const unread = computed(
   gap: 18px;
   padding: 6px 12px;
   border-radius: 4px;
+  /* `max-content` : sinon le centrage ne laisse que la moitié de l'écran à la barre. */
+  width: max-content;
   max-width: calc(100% - 32px);
+  /* Dernier recours : rien ne sort de l'écran, la suite passe à la ligne. */
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 4px;
 }
 .date {
   display: flex;
@@ -292,6 +315,34 @@ const unread = computed(
   background: var(--ink);
   color: var(--paper);
 }
+/* Écran d'ordinateur courant : on resserre, le volume se règle avec le seul bouton muet. */
+@media (max-width: 1500px) {
+  .topbar {
+    gap: 10px;
+    padding: 6px 10px;
+  }
+  .tribe {
+    gap: 9px;
+  }
+  .tribe .label {
+    letter-spacing: 0;
+  }
+  .sound input {
+    display: none;
+  }
+  .speeds .ink-button {
+    padding: 2px 6px;
+    min-width: 28px;
+  }
+}
+/* Plus étroit : la tribu prend sa propre ligne, les commandes restent en haut. */
+@media (max-width: 1180px) {
+  .tribe {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}
 @media (max-width: 560px) {
   .date {
     min-width: 0;
@@ -299,16 +350,8 @@ const unread = computed(
   .quit {
     display: none;
   }
-  .topbar {
-    flex-wrap: wrap;
-    justify-content: center;
-    row-gap: 4px;
-    width: max-content;
-  }
-  .tribe {
-    order: 3;
-    flex-basis: 100%;
-    justify-content: center;
+  .sound input {
+    display: inline;
   }
   .tribe .soft {
     display: none;

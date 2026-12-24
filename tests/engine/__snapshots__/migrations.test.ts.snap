@@ -5,6 +5,7 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
   "champs": [
     ".abundance",
     ".achievements",
+    ".asked",
     ".bandCells",
     ".camps",
     ".camps[].id",
@@ -117,6 +118,6 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".wonders[].y",
     ".world",
   ],
-  "version": 5,
+  "version": 6,
 }
 `;

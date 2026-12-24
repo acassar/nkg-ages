@@ -82,6 +82,16 @@ function decide(state: GameState, send: Send): void {
         return months >= 4 ? 'abriter' : 'sauver'
       case 'migration':
         return months < 3 ? 'battue' : 'suivre'
+      case 'pierres':
+        return 'ramasser'
+      case 'ruche':
+        return months < 3 ? 'miel' : 'prudence'
+      case 'rongeurs':
+        return months >= 4 ? 'enfumer' : 'trier'
+      case 'querelle':
+        return months >= 3 && cannotChoose(state, 'festin') === null ? 'festin' : 'partir'
+      case 'colporteur':
+        return state.inventions.current ? 'ecouter' : 'vivres'
       default:
         return null
     }
@@ -100,7 +110,7 @@ function invent(state: GameState, send: Send): void {
   const fresh = INVENTION_KINDS.map((k, i) => ({
     k,
     i,
-    left: INVENTION_RULES[k].work * (1 - practicedShare(inv, k)),
+    left: (INVENTION_RULES[k].firstWork ?? INVENTION_RULES[k].work) * (1 - practicedShare(inv, k)),
   }))
     .filter((e) => !inv.ranks[e.k])
     .sort((a, b) => a.left - b.left || a.i - b.i)

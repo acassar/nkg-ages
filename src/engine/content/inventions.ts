@@ -65,6 +65,8 @@ export interface InventionRules {
   range: StatRange
   /** Travail nécessaire, en points (la tribu en produit chaque mois selon sa taille). */
   work: number
+  /** Travail du tout premier essai, s'il diffère (perfectionner part de `work`). */
+  firstWork?: number
   /** Matériaux consommés au lancement. */
   cost: Partial<Record<ResourceKind, number>>
   /** Inventions à faire d'abord. */
@@ -132,6 +134,8 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     unit: '%',
     range: { e: { mean: 10, spread: 0 }, s: { mean: 50, spread: 0 } },
     work: 140,
+    // La première question de la partie : le feu vient vers l'an 1,5.
+    firstWork: 38,
     cost: {},
   },
   peaux: {

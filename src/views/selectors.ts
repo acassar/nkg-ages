@@ -596,6 +596,9 @@ function rareNotice(event: Extract<GameEvent, { type: 'rare' }>): string {
         return `un filon de ${RESOURCE_RULES[rules.deposit!.kind].name.toLowerCase()} de rang ${event.rank} affleure sur le territoire`
       case 'etoile':
         return `une étoile filante inspire la tribu, la recherche en cours avance d'un coup`
+      // Les autres ne font que poser des questions.
+      default:
+        return 'rien ne change'
     }
   })()
   return `${rules.name} (${rules.rank}) : ${what}.`

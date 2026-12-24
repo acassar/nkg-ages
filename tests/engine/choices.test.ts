@@ -233,3 +233,56 @@ describe('événements à choix : les réponses', () => {
     expect(saveGame(copy)).toEqual(saveGame(g))
   })
 })
+
+describe('événements à choix : le rythme', () => {
+  it('pose la première question en moins d’une minute de jeu (mois 3), puis la ruche', () => {
+    const g = createGame(options)
+    for (let month = 0; month < 3; month++) step(g)
+    expect(g.dilemma).toEqual({ event: 'pierres', since: 3 })
+    expect(choose(g, 'ramasser').ok).toBe(true)
+    expect(g.tribe.materials.silex).toBeGreaterThanOrEqual(6)
+  })
+
+  it('ne repose pas la même question avant dix ans', () => {
+    const g = createGame(options)
+    g.clock.tick = 5 * 12
+    force(g, 'maladie')
+    step(g)
+    choose(g, 'ecarter')
+    g.clock.tick += CHOICE_RULES.spacingMonths - 12
+    const population = g.tribe.population
+    force(g, 'maladie')
+    step(g)
+    expect(g.dilemma).toBeNull()
+    expect(g.tribe.population).toBeGreaterThanOrEqual(population)
+    g.clock.tick += 12
+    force(g, 'maladie')
+    step(g)
+    expect(g.dilemma?.event).toBe('maladie')
+  })
+
+  it('se souvient des questions posées après une sauvegarde', () => {
+    const g = createGame(options)
+    for (let month = 0; month < 3; month++) step(g)
+    expect(loadGame(saveGame(g)).asked).toEqual({ pierres: 3 })
+  })
+
+  it('les soucis des villages attendent l’agriculture', () => {
+    const context = { month: 3, years: 10, researching: true }
+    for (const k of ['rongeurs', 'querelle', 'colporteur'] as const) {
+      expect(eventPossible(k, context)).toBe(false)
+      expect(eventPossible(k, { ...context, era: 'neolithique' })).toBe(true)
+    }
+  })
+
+  it('une maladie n’emporte jamais plus d’une poignée de gens, même d’un grand peuple', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 5000 }), (population) => {
+        const g = asked('maladie', population)
+        for (const c of DILEMMAS.maladie!.choices)
+          expect(-choiceEffects(g, c).people).toBeLessThanOrEqual(c.maxPeople!)
+      }),
+      { numRuns: 20 },
+    )
+  })
+})

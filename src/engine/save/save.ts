@@ -82,6 +82,7 @@ export function saveGame(state: GameState): SaveData {
     faunaRng: state.faunaRng.state,
     eventRng: state.eventRng.state,
     dilemma: copy(state.dilemma),
+    asked: copy(state.asked),
     peoples: copy(state.peoples),
     achievements: copy(state.achievements),
     peopleRng: state.peopleRng.state,
@@ -138,6 +139,7 @@ export function loadGame(save: SaveData): GameState {
   state.faunaRng = createRng(data.faunaRng)
   if (data.eventRng !== undefined) state.eventRng = createRng(data.eventRng)
   state.dilemma = copy(data.dilemma ?? null)
+  state.asked = copy(data.asked ?? {})
   state.peoples = copy(data.peoples ?? [])
   if (data.peopleRng !== undefined) state.peopleRng = createRng(data.peopleRng)
   state.achievements = copy(data.achievements ?? {})

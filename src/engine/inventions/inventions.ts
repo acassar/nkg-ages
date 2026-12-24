@@ -201,12 +201,14 @@ export function nextCost(
   state: InventionsState,
   kind: InventionKind,
 ): { work: number; materials: Partial<Record<ResourceKind, number>> } {
-  const factor = INVENTION_WORK.retryFactor ** (state.attempts[kind] ?? 0)
+  const attempts = state.attempts[kind] ?? 0
+  const factor = INVENTION_WORK.retryFactor ** attempts
   const rules = INVENTION_RULES[kind]
   const materials: Partial<Record<ResourceKind, number>> = {}
   for (const [k, v] of Object.entries(rules.cost) as [ResourceKind, number][])
     materials[k] = Math.ceil(v * factor)
-  return { work: Math.ceil(rules.work * factor), materials }
+  const work = attempts === 0 ? (rules.firstWork ?? rules.work) : Math.ceil(rules.work * factor)
+  return { work, materials }
 }
 
 /** Raison donnée pour un savoir encore secret. */

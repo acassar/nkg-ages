@@ -1,4 +1,5 @@
 import { DILEMMAS } from '../content/choices'
+import { eraIndex, type EraId } from '../content/eras'
 import { EVENT_KINDS, EVENT_RULES, EVENT_RULES_GLOBAL, type EventKind } from '../content/events'
 import type { Rng } from '../core/random'
 
@@ -10,11 +11,14 @@ export interface EventContext {
   researching: boolean
   /** La tribu a déjà un choix en attente : pas de second avant sa réponse. */
   pending?: boolean
+  /** Ère où la tribu est entrée par ses savoirs. */
+  era?: EraId
 }
 
 export function eventPossible(kind: EventKind, context: EventContext): boolean {
   const rules = EVENT_RULES[kind]
   if (rules.months && !rules.months.includes(context.month)) return false
+  if (rules.era && eraIndex(context.era ?? 'paleolithique') < eraIndex(rules.era)) return false
   if (rules.harmful && context.years < EVENT_RULES_GLOBAL.graceYears) return false
   if (context.pending && DILEMMAS[kind]) return false
   if (rules.invention !== undefined && !context.researching) return false
@@ -33,6 +37,11 @@ export function pickEvent(context: EventContext, rng: Rng): EventKind | null {
     roll -= chance
   }
   return null
+}
+
+/** La question du début prévue ce mois de la partie, ou null. */
+export function scriptedEvent(tick: number): EventKind | null {
+  return EVENT_KINDS.find((k) => EVENT_RULES[k].atMonth === tick) ?? null
 }
 
 /** Chance par mois où l'événement peut survenir : sur l'année, on retrouve `chancePerYear`. */
