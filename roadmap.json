@@ -418,6 +418,10 @@
   "log": [
     {
       "date": "2026-12-24",
+      "text": "Entretien : le fichier central du moteur (4 100 lignes) est découpé par domaine dans engine/game, sans changement de comportement"
+    },
+    {
+      "date": "2026-12-24",
       "text": "Dangers : les raids comptent. Troupes à la mesure de la rancune (2 à 4 pillards par combattant visé), une victoire incertaine coûte des vies, un pillage réussi incendie un ouvrage, tribut relevé ; la fiche des pillards annonce le coût d’un assaut gagné ou perdu. Mode paisible inchangé"
     },
     {

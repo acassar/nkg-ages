@@ -13,6 +13,13 @@ module.exports = {
       to: { pathNot: '^src/engine' },
     },
     {
+      name: 'partie-par-sa-porte',
+      comment: 'Hors de engine/game, la partie ne s’importe que par son index.',
+      severity: 'error',
+      from: { pathNot: '^src/engine/game/' },
+      to: { path: '^src/engine/game/(?!index\\.ts$)' },
+    },
+    {
       name: 'vues-sur-moteur',
       comment: 'Les sélecteurs de vue ne dépendent que du moteur.',
       severity: 'error',

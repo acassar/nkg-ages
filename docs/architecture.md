@@ -33,6 +33,20 @@ jeu et affiche les vues que celui-ci lui renvoie. Seul le moteur applique les r�
 - `ui/` passe par `client/` (et `views/types.ts`) : jamais le moteur, l'hôte ni les sélecteurs.
 - Pas de dépendance circulaire.
 
+## La partie (`engine/game/`)
+
+Les autres dossiers du moteur sont des règles pures (ils ne connaissent pas l'état d'une partie).
+`game/` les assemble sur `GameState`, un fichier par domaine. Le reste du code ne passe que par
+`game/index.ts`, et `pnpm archi` refuse les cycles entre ces fichiers.
+
+- `state.ts` : les données d'une partie ; `create.ts` : sa création.
+- `turn.ts` : pas, mois et saut ; `apply.ts` : aiguillage des commandes vers leur domaine.
+- Les gens et leurs biens : `camps.ts`, `larders.ts`, `comfort.ts`, `settlements.ts`.
+- Les déplacements : `movement.ts` (chemins, migration), `march.ts` (bandes du joueur), `sight.ts`.
+- L'économie : `harvest.ts`, `fields.ts`, `hunting.ts`, `climate.ts`, `bonuses.ts`, `research.ts`.
+- Les autres : `peoples.ts`, `relations.ts`, `requests.ts`, `raids.ts`.
+- Le récit : `dilemmas.ts`, `milestones.ts`, `news.ts`, `orientations.ts`, `outlook.ts`.
+
 ## Choix
 
 - **Commandes sérialisables** (`engine/commands.ts`) : les mêmes servent à l'interface, aux tests,
