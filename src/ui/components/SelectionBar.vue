@@ -115,6 +115,17 @@ function upgrade() {
       title="La bande cueille et chasse à la fois : quand ses terres ne suffisent pas, plus de gens partent chasser le gibier qu'elle voit. Réserve pleine, les chasseurs se reposent et la cueillette ne fait que remplacer les repas : la bande use moins ses terres."
       >{{ workState }}</span
     >
+    <button
+      v-if="camp.why"
+      class="ink-button"
+      data-testid="camp-why-sheet"
+      :class="{ on: game.whyOpen }"
+      :aria-pressed="game.whyOpen"
+      title="D’où viennent ses vivres, et ce qui décide de ses naissances"
+      @click="game.toggleWhy()"
+    >
+      Pourquoi ?
+    </button>
     <template v-if="camp.mammoth">
       <button
         class="ink-button hunt"

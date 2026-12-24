@@ -7,6 +7,8 @@ import { createSaveSlot, memoryStorage, type SaveSlot } from '@/client/saveSlot'
 import { ManualScheduler } from '@/host/scheduler'
 import StartScreen from '@/ui/components/StartScreen.vue'
 import AlertsPanel from '@/ui/components/AlertsPanel.vue'
+import CampList from '@/ui/components/CampList.vue'
+import CampSheet from '@/ui/components/CampSheet.vue'
 import GameScreen from '@/ui/components/GameScreen.vue'
 import GoalsPanel from '@/ui/components/GoalsPanel.vue'
 import HintBox from '@/ui/components/HintBox.vue'
@@ -808,5 +810,37 @@ describe('sauvegarde automatique', () => {
     expect(game.world).toBeNull()
     expect(game.error).toMatch(/illisible/)
     expect(slot.read()).not.toBeNull()
+  })
+})
+
+describe('lecture des campements', () => {
+  it('ouvre la fiche « Pourquoi ? » depuis le campement choisi, et la referme', async () => {
+    const game = useGameStore()
+    await game.newGame({ seed: 'fiche', randomStart: false, width: 128, height: 64 })
+    const bar = mount(SelectionBar)
+    const sheet = mount(CampSheet)
+    expect(sheet.find('[data-testid=camp-sheet]').exists()).toBe(false)
+    await bar.find('[data-testid=camp-why-sheet]').trigger('click')
+    expect(sheet.find('[data-testid=sheet-births]').text()).toMatch(/naissance/)
+    expect(sheet.find('[data-testid=sheet-balance]').exists()).toBe(true)
+    await sheet.find('[aria-label=Fermer]').trigger('click')
+    expect(sheet.find('[data-testid=camp-sheet]').exists()).toBe(false)
+  })
+
+  it('liste les campements, et un clic choisit et montre', async () => {
+    localStorage.removeItem('nkg-ages.camps-deplies')
+    const game = useGameStore()
+    await game.newGame({ seed: 'liste', randomStart: false, width: 128, height: 64 })
+    const list = mount(CampList)
+    expect(list.findAll('[data-testid=camp-row]')).toHaveLength(0)
+    await list.find('[data-testid=camp-list-toggle]').trigger('click')
+    const rows = list.findAll('[data-testid=camp-row]')
+    expect(rows).toHaveLength(1)
+    const camp = game.view!.camps.find((c) => c.mine)!
+    expect(rows[0]!.text()).toContain(camp.name)
+    game.selectCamp(null)
+    await rows[0]!.trigger('click')
+    expect(game.selectedCamp).toBe(camp.id)
+    expect(game.focus).toMatchObject({ x: camp.x, y: camp.y })
   })
 })

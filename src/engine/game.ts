@@ -7,7 +7,7 @@ import { currentEra, historicalYear } from './history/history'
 import { propertyBonus } from './inventions/properties'
 import type { PropertyEffect } from './content/properties'
 import { goalReached, scoreOf, type Tally } from './score/score'
-import { createClock, isSpeed, STEPS_PER_MONTH, type ClockState } from './core/clock'
+import { createClock, isSpeed, dateOfTick, STEPS_PER_MONTH, type ClockState } from './core/clock'
 import { createRng, type Rng } from './core/random'
 import { unionRect, type Rect } from './core/geometry'
 import { createFog, updateFog, Visibility, type FogState } from './fog/fog'
@@ -115,6 +115,7 @@ import {
 import {
   createLarder,
   createTribe,
+  growthFactor,
   NO_BONUS,
   storageCapacity,
   tickTribe,
@@ -1686,8 +1687,7 @@ function harvest(state: GameState): void {
     (basket ? Math.max(0, rollStat(basket, state.rng)) / 100 : 0) +
     inventionMean(inv, 'bronze') / 100 +
     perk(state, 'gather')
-  const growth =
-    inventionMean(inv, 'feu') / 100 + wonderEffect(state, 'growth') + perk(state, 'growth')
+  const growth = growthBonus(state)
   const famineShield = Math.min(0.9, -inventionMean(inv, 'peaux') / 100 + perk(state, 'shield'))
   const climate = climateFactor(state)
   // Les campements proches partagent leurs vivres avant le repas.
@@ -1928,6 +1928,80 @@ function swung(state: GameState, amplitude: number): number {
 /** Somme d'un effet des propriétés des savoirs rares. */
 export function perk(state: GameState, effect: PropertyEffect): number {
   return propertyBonus(state.world.seed, state.inventions.ranks, effect)
+}
+
+/** Natalité en plus (0,2 = +20 %) : le feu, la merveille qui en donne et les propriétés. */
+function growthBonus(state: GameState): number {
+  return (
+    inventionMean(state.inventions, 'feu') / 100 +
+    wonderEffect(state, 'growth') +
+    perk(state, 'growth')
+  )
+}
+
+/** Ce qui permet, ou empêche, les prochaines naissances d'un campement. */
+export interface BirthOutlook {
+  /** Famine en cours, réserve sous le seuil de confort, ou réserve qui a fondu ; sinon null. */
+  blocked: 'famine' | 'reserve' | 'fond' | null
+  /** Mois de repas en réserve. */
+  reserveMonths: number
+  /** Mois avant la prochaine naissance à ce rythme, ou null si rien ne l'annonce. */
+  nextIn: number | null
+}
+
+/** Les mêmes règles que le mois de la tribu (voir tickTribe), lues sans rien changer. */
+export function birthOutlook(state: GameState, camp: Camp): BirthOutlook {
+  const larder = larderOf(camp)
+  const members = camp.members ?? 0
+  const eaten = members * TRIBE_RULES.rationPerPerson
+  const reserveMonths = eaten > 0 ? larder.food / eaten : 0
+  const net = larder.lastProduction + larder.lastMeat + larder.lastCrops - larder.lastConsumption
+  const blocked =
+    larder.starvingMonths > 0
+      ? 'famine'
+      : reserveMonths < TRIBE_RULES.comfortMonths
+        ? 'reserve'
+        : net < -1e-9
+          ? 'fond'
+          : null
+  const rate =
+    members *
+    TRIBE_RULES.growthPerMonth *
+    (1 + growthBonus(state)) *
+    growthFactor(larder.food, eaten)
+  const nextIn =
+    blocked === null && rate > 0 ? Math.max(1, Math.ceil((1 - larder.growth) / rate)) : null
+  return { blocked, reserveMonths, nextIn }
+}
+
+/** Ce qui pèse ce mois-ci sur la cueillette d'un campement (1 : sans effet). */
+export interface ForageFactors {
+  season: number
+  year: number
+  /** Grand froid ou réchauffement. */
+  climate: number
+  /** Abondance des terres autour d'une bande ; 1 pour un village, qui n'use pas les siennes. */
+  land: number
+  /** Efficacité selon la taille de la bande. */
+  crowd: number
+  /** Paniers et outils de bronze (en moyenne, le panier étant tiré chaque mois). */
+  tools: number
+}
+
+export function forageFactors(state: GameState, camp: Camp): ForageFactors {
+  const { month } = dateOfTick(state.clock.tick, startYear())
+  return {
+    season: seasonalYield(month, campClimate(state, camp)),
+    year: playerYearAt(state, camp.x, camp.y),
+    climate: climateFactor(state),
+    land: camp.village ? 1 : bandAbundance(state, camp),
+    crowd: campEfficiency(camp),
+    tools:
+      1 +
+      Math.max(0, inventionMean(state.inventions, 'panier')) / 100 +
+      inventionMean(state.inventions, 'bronze') / 100 +
+      perk(state, 'gather'),
+  }
 }
 
 /**
