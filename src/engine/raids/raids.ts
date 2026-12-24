@@ -1,4 +1,4 @@
-/** Calculs des raids : purs, sans état. L'intégration à la partie est dans `game.ts`. */
+/** Calculs des raids : purs, sans état. L'intégration à la partie est dans `game/raids.ts`. */
 import { INVENTION_EFFECTS } from '../content/inventions'
 import { RAID_RULES, type TributeKind } from '../content/raids'
 import { inventionMean, type InventionsState } from '../inventions/inventions'

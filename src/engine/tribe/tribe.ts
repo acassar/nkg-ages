@@ -125,7 +125,7 @@ export const NO_BONUS: TribeBonus = { gather: 0, storageMonths: 0 }
  * `available` : rations qu'offre le territoire ce mois-ci (voir territoryFood).
  * Le groupe ne cueille que ce qui lui manque pour finir le mois réserve pleine : au-delà,
  * il userait ses terres pour rien. Les naissances suivent les vivres en réserve, tant
- * qu'elle ne fond pas. `birthOutlook` (game.ts) relit ces règles pour la fiche du campement :
+ * qu'elle ne fond pas. `birthOutlook` (game/outlook.ts) relit ces règles pour la fiche du campement :
  * changer les unes, c'est changer l'autre.
  */
 export function tickTribe(
