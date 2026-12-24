@@ -19,6 +19,8 @@ export type InventionKind =
   | 'peaux'
   | 'pistage'
   | 'propulseur'
+  | 'arc'
+  | 'chien'
   | 'taille'
   | 'harpon'
   | 'portage'
@@ -175,6 +177,36 @@ export const INVENTION_RULES: Readonly<Record<InventionKind, InventionRules>> = 
     cost: { silex: 10 },
     practice: 'chasse',
     requires: ['lance'],
+  },
+  arc: {
+    name: 'Arc',
+    era: 'paleolithique',
+    branch: 'chasse',
+    description:
+      'La flèche part de loin : les chasseurs manquent moins, et le camp se défend mieux des pillards.',
+    stat: 'Prises et défense',
+    unit: '%',
+    range: { e: { mean: 15, spread: 5 }, s: { mean: 60, spread: 30 } },
+    work: 180,
+    cost: { silex: 10 },
+    practice: 'chasse',
+    // On lançait des sagaies au propulseur avant de bander un arc.
+    requires: ['propulseur'],
+  },
+  chien: {
+    name: 'Chien',
+    era: 'paleolithique',
+    branch: 'chasse',
+    description:
+      'Des loups familiers : ils rabattent le gibier, préviennent des dangers à la chasse et gardent le camp.',
+    stat: 'Gibier rabattu',
+    unit: '%',
+    range: { e: { mean: 10, spread: 0 }, s: { mean: 45, spread: 0 } },
+    work: 150,
+    cost: {},
+    // On n'apprivoise le loup qu'à force de vivre à ses côtés, sur la piste du gibier.
+    practice: 'troupeaux',
+    requires: ['pistage'],
   },
   taille: {
     name: 'Taille du silex',
@@ -421,6 +453,12 @@ export function revealerOf(kind: ResourceKind): InventionKind | undefined {
 
 /** Ce que débloquent les savoirs, au-delà de leur statistique. */
 export const INVENTION_EFFECTS = {
+  chien: {
+    /** Part du danger de la chasse en moins : le chien sent la charge venir. */
+    huntSafety: 0.25,
+    /** Force de défense en plus contre les pillards : le camp est prévenu. */
+    guard: 0.2,
+  },
   elevage: {
     /** Troupeaux qu'un village garde à la fois. */
     herdsPerVillage: 1,

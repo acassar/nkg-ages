@@ -27,6 +27,7 @@ export {
   eraGate,
   eraReached,
   inventionStat,
+  inventionMean,
   isSecret,
   keyOf,
   knowledgeEra,
@@ -123,6 +124,9 @@ export {
   achievementFacts,
   cropsOf,
   START_CHOICES,
+  cannotHuntMammoth,
+  mammothSeenBy,
+  smokeOf,
 } from './game'
 export type {
   GameState,
@@ -168,3 +172,6 @@ export type { WorldSize } from './content/setup'
 export { ACHIEVEMENTS } from './content/achievements'
 export { currentEra, historicalYear, historicalEra, historyGap } from './history/history'
 export type { EraTicks } from './history/history'
+export * from './hunting/mammoth'
+export { MAMMOTH_HUNT } from './content/fauna'
+export { sameLand } from './units/path'
