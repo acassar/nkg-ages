@@ -4,6 +4,7 @@ import type { InventionKind } from './content/inventions'
 import type { Speed } from './core/clock'
 import type { BuyableKind } from './content/relations'
 import type { WorkKind } from './content/works'
+import type { MaterialUse } from './content/usages'
 
 /**
  * Commandes : la seule façon d'agir sur une partie.
@@ -70,6 +71,10 @@ export type Command =
   | { type: 'relocateVillage'; campId: number; x: number; y: number }
   /** Bâtit un ouvrage dans ce village (remparts) ou cette cité (aqueduc, temple). */
   | { type: 'buildWork'; campId: number; work: WorkKind }
+  /** Dit à quoi passent les matériaux : gardés, ou usés en outils ou en armes. */
+  | { type: 'setMaterialUse'; use: MaterialUse }
+  /** Une grande fête : des matériaux et des vivres contre des nouveaux venus et l'amitié. */
+  | { type: 'feast' }
   /** Fait d'un village une cité (le plus ancien, si aucun n'est donné). */
   | { type: 'buildCity'; campId?: number }
 

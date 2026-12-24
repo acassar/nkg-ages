@@ -64,6 +64,8 @@ export function storyOf(who: string, event: GameEvent): StoryView | null {
         : small(`Le ${event.name} pille les réserves.`)
     case 'raidPaid':
       return small(`${who} paie tribut au ${event.name} pour avoir la paix.`)
+    case 'feast':
+      return small('Une grande fête réunit les peuples : des inconnus restent.')
     case 'relocated':
       return small(
         `${event.camp?.name ?? (event.city ? 'La cité' : 'Le village')} renaît sur un nouveau site.`,

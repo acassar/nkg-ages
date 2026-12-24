@@ -58,6 +58,10 @@ export type { Herd } from './fauna/fauna'
 export { RANKS, RANK_RULES } from './content/rarity'
 export type { Rank } from './content/rarity'
 export { MATERIAL_CAP, RESOURCE_KINDS, RESOURCE_RULES } from './content/resources'
+export { FEAST_RULES, MATERIAL_USES, USAGE_RULES, USE_RULES } from './content/usages'
+export type { MaterialUse } from './content/usages'
+export { createUsage, feastCost, monthlyNeed, wearOut } from './usages/usages'
+export type { UsageState } from './usages/usages'
 export { EXPLORE_RULES } from './content/units'
 export { bandSight, herdsSeenBy } from './bands/sight'
 export type { ResourceKind } from './content/resources'
@@ -90,6 +94,7 @@ export {
   tribeEfficiency,
   cannotSplit,
   cannotChoose,
+  cannotFeast,
   choiceEffects,
   storedFood,
   huntersIn,
