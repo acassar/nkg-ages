@@ -13,6 +13,7 @@ import {
   storedFood,
   type GameState,
 } from '@/engine/game'
+import { EVENT_RULES } from '@/engine/content/events'
 import { loadGame, saveGame } from '@/engine/save/save'
 import { MATERIAL_CAP } from '@/engine/content/resources'
 import { home } from '../home'
@@ -242,6 +243,23 @@ describe('événements à choix : le rythme', () => {
     expect(g.dilemma).toEqual({ event: 'pierres', since: 3 })
     expect(choose(g, 'ramasser').ok).toBe(true)
     expect(g.tribe.materials.silex).toBeGreaterThanOrEqual(6)
+  })
+
+  it('les sept premières années, une question tombe environ toutes les minutes', () => {
+    const g = createGame(options)
+    const questions: [string, number][] = []
+    for (let month = 0; month < 90; month++) {
+      step(g)
+      if (!g.dilemma || questions.some(([, since]) => since === g.dilemma!.since)) continue
+      questions.push([g.dilemma.event, g.dilemma.since])
+      // Répondre tout de suite, sinon la question suivante attend.
+      expect(choose(g, DILEMMAS[g.dilemma.event]!.fallback).ok).toBe(true)
+    }
+    // La ruche ne se pose que s'il reste de la place en réserve : on ne l'attend pas.
+    const scripted = EVENT_KINDS.filter(
+      (k) => EVENT_RULES[k].atMonth !== undefined && k !== 'ruche',
+    )
+    expect(questions.map(([k]) => k)).toEqual(expect.arrayContaining(scripted))
   })
 
   it('ne repose pas la même question avant dix ans', () => {

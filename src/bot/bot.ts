@@ -114,6 +114,14 @@ function decide(state: GameState, send: Send): void {
         return months >= 3 && cannotChoose(state, 'festin') === null ? 'festin' : 'partir'
       case 'colporteur':
         return state.inventions.current ? 'ecouter' : 'vivres'
+      case 'traces':
+        return months >= 3 && cannotChoose(state, 'guetter') === null ? 'guetter' : 'detour'
+      case 'ancienne':
+        return state.inventions.current && cannotChoose(state, 'apprendre') === null
+          ? 'apprendre'
+          : 'carriere'
+      case 'paroi':
+        return months >= 3 && cannotChoose(state, 'peindre') === null ? 'peindre' : 'eclats'
       default:
         return null
     }
