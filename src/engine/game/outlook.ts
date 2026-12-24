@@ -9,6 +9,7 @@ import { campEfficiency, larderOf } from './camps'
 import { campClimate, climateFactor, playerYearAt, startYear } from './climate'
 import { campCrowding } from './comfort'
 import { bandAbundance } from './movement'
+import { postureBonus, spreadOf } from './posture'
 import type { Camp, GameState } from './state'
 
 /** Ce qui permet, ou empêche, les prochaines naissances d'un campement. */
@@ -41,6 +42,7 @@ export function birthOutlook(state: GameState, camp: Camp): BirthOutlook {
     TRIBE_RULES.growthPerMonth *
     (1 + growthBonus(state)) *
     campCrowding(state, camp) *
+    spreadOf(state).births *
     growthFactor(larder.food, eaten)
   const nextIn =
     blocked === null && rate > 0 ? Math.max(1, Math.ceil((1 - larder.growth) / rate)) : null
@@ -74,6 +76,7 @@ export function forageFactors(state: GameState, camp: Camp): ForageFactors {
       Math.max(0, inventionMean(state.inventions, 'panier')) / 100 +
       inventionMean(state.inventions, 'bronze') / 100 +
       perk(state, 'gather') +
-      orientationBonus(state, 'harvest'),
+      orientationBonus(state, 'harvest') +
+      postureBonus(state, 'harvest'),
   }
 }

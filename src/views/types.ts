@@ -354,6 +354,7 @@ export type JournalKind =
   | 'discovered'
   | 'eraReached'
   | 'oriented'
+  | 'postured'
   | 'riverCrossed'
   | 'victory'
   | 'defeat'
@@ -691,7 +692,28 @@ export interface UsageView {
   feast: { cost: string; gain: string; blocked: string | null }
 }
 
+/** La posture du peuple et le coût de son étalement. */
+export interface PostureView {
+  options: {
+    /** À renvoyer dans la commande `setPosture`. */
+    id: 'equilibre' | 'prosperer' | 'apprendre' | 'defendre'
+    name: string
+    gain: string
+    current: boolean
+  }[]
+  /** Pourquoi on ne peut pas en changer maintenant, ou null. */
+  blocked: string | null
+  /** Villages et cités, et combien le peuple en administre sans peine. */
+  settlements: number
+  capacity: number
+  /** Ce que coûte l'étalement, en % (0 : rien). */
+  birthsLost: number
+  researchLost: number
+}
+
 export interface TribeView {
+  /** Null tant que la tribu a trop peu de villages pour une posture. */
+  posture: PostureView | null
   /** Null tant que la tribu n'a aucun matériau. */
   usage: UsageView | null
   population: number

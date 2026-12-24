@@ -27,6 +27,7 @@ import { fieldsOf, nearestCamp, nearestCampByCell, seaFoodOf, villageForage } fr
 import { hunt, rearedMeat } from './hunting'
 import { poolLarders } from './larders'
 import { emit } from './news'
+import { postureBonus, spreadOf } from './posture'
 import { quarantineFactor } from '../epidemics/epidemics'
 import type { GameState } from './state'
 
@@ -75,6 +76,7 @@ export function harvest(state: GameState): void {
     inventionMean(inv, 'fer') / 100 +
     perk(state, 'gather') +
     orientationBonus(state, 'harvest') +
+    postureBonus(state, 'harvest') +
     toolsBonus(state.usage)
   const growth = growthBonus(state)
   const famineShield = Math.min(
@@ -83,6 +85,7 @@ export function harvest(state: GameState): void {
   )
   // Chemins fermés pendant une épidémie : une part des récoltes ne rentre pas.
   const climate = climateFactor(state) * quarantineFactor(state.epidemics)
+  const spread = spreadOf(state).births
   // Les campements proches partagent leurs vivres avant le repas.
   poolLarders(state)
   // Changent ce mois : les cellules cueillies et toutes celles qui repoussent.
@@ -105,7 +108,7 @@ export function harvest(state: GameState): void {
       storageMonths: storageBonus(state, camp),
       growth,
       famineShield,
-      crowding: campCrowding(state, camp),
+      crowding: campCrowding(state, camp) * spread,
       efficiency: campEfficiency(camp),
     }
     // Les moissons rentrent avant le repas du mois ; la réserve les borne comme le reste.
@@ -114,7 +117,10 @@ export function harvest(state: GameState): void {
         ? (fields.get(camp) ?? 0) *
           year *
           climate *
-          (1 + toolsBonus(state.usage) + orientationBonus(state, 'harvest'))
+          (1 +
+            toolsBonus(state.usage) +
+            orientationBonus(state, 'harvest') +
+            postureBonus(state, 'harvest'))
         : 0
     larder.food += crops
     larder.lastCrops = crops

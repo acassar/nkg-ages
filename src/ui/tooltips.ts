@@ -1,4 +1,5 @@
 import { worldToScreen, type Camera } from '@/render/camera'
+import { clusterCamps, type CampCluster } from '@/render/clusters'
 import {
   BIOME_IDS,
   type CampView,
@@ -100,6 +101,17 @@ export function describeLand(
   return [head.join(' · '), ...(offer ? offer.split(' · ') : [])].join('\n')
 }
 
+/** Plusieurs villages sous un même pion : leur nombre, leurs gens, et comment les voir. */
+function describeCluster({ camp, count, members, sick }: CampCluster): string {
+  const who = camp.mine ? 'villages et cités' : `villages · ${camp.people}`
+  return [
+    `${count} ${who}`,
+    ...(members === null ? [] : [`${members} habitants`]),
+    ...(sick ? ['épidémie dans l’un d’eux'] : []),
+    'clic pour approcher',
+  ].join('\n')
+}
+
 /** Distance en pixels sous laquelle le pointeur désigne un camp ou des pillards. */
 const CAMP_RADIUS = 12
 const CITY_RADIUS = 16
@@ -121,8 +133,11 @@ export function describeThingAt(
 ): string | null {
   const raid = view.raids.find((r) => near(camera, r, x, y, CAMP_RADIUS))
   if (raid) return describeRaid(raid)
-  const camp = view.camps.find((c) => near(camera, c, x, y, c.city ? CITY_RADIUS : CAMP_RADIUS))
-  if (camp) return describeCamp(camp, view)
+  const cluster = clusterCamps(view.camps, camera).find(({ camp }) =>
+    near(camera, camp, x, y, camp.city ? CITY_RADIUS : CAMP_RADIUS),
+  )
+  if (cluster)
+    return cluster.count > 1 ? describeCluster(cluster) : describeCamp(cluster.camp, view)
   const wonder = depositAt(view.wonders, camera, x, y)
   if (wonder) return describeWonder(wonder)
   const deposit = depositAt(view.deposits, camera, x, y)

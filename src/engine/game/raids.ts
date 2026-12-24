@@ -27,6 +27,7 @@ import { knowledgeOf } from './grid'
 import { richestCamp } from './larders'
 import { judge } from './milestones'
 import { emit } from './news'
+import { postureBonus } from './posture'
 import { personalityOf, shiftRelation } from './relations'
 import type { Camp, CommandOf, GameState, People, RaidParty } from './state'
 
@@ -165,7 +166,7 @@ export function campDefense(state: GameState, camp: Camp): number {
   return (
     armedDefense(state.inventions, defense) *
       (1 + armsBonus(state.usage)) *
-      (1 + orientationBonus(state, 'defense')) +
+      (1 + orientationBonus(state, 'defense') + postureBonus(state, 'defense')) +
     allySupport(state, camp)
   )
 }

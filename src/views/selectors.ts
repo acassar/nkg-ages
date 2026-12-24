@@ -85,6 +85,11 @@ import {
   goalEra,
   openChallenges,
   orientationRules,
+  postureRules,
+  postureOpen,
+  postureWait,
+  spreadOf,
+  POSTURES,
   orientationsOf,
   challengeHave,
   climatePhaseOf,
@@ -170,6 +175,7 @@ import {
   BIOME_IDS,
   type BandView,
   type UsageView,
+  type PostureView,
   type WhyView,
   type HerdView,
   type CampView,
@@ -610,6 +616,8 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'eraReached':
     case 'oriented':
       return 'savoir'
+    case 'postured':
+      return 'tribu'
     case 'alliance':
     case 'request':
     case 'requestAnswered':
@@ -769,6 +777,10 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'oriented': {
       const rules = orientationRules(event.orientation)!
       return `La tribu suit la voie ${rules.way} : ${rules.gain.toLowerCase()}.`
+    }
+    case 'postured': {
+      const rules = postureRules(event.posture)!
+      return `Posture du peuple : ${rules.name.toLowerCase()}. ${rules.gain}.`
     }
     case 'riverCrossed':
       return `${campIn(event.camp) ?? 'Une bande'} franchit un fleuve pour la première fois.`
@@ -1173,6 +1185,25 @@ function usageView(state: GameState): UsageView | null {
   }
 }
 
+function postureView(state: GameState): PostureView | null {
+  if (!postureOpen(state)) return null
+  const spread = spreadOf(state)
+  const wait = postureWait(state)
+  return {
+    options: POSTURES.map(({ id, name, gain }) => ({
+      id,
+      name,
+      gain,
+      current: state.posture.id === id,
+    })),
+    blocked: wait > 0 ? `Le peuple vient de changer : encore ${wait} mois` : null,
+    settlements: spread.settlements,
+    capacity: spread.capacity,
+    birthsLost: Math.round((1 - spread.births) * 100),
+    researchLost: Math.round((1 - spread.research) * 100),
+  }
+}
+
 /** La tribu, arrondie pour l'affichage. Ses vivres n'y sont pas : chaque bande a les siens. */
 function tribeView(state: GameState): TribeView {
   const { tribe } = state
@@ -1187,6 +1218,7 @@ function tribeView(state: GameState): TribeView {
       cap: MATERIAL_CAP[k] ?? null,
     })),
     usage: usageView(state),
+    posture: postureView(state),
     camps: state.camps.filter((c) => c.owner === PLAYER).length,
     bands: bandsOf(state).length,
     efficiency: tribeEfficiency(state),

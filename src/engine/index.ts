@@ -151,6 +151,11 @@ export {
   START_CHOICES,
   cannotHuntMammoth,
   cannotOrient,
+  postureBonus,
+  postureOpen,
+  postureWait,
+  spreadOf,
+  cannotSetPosture,
   tradeRate,
   pendingOrientation,
   orientationsOf,
@@ -225,6 +230,13 @@ export {
   type OrientationRules,
   type OrientationEffect,
 } from './content/orientations'
+export {
+  POSTURES,
+  POSTURE_RULES,
+  SPREAD_RULES,
+  postureRules,
+  type PostureId,
+} from './content/postures'
 export { cannotFightEpidemic } from './game'
 export { careCost } from './epidemics/epidemics'
 export { EPIDEMIC_RULES, type EpidemicResponse } from './content/epidemics'
