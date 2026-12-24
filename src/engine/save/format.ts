@@ -1,3 +1,4 @@
+import type { EpidemicsState } from '../epidemics/epidemics'
 import type { ClockState } from '../core/clock'
 import type { Rect } from '../core/geometry'
 import type { Herd } from '../fauna/fauna'
@@ -54,6 +55,8 @@ export interface SaveData {
   camps: Camp[]
   /** Pillards en marche (absents des sauvegardes d'avant les raids visibles). */
   raids?: RaidParty[]
+  /** Épidémie en cours (absente des sauvegardes d'avant la version 11). */
+  epidemics?: EpidemicsState
   /** Avant les réserves par bande, la tribu tenait aussi les vivres de tous (`food`…). */
   tribe: PlayerTribe & Partial<TribeState>
   deposits: Deposit[]

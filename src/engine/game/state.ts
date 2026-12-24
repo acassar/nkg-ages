@@ -14,6 +14,7 @@ import type { EventKind } from '../content/events'
 import type { ChoiceId } from '../content/choices'
 import type { ResourceKind } from '../content/resources'
 import type { TributeKind } from '../content/raids'
+import type { EpidemicsState } from '../epidemics/epidemics'
 import type { ClimatePhase } from '../content/climateActs'
 import type { OrientationId } from '../content/orientations'
 import type { World } from '../world/world'
@@ -247,6 +248,8 @@ export type GameEvent =
   | { type: 'raidPaid'; name: string; amount: number; with: TributeKind }
   /** Les pillards abandonnent la poursuite. */
   | { type: 'raidEscaped'; name: string }
+  | { type: 'epidemicStarted'; place: string }
+  | { type: 'epidemicEnded'; killed: number; places: number }
   /** Un peuple déjà rencontré a disparu. */
   | { type: 'peopleGone'; name: string }
   /** La réserve était pleine : une part de la viande rapportée est perdue. */
@@ -331,6 +334,7 @@ export interface GameState {
   camps: Camp[]
   /** Pillards en marche contre le joueur. */
   raids: RaidParty[]
+  epidemics: EpidemicsState
   fog: FogState
   territory: TerritoryState
   tribe: PlayerTribe

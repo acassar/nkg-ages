@@ -32,7 +32,8 @@ const blank = (): Game => ({
   famineMonths: 0,
   villages: 0,
   neighbours: { months: 0, hostile: 0 },
-  deaths: { total: 0, raids: 0, hunt: 0, sickness: 0 },
+  deaths: { total: 0, raids: 0, hunt: 0, sickness: 0, epidemic: 0 },
+  epidemics: 0,
 })
 
 describe('temps sans décision', () => {

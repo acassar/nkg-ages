@@ -13,6 +13,7 @@ import {
   RARITY_STARS,
   RESOURCE_COLORS,
   RIVAL_INK,
+  SICK_INK,
 } from './palette'
 import type { RankLetter } from '@/views/types'
 
@@ -147,6 +148,30 @@ export class OverlayPainter {
             height: 13,
           })
         }
+      }
+      // Un village atteint par une épidémie : un halo violet en pointillé et une croix.
+      if (camp.sick) {
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, camp.city ? 19 : 15, 0, Math.PI * 2)
+        ctx.setLineDash([2, 3])
+        ctx.lineWidth = 3.4
+        ctx.strokeStyle = cssColor(SICK_INK)
+        ctx.stroke()
+        ctx.setLineDash([])
+        const x = p.x - 12
+        const y = p.y - 12
+        ctx.beginPath()
+        ctx.arc(x, y, 6.5, 0, Math.PI * 2)
+        ctx.fillStyle = cssColor(SICK_INK)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.moveTo(x - 3.5, y)
+        ctx.lineTo(x + 3.5, y)
+        ctx.moveTo(x, y - 3.5)
+        ctx.lineTo(x, y + 3.5)
+        ctx.lineWidth = 2
+        ctx.strokeStyle = paper
+        ctx.stroke()
       }
       // Un campement qui attend un ordre porte un point d'exclamation.
       if (camp.idle) {

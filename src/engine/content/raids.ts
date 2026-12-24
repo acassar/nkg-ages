@@ -27,6 +27,20 @@ export const RAID_RULES = {
    * envoie toute son armée contre quelques dizaines d'habitants.
    */
   perFighter: { neutral: 2, wary: 3, hostile: 4 },
+  /**
+   * Les petites tribus sont abritées : jusqu'à `below` habitants, personne ne leur envoie
+   * plus d'un pillard par combattant, et un assaut tue peu. La protection s'efface ensuite,
+   * jusqu'à disparaître à `exposedFrom`. Sous `sparedBelow`, personne ne vient : il n'y a
+   * rien à prendre.
+   */
+  shelter: {
+    sparedBelow: 15,
+    below: 40,
+    exposedFrom: 150,
+    perFighter: 1,
+    maxKillShare: 0.15,
+    repelledKillShare: 0.1,
+  },
   /** Au-delà de ce trajet, le peuple est trop loin pour venir. */
   maxRange: 200,
   /** La troupe apparaît à cette distance de sa cible : c'est le préavis du joueur. */

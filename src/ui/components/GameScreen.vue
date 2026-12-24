@@ -7,6 +7,7 @@ import AlertsPanel from './AlertsPanel.vue'
 import CampList from './CampList.vue'
 import CampSheet from './CampSheet.vue'
 import DilemmaPanel from './DilemmaPanel.vue'
+import EpidemicPanel from './EpidemicPanel.vue'
 import EraPlate from './EraPlate.vue'
 import GoalsPanel from './GoalsPanel.vue'
 import HintBox from './HintBox.vue'
@@ -79,6 +80,7 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
     <CampSheet />
     <div class="side">
       <RaidPanel />
+      <EpidemicPanel />
       <GoalsPanel />
       <AlertsPanel />
       <CampList />

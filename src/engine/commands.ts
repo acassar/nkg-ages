@@ -1,4 +1,5 @@
 import type { TributeKind } from './content/raids'
+import type { EpidemicResponse } from './content/epidemics'
 import type { ChoiceId } from './content/choices'
 import type { InventionKind } from './content/inventions'
 import type { Speed } from './core/clock'
@@ -60,6 +61,7 @@ export type Command =
   /** Achète du cuivre ou de l'étain à un peuple voisin contre des vivres (monnaie). */
   | { type: 'buy'; people: number; kind: BuyableKind }
   /** Paie un tribut aux pillards en marche : ils rentrent chez eux. */
+  | { type: 'fightEpidemic'; response: EpidemicResponse }
   | { type: 'payRaid'; raidId: number; with?: TributeKind }
   /** Fait d'une bande (de colons) un village : la plus ancienne qui le peut, sans `campId`. */
   | { type: 'buildVillage'; campId?: number }

@@ -52,6 +52,8 @@ function milestoneKey(event: Told, tick: number): string | null {
       return `elevage:${event.animal}`
     case 'mammothHunt':
       return event.success ? 'mammouth' : null
+    case 'epidemicEnded':
+      return `epidemie:${decade}`
     case 'famine':
       return `famine:${decade}`
     case 'raid':

@@ -19,6 +19,7 @@ import { inventionBoost, perk } from './bonuses'
 import { bandsOf, refreshBands, seatOf, syncMembers } from './camps'
 import { refreshYear, turnClimate } from './climate'
 import { fortune } from './dilemmas'
+import { tickEpidemic } from './epidemics'
 import { peopleForages, refreshFertility } from './fields'
 import { harvest } from './harvest'
 import { pastureOf, tendHerds } from './hunting'
@@ -129,6 +130,7 @@ function month(state: GameState): void {
   for (const people of state.peoples) livePeople(state, people, forages[people.owner] ?? 0)
   diplomacy(state)
   fortune(state)
+  tickEpidemic(state)
   syncMembers(state)
   roam(state)
   // Ce que la tribu a fait ce mois-ci nourrit ses pratiques, qui font avancer ses savoirs.

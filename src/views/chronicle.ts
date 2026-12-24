@@ -76,6 +76,8 @@ export function storyOf(who: string, event: GameEvent): StoryView | null {
       return event.killed > 0
         ? big(`Le ${event.name} attaque : on pleure des morts.`)
         : small(`Le ${event.name} pille les réserves.`)
+    case 'epidemicEnded':
+      return big(`${who} enterre ${event.killed} des siens, emportés par l’épidémie.`)
     case 'raidPaid':
       return small(`${who} paie tribut au ${event.name} pour avoir la paix.`)
     case 'feast':

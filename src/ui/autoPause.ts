@@ -4,6 +4,7 @@ import type { GameView, JournalEntryView, JournalKind } from '@/views/types'
 export const AUTO_PAUSE = [
   { id: 'choix', label: 'une décision à prendre' },
   { id: 'raid', label: 'un raid' },
+  { id: 'epidemie', label: 'une épidémie' },
   { id: 'famine', label: 'une famine' },
   { id: 'savoir', label: 'un savoir trouvé' },
   { id: 'file', label: 'la file de recherches vide' },
@@ -15,6 +16,7 @@ export type AutoPausePrefs = Record<AutoPauseId, boolean>
 export const AUTO_PAUSE_DEFAULTS: AutoPausePrefs = {
   choix: true,
   raid: true,
+  epidemie: true,
   famine: true,
   savoir: false,
   file: false,
@@ -49,6 +51,7 @@ export function researching(view: GameView): boolean {
 /** Événements du journal qui répondent à chaque occasion. */
 const KINDS: Readonly<Partial<Record<JournalKind, AutoPauseId>>> = {
   raidComing: 'raid',
+  epidemicStarted: 'epidemie',
   dilemma: 'choix',
   request: 'choix',
   raid: 'raid',

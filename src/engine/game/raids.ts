@@ -4,6 +4,7 @@ import {
   armedDefense,
   assault,
   defenseOf,
+  exposureOf,
   fightersOf,
   raidChance,
   raidRatio,
@@ -38,6 +39,7 @@ export function planRaid(state: GameState, people: People): void {
   if (state.options.peaceful || state.raids.length > 0) return
   if (state.clock.tick < RAID_RULES.graceYears * 12) return
   if (people.tribe.population < RAID_RULES.minPopulation) return
+  if (state.tribe.population < RAID_RULES.shelter.sparedBelow) return
   if (
     people.lastRaid !== undefined &&
     state.clock.tick - people.lastRaid < RAID_RULES.cooldownMonths
@@ -71,7 +73,7 @@ export function launchRaid(state: GameState, people: People): RaidParty | null {
     size: raidSize(
       people.tribe.population,
       defenders(state, camp).reduce((sum, c) => sum + fightersOf(c), 0),
-      raidRatio(people.relation, RELATION_RULES.raidBelow),
+      raidRatio(people.relation, RELATION_RULES.raidBelow, exposureOf(state.tribe.population)),
     ),
     since: state.clock.tick,
     x: start.at.x,
@@ -282,6 +284,7 @@ function strike(state: GameState, people: People, party: RaidParty, camp: Camp):
     party.size,
     larder.food,
     state.peopleRng.next(),
+    exposureOf(state.tribe.population),
   )
   larder.food -= outcome.stolen
   people.tribe.food += outcome.stolen

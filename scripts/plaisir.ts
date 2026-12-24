@@ -52,6 +52,7 @@ export const DECISIONS: readonly Command['type'][] = [
   'buildCity',
   'buildWork',
   'payRaid',
+  'fightEpidemic',
   'choose',
 ]
 
@@ -137,7 +138,8 @@ export interface Game {
   /** Mois passés avec des voisins connus, et ceux où ils étaient hostiles (un par voisin). */
   neighbours: { months: number; hostile: number }
   /** Gens perdus : en tout (baisses d'un mois sur l'autre), et par cause quand on la connaît. */
-  deaths: { total: number; raids: number; hunt: number; sickness: number }
+  deaths: { total: number; raids: number; hunt: number; sickness: number; epidemic: number }
+  epidemics: number
 }
 
 export function play(
@@ -164,7 +166,8 @@ export function play(
     famineMonths: 0,
     villages: 0,
     neighbours: { months: 0, hostile: 0 },
-    deaths: { total: 0, raids: 0, hunt: 0, sickness: 0 },
+    deaths: { total: 0, raids: 0, hunt: 0, sickness: 0, epidemic: 0 },
+    epidemics: 0,
   }
   const bot = createBot(
     seed,
@@ -209,7 +212,8 @@ export function play(
 
 /** Relève ce qui est arrivé pendant le mois qui vient de se jouer. */
 export function observe(game: Game, state: GameState, populationBefore: number): void {
-  const known = () => game.deaths.raids + game.deaths.hunt + game.deaths.sickness
+  const known = () =>
+    game.deaths.raids + game.deaths.hunt + game.deaths.sickness + game.deaths.epidemic
   const knownBefore = known()
   for (const e of state.events) {
     if (e.type === 'discovered' && game.months < REVEAL_YEARS * 12) game.earlyReveals++
@@ -220,6 +224,9 @@ export function observe(game: Game, state: GameState, populationBefore: number):
     else if (e.type === 'raid') {
       game.raidOutcomes[e.repelled ? 'repelled' : 'pillaged']++
       game.deaths.raids += e.killed
+    } else if (e.type === 'epidemicEnded') {
+      game.epidemics++
+      game.deaths.epidemic += e.killed
     } else if (e.type === 'raidPaid') game.raidOutcomes.paid++
     else if (e.type === 'raidEscaped') game.raidOutcomes.escaped++
     else if (e.type === 'hunterKilled') game.deaths.hunt++
@@ -376,6 +383,7 @@ export function summarize(games: readonly Game[]) {
       'aux raids': round(mean(games.map((g) => g.deaths.raids))),
       'à la chasse': round(mean(games.map((g) => g.deaths.hunt))),
       'de maladie': round(mean(games.map((g) => g.deaths.sickness))),
+      'd’épidémie': round(mean(games.map((g) => g.deaths.epidemic))),
     },
   }
 }

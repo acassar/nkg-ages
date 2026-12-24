@@ -24,6 +24,8 @@ import {
   bandsOf,
   cannotGift,
   cannotPayRaid,
+  cannotFightEpidemic,
+  careCost,
   TRIBUTE_KINDS,
   campDefense,
   repelOdds,
@@ -119,8 +121,20 @@ export function createBot(
       commerce(state, send)
       explore(state, send, rules, unreachable)
       raids(state, send, rules)
+      epidemics(state, send)
     },
   }
+}
+
+/** Une épidémie : soigner si les réserves le permettent, fermer les chemins si elle gagne. */
+function epidemics(state: GameState, send: Send): void {
+  const current = state.epidemics.current
+  if (!current) return
+  const spare = storedFood(state) - careCost(state.tribe.population)
+  if (spare >= state.tribe.population && cannotFightEpidemic(state, 'soigner') === null)
+    send(state, { type: 'fightEpidemic', response: 'soigner' })
+  if (current.sick.length > 1 && cannotFightEpidemic(state, 'isoler') === null)
+    send(state, { type: 'fightEpidemic', response: 'isoler' })
 }
 
 /** La voie de l'ère : la défense si des pillards rôdent, sinon la première proposée. */

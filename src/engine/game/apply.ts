@@ -5,6 +5,7 @@ import { huntMammothCommand } from './hunting'
 import { moveCamp, setRoaming, splitBand } from './march'
 import { closeReport } from './milestones'
 import { orient } from './orientations'
+import { fightEpidemic } from './epidemics'
 import { payRaid } from './raids'
 import { buy, feast, gift, setMaterialUse, trade } from './relations'
 import { invent, inventPath, unqueue } from './research'
@@ -53,6 +54,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return trade(state, command)
     case 'buy':
       return buy(state, command)
+    case 'fightEpidemic':
+      return fightEpidemic(state, command)
     case 'payRaid':
       return payRaid(state, command)
     case 'buildVillage':

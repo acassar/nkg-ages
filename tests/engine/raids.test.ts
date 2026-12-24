@@ -16,6 +16,7 @@ import {
 import {
   assault,
   defenseOf,
+  exposureOf,
   fightersOf,
   raidChance,
   raidSize,
@@ -58,6 +59,7 @@ describe('raids visibles', () => {
   it('une troupe se met en marche : annoncée, vue, et le peuple rencontré', () => {
     const g = threatened()
     const p = g.peoples[0]!
+    g.tribe.population = RAID_RULES.shelter.exposedFrom
     const party = launchRaid(g, p)!
     const target = g.camps.find((c) => c.id === party.campId)!
     expect(party.size).toBe(raidSize(p.tribe.population, fightersOf(target)))
@@ -166,12 +168,13 @@ describe('raids visibles', () => {
 
   it('passé la grâce, un peuple hostile finit par venir, et une seule troupe à la fois', () => {
     const g = threatened()
+    g.tribe.population = RAID_RULES.shelter.sparedBelow
     g.clock.tick = RAID_RULES.graceYears * 12
     for (let i = 0; i < 500; i++) planRaid(g, g.peoples[0]!)
     expect(g.raids).toHaveLength(1)
   })
 
-  it('une bande trop faible peut disparaître : défaite', () => {
+  it('même débordée, la dernière bande d’une petite tribu survit', () => {
     const g = threatened()
     const mine = g.camps.find((c) => c.owner === PLAYER)!
     mine.members = 1
@@ -179,8 +182,9 @@ describe('raids visibles', () => {
     g.peoples[0]!.tribe.population = 200
     launchRaid(g, g.peoples[0]!)
     home(g).food = 0
-    playOut(g)
-    expect(g.outcome?.type).toBe('defeat')
+    expect(playOut(g).some((e) => e.type === 'raid')).toBe(true)
+    expect(g.outcome?.type).not.toBe('defeat')
+    expect(g.tribe.population).toBeGreaterThan(0)
   })
 
   it('la troupe en marche se sauvegarde et reprend à l’identique', () => {
@@ -262,6 +266,7 @@ describe('des raids qui comptent', () => {
       const p = g.peoples[0]!
       p.tribe.population = 500
       p.relation = relation
+      g.tribe.population = RAID_RULES.shelter.exposedFrom
       g.camps.find((c) => c.owner === PLAYER)!.members = 40
       return launchRaid(g, p)!.size
     })
@@ -308,6 +313,7 @@ describe('troupe à la mesure de sa cible', () => {
     p.tribe.population = 1000
     const mine = g.camps.find((c) => c.owner === PLAYER)!
     mine.members = 30
+    g.tribe.population = RAID_RULES.shelter.exposedFrom
     expect(launchRaid(g, p)!.size).toBe(Math.ceil(15 * RAID_RULES.perFighter.hostile))
   })
 
@@ -327,5 +333,64 @@ describe('troupe à la mesure de sa cible', () => {
         },
       ),
     )
+  })
+})
+
+describe('les petites tribus sont abritées', () => {
+  const { shelter } = RAID_RULES
+
+  it('l’exposition monte de 0 à 1 avec la tribu', () => {
+    expect(exposureOf(shelter.below)).toBe(0)
+    expect(exposureOf(shelter.exposedFrom)).toBe(1)
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 5000 }), (n) => {
+        expect(exposureOf(n + 1)).toBeGreaterThanOrEqual(exposureOf(n))
+      }),
+    )
+  })
+
+  it('un assaut ne coûte que peu à une petite bande, et jamais son dernier habitant', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 40 }),
+        fc.integer({ min: 1, max: 60 }),
+        fc.integer({ min: 0, max: 200 }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        (members, raiders, food, roll) => {
+          const defense = members * RAID_RULES.fighterShare
+          const spared = assault(members, defense, raiders, food, roll, 0)
+          expect(spared.killed).toBeLessThanOrEqual(members - 1)
+          expect(spared.killed).toBeLessThanOrEqual(
+            Math.max(1, Math.round(members * shelter.maxKillShare)),
+          )
+          expect(spared.killed).toBeLessThanOrEqual(
+            assault(members, defense, raiders, food, roll, 1).killed,
+          )
+        },
+      ),
+    )
+  })
+
+  it('une bande de vingt n’affronte pas plus d’un pillard par combattant', () => {
+    const g = threatened()
+    g.peoples[0]!.tribe.population = 200
+    const party = launchRaid(g, g.peoples[0]!)!
+    const target = g.camps.find((c) => c.id === party.campId)!
+    expect(party.size).toBeLessThanOrEqual(
+      Math.max(RAID_RULES.minSize, Math.ceil(fightersOf(target) * shelter.perFighter)),
+    )
+  })
+
+  it('personne ne pille une tribu qui n’a presque rien', () => {
+    for (const [population, expected] of [
+      [shelter.sparedBelow - 1, false],
+      [shelter.sparedBelow + 10, true],
+    ] as const) {
+      const g = threatened()
+      g.tribe.population = population
+      g.clock.tick = RAID_RULES.graceYears * 12
+      for (let i = 0; i < 2000 && g.raids.length === 0; i++) planRaid(g, g.peoples[0]!)
+      expect(g.raids.length > 0).toBe(expected)
+    }
   })
 })

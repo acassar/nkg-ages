@@ -134,7 +134,7 @@ function start() {
       </label>
       <label class="check">
         <input v-model="peaceful" type="checkbox" name="peaceful" />
-        <span>Mode paisible (les voisins ne lancent jamais de raid)</span>
+        <span>Mode paisible (ni raids ni épidémies)</span>
       </label>
       <label class="check">
         <input v-model="secrets" type="checkbox" name="secrets" />

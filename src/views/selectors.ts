@@ -18,6 +18,10 @@ import {
   inventionMean,
   MAMMOTH_HUNT,
   cannotPayRaid,
+  cannotFightEpidemic,
+  careCost,
+  EPIDEMIC_RULES,
+  exposureOf,
   requestCost,
   REQUEST_RULES,
   REQUESTS,
@@ -183,6 +187,7 @@ import {
   type TribeView,
   type WorldSnapshot,
   type RaidView,
+  type EpidemicView,
 } from './types'
 
 // Les identifiants exposés aux vues doivent rester ceux du moteur.
@@ -279,6 +284,7 @@ export function buildGameView(state: GameState, full = false): GameView {
     historyGap,
     season: seasonView(state, month),
     raids: raidViews(state),
+    epidemic: epidemicView(state),
     camps: state.camps
       .filter((c) => c.owner === PLAYER || known(state, c.x, c.y))
       .map((c) => ({
@@ -291,6 +297,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         x: c.x,
         y: c.y,
         mine: c.owner === PLAYER,
+        sick: state.epidemics.current?.sick.some((s) => s.campId === c.id) ?? false,
         village: c.village === true,
         city: c.city === true,
         people: state.peoples.find((p) => p.owner === c.owner)?.name ?? null,
@@ -586,6 +593,7 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'famine':
     case 'raid':
     case 'raidComing':
+    case 'epidemicStarted':
     case 'hunterKilled':
     case 'bandGaveUp':
     case 'defeat':
@@ -612,6 +620,7 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'abandonedCamp':
     case 'raidPaid':
     case 'raidEscaped':
+    case 'epidemicEnded':
     case 'year':
     case 'winter':
     case 'climate':
@@ -650,7 +659,14 @@ function raidForecast(
   const defense = campDefense(state, camp)
   const odds = repelOdds(defense, raiders)
   const outcome = (roll: number) =>
-    assault(camp.members ?? 0, defense, raiders, larderOf(camp).food, roll)
+    assault(
+      camp.members ?? 0,
+      defense,
+      raiders,
+      larderOf(camp).food,
+      roll,
+      exposureOf(state.tribe.population),
+    )
   const work = exposedWork(camp)
   return {
     odds: Math.round(odds * 100),
@@ -661,6 +677,37 @@ function raidForecast(
       stolen: outcome(1).stolen,
       burned: work ? WORK_RULES[work].name : null,
     },
+  }
+}
+
+/** L'épidémie en cours et ce qu'on peut lui opposer. */
+function epidemicView(state: GameState): EpidemicView | null {
+  const current = state.epidemics.current
+  if (!current) return null
+  const sick = state.camps.filter((c) => current.sick.some((s) => s.campId === c.id))
+  const first = sick[0]
+  if (!first) return null
+  const harvest = Math.round((1 - EPIDEMIC_RULES.isolation.harvest) * 100)
+  return {
+    places: sick.length,
+    target: { x: first.x, y: first.y },
+    killed: current.killed,
+    responses: [
+      {
+        id: 'soigner',
+        label: `Soigner (${careCost(state.tribe.population)} rations)`,
+        effect: `${Math.round((1 - EPIDEMIC_RULES.care.mortality) * 100)} % de morts en moins`,
+        done: current.cared,
+        blocked: cannotFightEpidemic(state, 'soigner'),
+      },
+      {
+        id: 'isoler',
+        label: 'Fermer les chemins',
+        effect: `Le mal gagne bien moins vite ; récoltes −${harvest} %`,
+        done: current.isolated,
+        blocked: cannotFightEpidemic(state, 'isoler'),
+      },
+    ],
   }
 }
 
@@ -794,6 +841,10 @@ function noticeOf(state: GameState, event: GameEvent): string {
     }
     case 'raidPaid':
       return `Le ${event.name} accepte votre tribut (${tributeLabel(event.amount, event.with)}) et rentre chez lui.`
+    case 'epidemicStarted':
+      return `Épidémie à ${event.place} : le mal gagne les maisons serrées. Il peut s’étendre aux villages voisins.`
+    case 'epidemicEnded':
+      return `L’épidémie s’éteint : ${event.killed} ${event.killed > 1 ? 'morts' : 'mort'} dans ${event.places} ${event.places > 1 ? 'villages' : 'village'}.`
     case 'raidEscaped':
       return `Les pillards du ${event.name} abandonnent la poursuite.`
     case 'peopleGone':
