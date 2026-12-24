@@ -4,6 +4,12 @@ import {
   tribeYear,
   campDefense,
   cannotGift,
+  cannotFeast,
+  feastCost,
+  monthlyNeed,
+  FEAST_RULES,
+  MATERIAL_USES,
+  USE_RULES,
   cannotHuntMammoth,
   mammothSeenBy,
   smokeOf,
@@ -154,6 +160,7 @@ import { cuesOf } from './sounds'
 import {
   BIOME_IDS,
   type BandView,
+  type UsageView,
   type WhyView,
   type HerdView,
   type CampView,
@@ -597,6 +604,7 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'climate':
       return 'monde'
     case 'relocated':
+    case 'feast':
     case 'herdTamed':
     case 'achievement':
     case 'eraGoal':
@@ -660,6 +668,8 @@ function noticeOf(state: GameState, event: GameEvent): string {
       return `Un camp abandonné, des foyers froids : ses occupants sont partis vers ${event.direction}.`
     case 'bandGaveUp':
       return 'La bande s’arrête : aucun chemin connu assez court ne mène à sa destination.'
+    case 'feast':
+      return `Grande fête : des voisins de passage restent, ${event.newcomers} bouches et bras de plus.`
     case 'relocated':
       return `${event.camp?.name ?? (event.city ? 'La cité' : 'Le village')} s’est ${event.city ? 'réinstallée' : 'réinstallé'} sur son nouveau site : ses terres vont repousser.`
     case 'victory':
@@ -1039,6 +1049,33 @@ function signViews(state: GameState): GameView['signs'] {
   return [...camps, ...smokes]
 }
 
+/** L'usage des matériaux, proposé dès que la tribu en a eu. */
+function usageView(state: GameState): UsageView | null {
+  const { usage, tribe } = state
+  if (Object.keys(tribe.materials).length === 0) return null
+  const known = state.inventions.ranks.bronze !== undefined
+  const units = (kind: 'silex' | 'cuivre' | 'etain') =>
+    `${monthlyNeed(kind, tribe.population).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ${RESOURCE_RULES[kind].name.toLowerCase()}`
+  const cost = feastCost(tribe.population)
+  return {
+    options: MATERIAL_USES.map((id) => ({
+      id,
+      ...USE_RULES[id],
+      current: usage.use === id,
+    })),
+    monthly: (known ? (['silex', 'cuivre', 'etain'] as const) : (['silex'] as const))
+      .map(units)
+      .join(', '),
+    equipped: Math.round(usage.power * 100),
+    bronze: known ? Math.round(usage.bronze * 100) : null,
+    feast: {
+      cost: `${cost.silex} silex et ${cost.food} rations`,
+      gain: `${Math.ceil(tribe.population * FEAST_RULES.newcomers)} nouveaux venus, et l’amitié des voisins rencontrés`,
+      blocked: cannotFeast(state),
+    },
+  }
+}
+
 /** La tribu, arrondie pour l'affichage. Ses vivres n'y sont pas : chaque bande a les siens. */
 function tribeView(state: GameState): TribeView {
   const { tribe } = state
@@ -1052,6 +1089,7 @@ function tribeView(state: GameState): TribeView {
       amount: Math.floor(tribe.materials[k]!),
       cap: MATERIAL_CAP[k] ?? null,
     })),
+    usage: usageView(state),
     camps: state.camps.filter((c) => c.owner === PLAYER).length,
     bands: bandsOf(state).length,
     efficiency: tribeEfficiency(state),

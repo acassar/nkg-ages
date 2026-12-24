@@ -1,3 +1,4 @@
+import { createUsage } from '../usages/usages'
 /**
  * Conversion des anciennes sauvegardes : une étape par version du format, appliquées à la suite.
  * Une étape ne touche que les données ; ce qui demande le monde se répare dans `loadGame`.
@@ -13,7 +14,7 @@ import { createLarder } from '../tribe/tribe'
 import type { SaveData } from './format'
 
 /** Version du format écrit par ce jeu. */
-export const SAVE_VERSION = 8
+export const SAVE_VERSION = 9
 
 /** Convertit, sur place, une sauvegarde d'une version vers la suivante. */
 type Migration = (save: SaveData) => void
@@ -27,6 +28,7 @@ export const MIGRATIONS: readonly Migration[] = [
   fromVersion5,
   fromVersion6,
   fromVersion7,
+  fromVersion8,
 ]
 
 /**
@@ -139,6 +141,11 @@ function fromVersion5(save: SaveData): void {
 /** La version 7 retient quand chaque question a été posée : aucune, avant elle. */
 function fromVersion6(save: SaveData): void {
   save.asked = {}
+}
+
+/** La version 9 a les usages des matériaux : on les gardait tous, avant elle. */
+function fromVersion8(save: SaveData): void {
+  save.usage = createUsage()
 }
 
 /** La version 8 a les demandes des voisins : aucune n'attendait avant elles. */

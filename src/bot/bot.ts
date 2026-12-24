@@ -30,6 +30,8 @@ import {
   cannotStart,
   sameLand,
   cannotChoose,
+  cannotFeast,
+  feastCost,
   storedFood,
   type ChoiceId,
   INVENTION_KINDS,
@@ -48,6 +50,11 @@ export const BOT_RULES = {
   mammothChance: 0.5,
   /** En dessous de cette chance de repousser des pillards, il paie ou fuit. */
   fightOdds: 0.6,
+  /** Passe aux outils au-delà de tant de silex, et y renonce sous `keepBelow`. */
+  toolsAbove: 150,
+  keepBelow: 60,
+  /** Donne une fête s'il lui reste encore tant de silex après. */
+  feastSpare: 150,
   /** Jusqu'où une bande s'enfuit. */
   fleeDistance: 24,
 } as const
@@ -71,6 +78,7 @@ export function createBot(_seed: string, send: Send = applyCommand): Bot {
       grow(state, send, unreachable)
       mammoth(state, send)
       works(state, send)
+      materials(state, send)
       bands(state, send)
       diplomacy(state, send)
       raids(state, send)
@@ -226,6 +234,26 @@ function works(state: GameState, send: Send): void {
       if (work === 'aqueduc' && campCrowding(state, camp) >= 1) continue
       send(state, { type: 'buildWork', campId: camp.id, work })
     }
+}
+
+/**
+ * Les matériaux qui s'entassent : des armes quand des pillards marchent, sinon des outils,
+ * en gardant de quoi bâtir ; une fête quand la réserve déborde.
+ */
+function materials(state: GameState, send: Send): void {
+  const silex = state.tribe.materials.silex ?? 0
+  const current = state.usage.use
+  const use =
+    silex < BOT_RULES.keepBelow
+      ? 'garder'
+      : state.raids.length > 0
+        ? 'armes'
+        : silex > BOT_RULES.toolsAbove || current !== 'garder'
+          ? 'outils'
+          : 'garder'
+  if (use !== current) send(state, { type: 'setMaterialUse', use })
+  const spare = silex - feastCost(state.tribe.population).silex
+  if (spare >= BOT_RULES.feastSpare && cannotFeast(state) === null) send(state, { type: 'feast' })
 }
 
 /** La grande chasse, quand les chances sont bonnes et que la viande trouvera sa place. */

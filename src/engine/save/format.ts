@@ -41,6 +41,8 @@ export interface SaveData {
   /** Objectifs d'ère, bilan ouvert et hivers : absents d'avant la version 6. */
   milestones?: Record<string, number>
   report?: GameState['report']
+  /** Depuis la version 9. */
+  usage?: GameState['usage']
   winter?: GameState['winter']
   peopleRng?: number
   /** Empreinte du monde : si la génération a changé depuis, la sauvegarde n'a plus de sens. */

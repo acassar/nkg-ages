@@ -94,6 +94,7 @@ export function saveGame(state: GameState): SaveData {
     camps: copy(state.camps),
     raids: copy(state.raids),
     tribe: copy(state.tribe),
+    usage: copy(state.usage),
     deposits: copy(state.deposits),
     wonders: copy(state.wonders),
     herds: copy(state.herds),
@@ -157,6 +158,7 @@ export function loadGame(save: SaveData): GameState {
     population: data.tribe.population,
     materials: copy(data.tribe.materials ?? {}),
   }
+  state.usage = copy(data.usage ?? state.usage)
   state.deposits = copy(data.deposits)
   // Les merveilles dépendent du départ, que les règles peuvent avoir changé depuis : on les
   // garde. Une sauvegarde de la version 1 reprend celles du monde régénéré.

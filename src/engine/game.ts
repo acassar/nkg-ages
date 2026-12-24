@@ -50,6 +50,15 @@ import {
 import { bandSight, herdsSeenBy, safePrey } from './bands/sight'
 import { PEOPLE_NAMES, PEOPLE_RULES } from './content/peoples'
 import { PERSONALITIES, type Personality } from './content/personalities'
+import { FEAST_RULES, MATERIAL_USES } from './content/usages'
+import {
+  armsBonus,
+  createUsage,
+  feastCost,
+  toolsBonus,
+  wearOut,
+  type UsageState,
+} from './usages/usages'
 import { WORK_EFFECTS, WORK_RULES, type WorkKind } from './content/works'
 import { personalityKind } from './peoples/personality'
 import { comfortOf, crowdingFactor, feverFactor } from './works/crowding'
@@ -401,6 +410,8 @@ export type GameEvent =
   | { type: 'bandGaveUp'; campId: number }
   /** Un village (ou une cité) déménagé s'est réinstallé sur son nouveau site. */
   | { type: 'relocated'; campId: number; city: boolean; camp?: CampRef }
+  /** La grande fête a attiré des gens. */
+  | { type: 'feast'; newcomers: number }
 
 /** Ce qu'un choix change. */
 export interface ChoiceEffects {
@@ -466,6 +477,8 @@ export interface GameState {
   fog: FogState
   territory: TerritoryState
   tribe: PlayerTribe
+  /** Outils, armes et grandes fêtes : à quoi passent les matériaux. */
+  usage: UsageState
   /** Gisements de ressources, tous connus du moteur ; la vue ne montre que les découverts. */
   deposits: Deposit[]
   /** Merveilles du monde (souvent aucune ou une ou deux) : fixées à la création. */
@@ -572,6 +585,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     shore: shoreMask(world),
     year: drawYear(world, 0),
     tribe: { population: TRIBE_RULES.startPopulation, materials: {} },
+    usage: createUsage(),
     deposits: placeDeposits(world, createRng(`ressources:${world.seed}`)),
     wonders: placeWonders(world, site, createRng(`merveilles:${world.seed}`)),
     achievements: {},
@@ -1341,6 +1355,19 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     }
     case 'choose':
       return choose(state, command.choice)
+    case 'setMaterialUse': {
+      if (!MATERIAL_USES.includes(command.use)) return { ok: false, reason: 'Usage inconnu' }
+      if (command.use !== state.usage.use)
+        // La nouvelle dotation se paie au mois suivant : elle n'aide pas avant.
+        state.usage = { ...state.usage, use: command.use, power: 0, bronze: 0 }
+      return { ok: true }
+    }
+    case 'feast': {
+      const reason = cannotFeast(state)
+      if (reason) return { ok: false, reason }
+      holdFeast(state)
+      return { ok: true }
+    }
     case 'closeReport':
       if (!state.report) return { ok: false, reason: 'Aucun bilan à fermer' }
       state.report = null
@@ -1704,6 +1731,13 @@ function month(state: GameState): void {
     CAMP_RULES.growthPerTick,
     zones,
   )
+  // Les outils et les armes s'usent avant la récolte, qu'ils aident.
+  wearOut(
+    state.usage,
+    state.tribe.materials,
+    state.tribe.population,
+    state.inventions.ranks.bronze !== undefined,
+  )
   harvest(state)
   tendHerds(state)
   // L'heure venue, les bandes d'un peuple s'installent : elles deviennent des villages, sur place.
@@ -1880,7 +1914,8 @@ function harvest(state: GameState): void {
     (basket ? Math.max(0, rollStat(basket, state.rng)) / 100 : 0) +
     inventionMean(inv, 'bronze') / 100 +
     inventionMean(inv, 'fer') / 100 +
-    perk(state, 'gather')
+    perk(state, 'gather') +
+    toolsBonus(state.usage)
   const growth = growthBonus(state)
   const famineShield = Math.min(
     0.9,
@@ -1913,7 +1948,10 @@ function harvest(state: GameState): void {
       efficiency: campEfficiency(camp),
     }
     // Les moissons rentrent avant le repas du mois ; la réserve les borne comme le reste.
-    const crops = (camp.members ?? 0) > 0 ? (fields.get(camp) ?? 0) * year * climate : 0
+    const crops =
+      (camp.members ?? 0) > 0
+        ? (fields.get(camp) ?? 0) * year * climate * (1 + toolsBonus(state.usage))
+        : 0
     larder.food += crops
     larder.lastCrops = crops
     // Le troupeau du village donne sa viande sans chasse.
@@ -2449,7 +2487,10 @@ export function campDefense(state: GameState, camp: Camp): number {
   let defense = 0
   for (const c of defenders(state, camp))
     defense += defenseOf(c) * (c.works?.includes('rempart') ? WORK_EFFECTS.rempartDefense : 1)
-  return armedDefense(state.inventions, defense) + allySupport(state, camp)
+  return (
+    armedDefense(state.inventions, defense) * (1 + armsBonus(state.usage)) +
+    allySupport(state, camp)
+  )
 }
 
 /** Force que les alliés proches ajoutent à la défense d'un campement. */
@@ -2481,6 +2522,39 @@ function lootGoods(
     goods[kind] = taken
   }
   return goods
+}
+
+/** Pourquoi on ne peut pas donner de grande fête, ou null. */
+export function cannotFeast(state: GameState): string | null {
+  const { feastAt } = state.usage
+  if (feastAt !== null && state.clock.tick - feastAt < FEAST_RULES.cooldown) {
+    const years = Math.ceil((FEAST_RULES.cooldown - (state.clock.tick - feastAt)) / 12)
+    return `Encore ${years} an${years > 1 ? 's' : ''} avant la prochaine fête`
+  }
+  const cost = feastCost(state.tribe.population)
+  if ((state.tribe.materials.silex ?? 0) < cost.silex) return `Il faut ${cost.silex} silex`
+  if (storedFood(state) < cost.food) return `Il faut ${cost.food} rations en réserve`
+  return null
+}
+
+/**
+ * La grande fête : chaque campement donne sa part des vivres, des gens de passage restent,
+ * et les voisins rencontrés s'en souviennent.
+ */
+function holdFeast(state: GameState): void {
+  const cost = feastCost(state.tribe.population)
+  state.tribe.materials.silex = state.tribe.materials.silex! - cost.silex
+  const share = cost.food / storedFood(state)
+  for (const camp of state.camps) if (camp.owner === PLAYER) larderOf(camp).food *= 1 - share
+  const newcomers = Math.ceil(state.tribe.population * FEAST_RULES.newcomers)
+  const host = roomiestCamp(state)!
+  syncMembers(state)
+  host.members = (host.members ?? 0) + newcomers
+  host.share = host.members
+  state.tribe.population += newcomers
+  for (const people of state.peoples) if (people.met) shiftRelation(people, FEAST_RULES.relation)
+  state.usage.feastAt = state.clock.tick
+  emit(state, { type: 'feast', newcomers })
 }
 
 /** Pourquoi on ne peut pas payer ces pillards, ou null. */
@@ -3378,7 +3452,8 @@ export function inventionBoost(state: GameState): number {
     cityCount(state) * CITY_RULES.workBonus +
     workCount(state, 'temple') * WORK_EFFECTS.templeWork +
     wonderEffect(state, 'work') +
-    perk(state, 'research')
+    perk(state, 'research') +
+    toolsBonus(state.usage)
   )
 }
 
