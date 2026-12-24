@@ -14,6 +14,11 @@ import {
   cannotStart,
   cannotTrade,
   applyCommand,
+  eraIndex,
+  ERAS,
+  knowledgeEra,
+  yearOfHistory,
+  type EraId,
   bandsOf,
   BUYABLE_KINDS,
   createGame,
@@ -94,7 +99,22 @@ export function openChoices(state: GameState): Set<string> {
 /** La famille d'un choix : « village:12 » → « village ». */
 export const familyOf = (choice: string) => choice.split(':')[0]!
 
+/**
+ * Manières de jouer : le robot décide chaque mois ; le lent, une fois tous les trois ans ; le
+ * passif, jamais. Les deux derniers montrent ce que voit un joueur qui traîne (date, savoirs).
+ */
+export const STYLES = { applique: 1, lent: 36, passif: 0 } as const
+export type Style = keyof typeof STYLES
+
+/** Années de jeu au bout desquelles on compte les savoirs secrets révélés. */
+export const REVEAL_YEARS = 2
+
 export interface Game {
+  /** Savoirs secrets révélés dans les `REVEAL_YEARS` premières années. */
+  earlyReveals: number
+  /** Année historique et ère de la tribu à la fin de la partie. */
+  lastYear: number
+  lastEra: EraId
   seed: string
   /** Mois joués (moins que prévu après une défaite). */
   months: number
@@ -115,9 +135,12 @@ export interface Game {
   deaths: { total: number; raids: number; hunt: number; sickness: number }
 }
 
-export function play(seed: string, years: number): Game {
+export function play(seed: string, years: number, style: Style = 'applique'): Game {
   const state = createGame({ seed, randomStart: true })
   const game: Game = {
+    earlyReveals: 0,
+    lastYear: yearOfHistory(state),
+    lastEra: knowledgeEra(state.inventions),
     seed,
     months: 0,
     defeat: false,
@@ -151,11 +174,13 @@ export function play(seed: string, years: number): Game {
     }
     // Avant le robot : un choix qui coûte des vies les compte parmi les morts du mois.
     const population = state.tribe.population
-    bot.play(state)
+    if (STYLES[style] > 0 && month % STYLES[style] === 0) bot.play(state)
     // Ce que le robot vient de prendre pourra se rouvrir : une recherche finie, par exemple.
     before = openChoices(state)
     step(state)
     observe(game, state, population)
+    game.lastYear = yearOfHistory(state)
+    game.lastEra = knowledgeEra(state.inventions)
     game.months = month + 1
     state.events.length = 0
     if (state.outcome?.type === 'defeat') {
@@ -169,6 +194,7 @@ export function play(seed: string, years: number): Game {
 /** Relève ce qui est arrivé pendant le mois qui vient de se jouer. */
 export function observe(game: Game, state: GameState, populationBefore: number): void {
   for (const e of state.events) {
+    if (e.type === 'discovered' && game.months < REVEAL_YEARS * 12) game.earlyReveals++
     if (e.type === 'peopleMet') {
       game.meetings++
       game.firstMeeting ??= game.months
@@ -229,6 +255,20 @@ const mean = (values: number[]) => (values.length > 0 ? values.reduce(sum, 0) / 
 const median = (values: number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? null
 const round = (n: number) => Math.round(n * 10) / 10
+
+/** Ce que voit un joueur qui traîne : la date et les savoirs révélés. */
+export function summarizeSlow(games: readonly Game[]) {
+  return {
+    'savoirs révélés en 2 ans': round(mean(games.map((g) => g.earlyReveals))),
+    'année finale (médiane)': Math.round(median(games.map((g) => g.lastYear)) ?? 0),
+    'année finale la plus tardive': Math.round(Math.max(...games.map((g) => g.lastYear))),
+    // La date a dépassé l'horizon de l'ère de la tribu : à ne jamais voir.
+    'parties à date hors de leur ère': games.filter(
+      (g) => g.lastYear >= ERAS[eraIndex(g.lastEra)]!.horizonYear,
+    ).length,
+    défaites: games.filter((g) => g.defeat).length,
+  }
+}
 
 /** Le tableau de la sonde : des moyennes par partie, période par période. */
 export function summarize(games: readonly Game[]) {

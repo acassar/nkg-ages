@@ -8,6 +8,7 @@ import {
   openChoices,
   play,
   summarize,
+  summarizeSlow,
   SECONDS_PER_MONTH,
   type Game,
 } from '../../scripts/plaisir'
@@ -15,6 +16,9 @@ import {
 const options = { seed: 'plaisir', randomStart: false, width: 128, height: 64 }
 
 const blank = (): Game => ({
+  earlyReveals: 0,
+  lastYear: -12000,
+  lastEra: 'paleolithique',
   seed: 'x',
   months: 5,
   defeat: false,
@@ -108,5 +112,15 @@ describe('ce que vit le joueur', () => {
     const report = summarize([game])
     expect(Object.keys(report.périodes)).toEqual(['ans 0 à 10'])
     expect(report.parties).toBe(1)
+  }, 60_000)
+
+  it('un joueur passif ne décide rien, et sa date reste dans son ère', () => {
+    const game = play('plaisir', 6, 'passif')
+    expect(game.decisions).toEqual([])
+    expect(game.lastEra).toBe('paleolithique')
+    const slow = summarizeSlow([game])
+    // Au plus les quatre savoirs du Paléolithique sans prérequis, et non tout l'arbre.
+    expect(slow['savoirs révélés en 2 ans']).toBeLessThanOrEqual(4)
+    expect(slow['parties à date hors de leur ère']).toBe(0)
   }, 60_000)
 })
