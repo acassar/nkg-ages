@@ -60,6 +60,9 @@ import {
   RELATION_RULES,
   ALLY_RULES,
   WORK_RULES,
+  BUILDING_RULES,
+  cannotConstruct,
+  type BuildingKind,
   victoriesOpen,
   victoryRules,
   type GameState,
@@ -147,6 +150,7 @@ export function createBot(
       grow(state, send, unreachable)
       mammoth(state, send)
       works(state, send)
+      buildings(state, send)
       materials(state, send)
       bands(state, send)
       diplomacy(state, send, rules)
@@ -363,6 +367,31 @@ function works(state: GameState, send: Send): void {
       if (work === 'aqueduc' && campCrowding(state, camp) >= 1) continue
       send(state, { type: 'buildWork', campId: camp.id, work })
     }
+}
+
+/**
+ * Les places des villages : d'abord de quoi garder les vivres, puis le savoir et les
+ * naissances ; une palissade d'abord quand des pillards marchent. Il garde deux mois de repas
+ * et de quoi bâtir ses ouvrages.
+ */
+function buildings(state: GameState, send: Send): void {
+  const order: readonly BuildingKind[] =
+    state.raids.length > 0
+      ? ['palissade', 'grenier', 'atelier', 'sanctuaire']
+      : ['grenier', 'atelier', 'sanctuaire', 'palissade']
+  const saving = savingForTemple(state)
+  for (const camp of state.camps) {
+    if (camp.owner !== PLAYER || !camp.village) continue
+    for (const building of order) {
+      if (cannotConstruct(state, camp.id, building) !== null) continue
+      const { food, cost } = BUILDING_RULES[building]
+      const silex = cost.silex ?? 0
+      if (silex > 0 && (saving || (state.tribe.materials.silex ?? 0) - silex < BOT_RULES.keepBelow))
+        continue
+      if (larderOf(camp).food - food < (camp.members ?? 0) * BOT_RULES.keepMonths) continue
+      send(state, { type: 'construct', campId: camp.id, building })
+    }
+  }
 }
 
 /**

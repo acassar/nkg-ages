@@ -12,7 +12,14 @@ import { fightEpidemic } from './epidemics'
 import { payRaid } from './raids'
 import { buy, feast, gift, setMaterialUse, trade } from './relations'
 import { invent, inventPath, unqueue } from './research'
-import { buildCity, buildVillage, buildWork, raiseColonists, relocateVillage } from './settlements'
+import {
+  buildCity,
+  buildVillage,
+  buildWork,
+  construct,
+  raiseColonists,
+  relocateVillage,
+} from './settlements'
 import type { GameState } from './state'
 import { setPaused, setSpeed, skipAhead, togglePause } from './turn'
 
@@ -77,6 +84,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return relocateVillage(state, command)
     case 'buildCity':
       return buildCity(state, command)
+    case 'construct':
+      return construct(state, command)
     case 'buildWork':
       return buildWork(state, command)
     default: {

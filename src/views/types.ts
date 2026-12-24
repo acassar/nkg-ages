@@ -49,6 +49,22 @@ export interface WorkView {
   blocked: string | null
 }
 
+export interface BuildingsView {
+  /** Places à bâtir, et combien sont prises. */
+  places: number
+  used: number
+  options: {
+    /** À renvoyer dans la commande `construct`. */
+    id: 'grenier' | 'atelier' | 'palissade' | 'sanctuaire'
+    name: string
+    description: string
+    cost: string
+    built: boolean
+    /** Pourquoi il ne peut pas être bâti, ou null. */
+    blocked: string | null
+  }[]
+}
+
 export interface CampView {
   id: number
   /** Nom d'un campement du joueur (« Bande du Renard », « Pierrefeu ») ; null pour un voisin. */
@@ -68,6 +84,8 @@ export interface CampView {
   upgrade: { to: 'village' | 'city'; cost: string; blocked: string | null } | null
   /** Village ou cité du joueur : les ouvrages que ses savoirs permettent ; null sinon. */
   works: WorkView[] | null
+  /** Bâtiments d'un village du joueur, ou null. */
+  buildings: BuildingsView | null
   /** Gens qui y vivent (campements du joueur seulement, sinon null). */
   members: number | null
   /** Bande nomade du joueur (pas un village) : sa marche et l'état de ses terres ; null sinon. */

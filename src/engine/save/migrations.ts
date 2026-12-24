@@ -15,7 +15,7 @@ import { createEpidemics } from '../epidemics/epidemics'
 import type { SaveData } from './format'
 
 /** Version du format écrit par ce jeu. */
-export const SAVE_VERSION = 16
+export const SAVE_VERSION = 17
 
 /** Convertit, sur place, une sauvegarde d'une version vers la suivante. */
 type Migration = (save: SaveData) => void
@@ -37,6 +37,7 @@ export const MIGRATIONS: readonly Migration[] = [
   fromVersion13,
   fromVersion14,
   fromVersion15,
+  fromVersion16,
 ]
 
 /**
@@ -198,3 +199,6 @@ function fromVersion14(save: SaveData): void {
 
 /** La version 16 retient les présents portés en mission : aucun peuple n'en avait reçu de noté. */
 function fromVersion15(): void {}
+
+/** La version 17 a les bâtiments de village : aucun n'était bâti avant eux. */
+function fromVersion16(): void {}

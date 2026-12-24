@@ -1,4 +1,5 @@
 /** Lectures pour l’affichage : naissances à venir et facteurs de la cueillette. */
+import { BUILDING_EFFECTS } from '../content/buildings'
 import { TRIBE_RULES } from '../content/tribe'
 import { growthFactor } from '../tribe/tribe'
 import { dateOfTick } from '../core/clock'
@@ -40,7 +41,9 @@ export function birthOutlook(state: GameState, camp: Camp): BirthOutlook {
   const rate =
     members *
     TRIBE_RULES.growthPerMonth *
-    (1 + growthBonus(state)) *
+    (1 +
+      growthBonus(state) +
+      (camp.buildings?.includes('sanctuaire') ? BUILDING_EFFECTS.sanctuaireBirths : 0)) *
     campCrowding(state, camp) *
     spreadOf(state).births *
     growthFactor(larder.food, eaten)

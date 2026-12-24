@@ -408,6 +408,10 @@
         {
           "title": "Une fin qui se dispute : rival, raids sur ce qui porte la voie, exigences de tribut, voie « en péril » à rétablir",
           "status": "done"
+        },
+        {
+          "title": "Bâtiments de village : grenier, atelier, palissade, sanctuaire, deux places à choisir",
+          "status": "done"
         }
       ]
     },
@@ -439,6 +443,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "É1 : bâtiments de village (grenier, atelier, palissade, sanctuaire) dans des places comptées : deux par village, trois par cité"
+    },
     {
       "date": "2026-12-24",
       "text": "Missions : un même peuple n’accueille qu’un présent porté en personne par an ; le robot réessaie une expédition refusée faute de vivres"

@@ -1,4 +1,5 @@
 /** La récolte du mois, campement par campement. */
+import { BUILDING_EFFECTS } from '../content/buildings'
 import { PLAYER } from '../territory/territory'
 import { depositYield, heldBy } from '../resources/deposits'
 import { RESOURCE_RULES } from '../content/resources'
@@ -106,7 +107,9 @@ export function harvest(state: GameState): void {
     const bonus = {
       gather,
       storageMonths: storageBonus(state, camp),
-      growth,
+      growth: camp.buildings?.includes('sanctuaire')
+        ? growth + BUILDING_EFFECTS.sanctuaireBirths
+        : growth,
       famineShield,
       crowding: campCrowding(state, camp) * spread,
       // Ceux qui sont partis en mission ne cueillent pas.
@@ -146,7 +149,10 @@ export function harvest(state: GameState): void {
         0,
       )
     // La réserve se gâte, surtout l'été ; la conservation (fumage) en sauve une part.
-    const spoiled = group.food * spoilage(month, TRIBE_RULES.storageMonths, bonus.storageMonths)
+    const spoiled =
+      group.food *
+      spoilage(month, TRIBE_RULES.storageMonths, bonus.storageMonths) *
+      (camp.buildings?.includes('grenier') ? BUILDING_EFFECTS.grenierSpoilage : 1)
     group.food -= spoiled
     group.lastSpoiled = spoiled
     const { population, ...rest } = group

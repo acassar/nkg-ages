@@ -18,6 +18,7 @@ import {
   type Speed,
   type WorldSnapshot,
 } from '@/client'
+import type { BuildingsView } from '@/views/types'
 import {
   autoPauseReason,
   loadAutoPause,
@@ -39,6 +40,9 @@ export function useClientFactory(factory: () => GameClient): void {
 export function useSaveSlotFactory(factory: () => SaveSlot): void {
   slotFactory = factory
 }
+
+/** Un bâtiment de village, tel que la vue le propose. */
+type BuildingId = BuildingsView['options'][number]['id']
 
 /** Intervalle de la sauvegarde automatique, en temps réel (ms). */
 export const AUTOSAVE_MS = 20_000
@@ -365,6 +369,8 @@ export const useGameStore = defineStore('game', () => {
   const buildCity = (campId?: number) => send({ type: 'buildCity', campId })
   const buildWork = (campId: number, work: 'rempart' | 'aqueduc' | 'temple') =>
     send({ type: 'buildWork', campId, work })
+  const construct = (campId: number, building: BuildingId) =>
+    send({ type: 'construct', campId, building })
   const choose = (choice: string) => send({ type: 'choose', choice: choice as ChoiceId })
   /** Ferme le bilan d'ère et relance le temps. */
   /** La carte telle qu'elle était à la fin de la partie (image), prise par MapView. */
@@ -524,6 +530,7 @@ export const useGameStore = defineStore('game', () => {
     buildVillage,
     buildCity,
     buildWork,
+    construct,
     setMaterialUse,
     orient,
     feast,

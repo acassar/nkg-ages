@@ -6,6 +6,7 @@ import type { Speed } from './core/clock'
 import type { BuyableKind } from './content/relations'
 import type { MissionKind } from './content/missions'
 import type { WorkKind } from './content/works'
+import type { BuildingKind } from './content/buildings'
 import type { MaterialUse } from './content/usages'
 import type { OrientationId } from './content/orientations'
 import type { PostureId } from './content/postures'
@@ -82,6 +83,8 @@ export type Command =
   | { type: 'relocateVillage'; campId: number; x: number; y: number }
   /** Bâtit un ouvrage dans ce village (remparts) ou cette cité (aqueduc, temple). */
   | { type: 'buildWork'; campId: number; work: WorkKind }
+  /** Bâtit un bâtiment à une place libre de ce village. */
+  | { type: 'construct'; campId: number; building: BuildingKind }
   /** Choisit la voie du peuple pour l'ère où il est (une fois). */
   | { type: 'orient'; orientation: OrientationId }
   /** Donne sa posture à tout le peuple (prospérer, apprendre, se défendre). */

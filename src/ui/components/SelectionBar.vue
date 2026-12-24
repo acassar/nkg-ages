@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BuildMenu from './BuildMenu.vue'
 import { computed } from 'vue'
 import { useGameStore } from '../stores/game'
 
@@ -190,6 +191,12 @@ function upgrade() {
         {{ choosingSite ? 'Annuler' : 'Déménager' }}
       </button>
     </template>
+    <BuildMenu
+      v-if="camp.buildings"
+      :key="camp.id"
+      :camp-id="camp.id"
+      :buildings="camp.buildings"
+    />
     <template v-for="w in camp.works ?? []" :key="w.id">
       <span v-if="w.built" class="why" :title="w.description" :data-testid="`work-built-${w.id}`"
         >✓ {{ w.name }}</span

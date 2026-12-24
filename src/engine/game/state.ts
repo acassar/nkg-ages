@@ -4,6 +4,7 @@ import type { Larder, TribeState } from '../tribe/tribe'
 import type { RequestKind } from '../content/requests'
 import type { Mover } from '../units/units'
 import type { WorkKind } from '../content/works'
+import type { BuildingKind } from '../content/buildings'
 import type { Direction, Point } from '../signs/signs'
 import type { AnimalKind } from '../content/fauna'
 import type { InventionKind } from '../content/inventions'
@@ -198,6 +199,8 @@ export interface Camp extends Partial<Mover> {
   larder?: Larder
   /** Ouvrages bâtis (remparts, aqueduc, temple). */
   works?: WorkKind[]
+  /** Bâtiments d'un village (grenier, atelier…), dans la limite de ses places. */
+  buildings?: BuildingKind[]
   /** Chasseurs qu'il a envoyés le dernier mois (la bande les répartit seule). */
   hunters?: number
   /** Tick de sa dernière grande chasse : il lui faut se refaire avant de repartir. */
@@ -291,7 +294,7 @@ export type GameEvent =
       /** La défense les a mis en fuite. */
       repelled?: boolean
       /** Ouvrage incendié par les pillards. */
-      burned?: WorkKind
+      burned?: WorkKind | BuildingKind
       /** La cité, mise à sac, redevient un village. */
       sacked?: true
     }
