@@ -10,6 +10,8 @@ function show(raid: RaidView) {
   game.focusOn(raid.x, raid.y)
 }
 
+const deaths = (n: number) => (n === 0 ? 'aucun mort' : n === 1 ? '1 mort' : `${n} morts`)
+
 /** Choisit la bande visée : un clic droit sur la carte la met à l'abri. */
 function flee(raid: RaidView) {
   game.selectCamp(raid.targetId)
@@ -24,7 +26,19 @@ function flee(raid: RaidView) {
       <strong>{{ r.size }}</strong> guerriers du {{ r.people }}, assaut dans
       <strong>{{ r.months }} mois</strong>.
     </p>
-    <p>Votre défense : {{ r.defense }}.</p>
+    <p>
+      Votre défense : <strong>{{ r.defense }}</strong
+      >, {{ r.odds }} % de les repousser.
+    </p>
+    <ul class="forecast" data-testid="raid-forecast">
+      <li>Repoussés : {{ deaths(r.ifRepelled.killed) }}.</li>
+      <li v-if="r.odds < 100">
+        Débordés : {{ deaths(r.ifOverrun.killed) }}, {{ r.ifOverrun.stolen }} rations volées<span
+          v-if="r.ifOverrun.burned"
+          >, {{ r.ifOverrun.burned.toLowerCase() }} en cendres</span
+        >.
+      </li>
+    </ul>
     <div class="actions">
       <button
         v-for="t in r.tributes"
@@ -71,6 +85,11 @@ h2 {
 }
 p {
   margin: 0 0 4px;
+  line-height: 1.3;
+}
+.forecast {
+  margin: 0;
+  padding-left: 14px;
   line-height: 1.3;
 }
 .actions {

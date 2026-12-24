@@ -205,6 +205,11 @@ export interface RaidView {
   target: { x: number; y: number }
   /** Ce que vaut la défense : « faible », « incertaine » ou « solide ». */
   defense: 'faible' | 'incertaine' | 'solide'
+  /** Chances de les repousser, en pour cent. */
+  odds: number
+  /** Ce que coûterait l'assaut s'il avait lieu maintenant. */
+  ifRepelled: { killed: number }
+  ifOverrun: { killed: number; stolen: number; burned: string | null }
   /** La cible est une bande : elle peut fuir. */
   canFlee: boolean
   /** Les façons de payer : des vivres, et les matériaux que la tribu détient. */

@@ -115,6 +115,7 @@ export {
   planRaid,
   launchRaid,
   raidMonths,
+  exposedWork,
   buyPrice,
   tradeFood,
   closeCamps,
@@ -195,7 +196,7 @@ export type { ChoiceId, ChoiceRules, DilemmaRules } from './content/choices'
 export { PEOPLE_RULES, PEOPLE_NAMES } from './content/peoples'
 export { RELATION_RULES, MOODS, BUYABLE_KINDS, type BuyableKind } from './content/relations'
 export { RAID_RULES } from './content/raids'
-export { repelOdds, tributeFor } from './raids/raids'
+export { assault, repelOdds, tributeFor } from './raids/raids'
 export { TRIBUTE_KINDS, type TributeKind } from './content/raids'
 export { WORLD_SIZES, GAME_SETUP } from './content/setup'
 export { PEOPLE_COLORS, EMBLEMS, IDENTITY_RULES, PEOPLE_NAME_IDEAS } from './content/identity'
