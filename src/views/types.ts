@@ -498,10 +498,11 @@ export interface InventionView {
    * seule sa pratique sert d'indice. Une fois découvert, il le reste.
    */
   secret: boolean
-  /** Niveau de pratique qui le révélera (0 à 1). */
-  discoverAt: number
-  /** Mois avant que la rumeur l'apporte, ou null s'il n'est pas encore à portée. */
-  rumorMonths: number | null
+  /**
+   * Avancée vers sa découverte (0 à 1) et mois restants au rythme actuel, ou null s'il n'est
+   * pas secret ou pas encore à portée.
+   */
+  discovery: { progress: number; monthsLeft: number } | null
   /** Dés du prochain tirage du rang (on garde le meilleur), et ce qui les donne. */
   dice: number
   diceReasons: string[]

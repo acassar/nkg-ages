@@ -34,7 +34,7 @@ export interface InventionsState {
   walked: number
   /** Savoirs secrets déjà découverts (voir `DISCOVERY_RULES`). */
   discovered: Partial<Record<InventionKind, true>>
-  /** Mois de rumeur écoulés pour les savoirs secrets à portée. */
+  /** Avancée vers la découverte des savoirs secrets à portée, en mois de rumeur. */
   rumor: Partial<Record<InventionKind, number>>
   /** Tick d'entrée dans chaque ère (la première au tick 0) : il règle la date historique. */
   entered: Partial<Record<EraId, number>>
@@ -75,37 +75,55 @@ export function allDiscovered(): Partial<Record<InventionKind, true>> {
 export type DiscoveryWay = 'pratique' | 'rumeur'
 
 /**
- * Un mois de découvertes, après la mesure des pratiques : un savoir secret dont la pratique
- * atteint `DISCOVERY_RULES.practiceLevel` se révèle ; sinon, s'il est à portée (prérequis
- * faits, ère atteinte, palier), sa rumeur avance et le révèle au bout de `rumorMonths`.
- * Rend les savoirs découverts ce mois-ci.
+ * Ce qu'un mois apporte à la découverte d'un savoir, en mois de rumeur : 1, ou davantage si
+ * la tribu pratique assez (voir `DISCOVERY_RULES`).
+ */
+function discoveryPace(state: InventionsState, kind: InventionKind): number {
+  const { practiceLevel: min, rumorMonths } = DISCOVERY_RULES
+  const practiceMonths = DISCOVERY_RULES.practiceMonths[INVENTION_RULES[kind].era]
+  const level = practiceLevel(state, INVENTION_RULES[kind].practice!)
+  return level >= min ? Math.max(1, (level * rumorMonths) / practiceMonths) : 1
+}
+
+/**
+ * Un mois de découvertes, après la mesure des pratiques : chaque savoir secret à portée
+ * (prérequis faits, ère atteinte, palier) avance, vite s'il est pratiqué, au rythme de la
+ * rumeur sinon, et se révèle au bout de `rumorMonths`. Rend les savoirs découverts.
  */
 export function tickDiscoveries(
   state: InventionsState,
 ): { kind: InventionKind; way: DiscoveryWay }[] {
   const found: { kind: InventionKind; way: DiscoveryWay }[] = []
   for (const kind of INVENTION_KINDS) {
-    if (!isSecret(state, kind)) continue
-    const practice = INVENTION_RULES[kind].practice!
-    let way: DiscoveryWay | null = null
-    if (practiceLevel(state, practice) >= DISCOVERY_RULES.practiceLevel) way = 'pratique'
-    else if (knowledgeBlock(state, kind, []) === null) {
-      const months = (state.rumor[kind] ?? 0) + 1
-      if (months >= DISCOVERY_RULES.rumorMonths) way = 'rumeur'
-      else state.rumor[kind] = months
+    if (!isSecret(state, kind) || knowledgeBlock(state, kind, []) !== null) continue
+    const pace = discoveryPace(state, kind)
+    const months = (state.rumor[kind] ?? 0) + pace
+    if (months < DISCOVERY_RULES.rumorMonths) {
+      state.rumor[kind] = months
+      continue
     }
-    if (way === null) continue
     state.discovered[kind] = true
     delete state.rumor[kind]
-    found.push({ kind, way })
+    found.push({ kind, way: pace > 1 ? 'pratique' : 'rumeur' })
   }
   return found
 }
 
-/** Mois de rumeur restants avant qu'un savoir secret apparaisse, ou null s'il n'est pas à portée. */
-export function rumorMonthsLeft(state: InventionsState, kind: InventionKind): number | null {
+/**
+ * Découverte d'un savoir secret à portée : part déjà faite (0 à 1) et mois restants au rythme
+ * de la pratique du moment. Null s'il n'est pas secret ou pas encore à portée.
+ */
+export function discoveryOf(
+  state: InventionsState,
+  kind: InventionKind,
+): { progress: number; monthsLeft: number } | null {
   if (!isSecret(state, kind) || knowledgeBlock(state, kind, []) !== null) return null
-  return DISCOVERY_RULES.rumorMonths - (state.rumor[kind] ?? 0)
+  const done = state.rumor[kind] ?? 0
+  const { rumorMonths } = DISCOVERY_RULES
+  return {
+    progress: done / rumorMonths,
+    monthsLeft: Math.ceil((rumorMonths - done) / discoveryPace(state, kind)),
+  }
 }
 
 /** Le savoir clé qui fait entrer dans cette ère, ou undefined pour la première. */

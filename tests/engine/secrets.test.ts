@@ -12,7 +12,7 @@ import {
   createInventions,
   isSecret,
   knowledgeEra,
-  rumorMonthsLeft,
+  discoveryOf,
   tickDiscoveries,
   tickPractice,
   type InventionsState,
@@ -62,31 +62,59 @@ describe('savoirs secrets : règles', () => {
     expect(cannotStart(inv, 'propulseur', STOCK)).toBe("Il faut d'abord : un savoir secret")
   })
 
-  it('la pratique révèle le savoir, qui reste découvert quand elle s’efface', () => {
+  it('seule une longue pratique révèle le savoir, qui reste découvert ensuite', () => {
     const inv = createInventions()
-    // Un mois de chasse ne suffit pas : on ne devine pas la lance au premier essai.
-    tickPractice(inv, { chasse: 1 })
-    expect(tickDiscoveries(inv)).toEqual([])
-    tickPractice(inv, { chasse: 1 })
-    const found = tickDiscoveries(inv)
-    expect(found).toContainEqual({ kind: 'lance', way: 'pratique' })
-    expect(found.map((f) => f.kind)).not.toContain('harpon')
+    // Deux mois de chasse ne suffisent plus : on ne devine pas la lance aussi vite.
+    for (let m = 0; m < DISCOVERY_RULES.practiceMonths.paleolithique; m++) {
+      tickPractice(inv, { chasse: 1 })
+      expect(tickDiscoveries(inv)).toEqual([])
+    }
+    const found: string[] = []
+    let months = DISCOVERY_RULES.practiceMonths.paleolithique
+    for (; months < 60 && !found.includes('lance'); months++) {
+      tickPractice(inv, { chasse: 1 })
+      for (const f of tickDiscoveries(inv)) {
+        expect(f.way).toBe('pratique')
+        found.push(f.kind)
+      }
+    }
+    expect(found).toContain('lance')
+    expect(found).not.toContain('harpon')
+    // Un an et demi à deux ans de chasse soutenue.
+    expect(months).toBeGreaterThanOrEqual(18)
+    expect(months).toBeLessThanOrEqual(24)
     for (let m = 0; m < 120; m++) tickPractice(inv, {})
-    expect(tickDiscoveries(inv)).toEqual([])
     expect(isSecret(inv, 'lance')).toBe(false)
     expect(cannotStart(inv, 'lance', STOCK)).toBeNull()
+  })
+
+  it('rien ne se révèle avant son ère ni ses prérequis, même très pratiqué (fast-check)', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 600 }), (months) => {
+        const inv = createInventions()
+        for (const k of PRACTICE_KINDS) inv.practice[k] = 1
+        for (let m = 0; m < months; m++)
+          for (const f of tickDiscoveries(inv)) {
+            expect(INVENTION_RULES[f.kind].era).toBe('paleolithique')
+            expect(INVENTION_RULES[f.kind].requires ?? []).toEqual([])
+          }
+        expect(discoveryOf(inv, 'harpon')).toBeNull()
+        expect(discoveryOf(inv, 'bronze')).toBeNull()
+      }),
+      { numRuns: 20 },
+    )
   })
 
   it('sans pratique, la rumeur l’apporte une fois à portée, pas avant', () => {
     const inv = createInventions()
     // Le harpon attend la lance : pas de rumeur tant qu'elle n'est pas faite.
-    expect(rumorMonthsLeft(inv, 'harpon')).toBeNull()
+    expect(discoveryOf(inv, 'harpon')).toBeNull()
     for (let m = 0; m < DISCOVERY_RULES.rumorMonths - 1; m++) tickDiscoveries(inv)
     expect(isSecret(inv, 'lance')).toBe(true)
-    expect(rumorMonthsLeft(inv, 'lance')).toBe(1)
+    expect(discoveryOf(inv, 'lance')?.monthsLeft).toBe(1)
     expect(isSecret(inv, 'harpon')).toBe(true)
     expect(tickDiscoveries(inv)).toContainEqual({ kind: 'lance', way: 'rumeur' })
-    expect(rumorMonthsLeft(inv, 'lance')).toBeNull()
+    expect(discoveryOf(inv, 'lance')).toBeNull()
     expect(inv.rumor.lance).toBeUndefined()
   })
 
@@ -170,14 +198,16 @@ describe('savoirs secrets dans la partie', () => {
       name: 'Savoir secret',
       stat: null,
       practice: { name: 'Pêcher' },
-      discoverAt: DISCOVERY_RULES.practiceLevel,
-      rumorMonths: null,
+      discovery: null,
     })
     expect(before.description).not.toContain('poisson')
     // La tribu se met à pêcher : le harpon se révèle et s'annonce.
-    g.inventions.practice.peche = 0.5
+    g.inventions.ranks.lance = 'E'
     let guard = 0
-    while (isSecret(g.inventions, 'harpon') && guard++ < 10) step(g)
+    while (isSecret(g.inventions, 'harpon') && guard++ < 60) {
+      g.inventions.practice.peche = 1
+      step(g)
+    }
     const view = buildGameView(g)
     expect(view.notices.some((n) => n.startsWith('Savoir découvert : Harpon'))).toBe(true)
     expect(view.inventions.find((i) => i.kind === 'harpon')).toMatchObject({
