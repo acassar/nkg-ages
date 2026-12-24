@@ -44,6 +44,8 @@ export interface SaveData {
   report?: GameState['report']
   /** Voies de réussite et annales : depuis la version 13. */
   paths?: GameState['paths']
+  /** Voies en péril : depuis la version 14. */
+  perils?: GameState['perils']
   annals?: GameState['annals']
   /** Depuis la version 9. */
   usage?: GameState['usage']

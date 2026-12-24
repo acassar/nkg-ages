@@ -404,6 +404,10 @@
         {
           "title": "Les quatre voies de victoire à portée : concorde possible partout, conditions lisibles d’un clic, seuils équilibrés",
           "status": "done"
+        },
+        {
+          "title": "Une fin qui se dispute : rival, raids sur ce qui porte la voie, exigences de tribut, voie « en péril » à rétablir",
+          "status": "done"
         }
       ]
     },
@@ -435,6 +439,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "É1 : une fin qui se dispute. Une voie tenue un an se sait : le plus fort voisin devient un rival, les peuples sans alliance visent ce qui la porte (temple brûlé, cité mise à sac) ou exigent un tribut qui achète dix ans de paix. Une condition perdue laisse deux ans pour la rétablir au lieu d’effacer le décompte"
+    },
     {
       "date": "2026-12-24",
       "text": "É1 : voies de victoire équilibrées. La concorde ne demande plus les peuples d’outre-mer inconnus (20 cités) ; sages : 5 temples tenus 30 ans ; empire : 20 % des terres. Un clic sur une voie montre ce qui manque. Le robot garde son silex pour les temples, courtise ses voisins et ne scinde plus sans fin"

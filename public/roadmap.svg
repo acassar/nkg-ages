@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 2032" width="960" height="2032" font-family="Georgia, 'Iowan Old Style', serif" role="img" aria-label="Roadmap de nkg-ages">
-<rect width="960" height="2032" rx="10" fill="#eee2c4" stroke="#c9b283"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 2053" width="960" height="2053" font-family="Georgia, 'Iowan Old Style', serif" role="img" aria-label="Roadmap de nkg-ages">
+<rect width="960" height="2053" rx="10" fill="#eee2c4" stroke="#c9b283"/>
 <text x="24" y="50" font-size="28" fill="#3a2c1e">nkg-ages · roadmap</text>
-<text x="936" y="48" font-size="15" text-anchor="end" fill="#6b5843">86 / 96 fonctionnalités livrées · en cours : J5</text>
+<text x="936" y="48" font-size="15" text-anchor="end" fill="#6b5843">87 / 97 fonctionnalités livrées · en cours : J5</text>
 <g><rect x="24" y="72" width="293.3333333333333" height="268" rx="6" fill="#e6d6b0" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="40" y="102" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">J0</tspan> · Fondations</text>
 <circle cx="46" cy="122" r="5" fill="#3a2c1e"/>
@@ -78,7 +78,7 @@
 <circle cx="664.6666666666666" cy="448" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="678.6666666666666" y="452" font-size="14" fill="#6b5843">Jouable sur téléphone</text>
 </g>
-<g><rect x="24" y="493" width="293.3333333333333" height="1360" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
+<g><rect x="24" y="493" width="293.3333333333333" height="1381" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="40" y="523" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">É1</tspan> · Jouabilité</text>
 <circle cx="46" cy="543" r="5" fill="#3a2c1e"/>
 <text x="60" y="547" font-size="14" fill="#3a2c1e">Plus de départ sur une petite île</text>
@@ -204,8 +204,10 @@
 <text x="60" y="1807" font-size="14" fill="#3a2c1e">Une vraie fin : quatre voies de victoire et un écran qui raconte la partie</text>
 <circle cx="46" cy="1824" r="5" fill="#3a2c1e"/>
 <text x="60" y="1828" font-size="14" fill="#3a2c1e">Les quatre voies de victoire à portée : concorde possible partout, conditions lisibles d’un clic, seuils équilibrés</text>
+<circle cx="46" cy="1845" r="5" fill="#3a2c1e"/>
+<text x="60" y="1849" font-size="14" fill="#3a2c1e">Une fin qui se dispute : rival, raids sur ce qui porte la voie, exigences de tribut, voie « en péril » à rétablir</text>
 </g>
-<g><rect x="333.3333333333333" y="493" width="293.3333333333333" height="1360" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
+<g><rect x="333.3333333333333" y="493" width="293.3333333333333" height="1381" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="349.3333333333333" y="523" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">J6+</tspan> · Ères suivantes</text>
 <circle cx="355.3333333333333" cy="543" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="369.3333333333333" y="547" font-size="14" fill="#6b5843">Moyen Âge</text>
@@ -218,16 +220,16 @@
 <circle cx="355.3333333333333" cy="627" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="369.3333333333333" y="631" font-size="14" fill="#6b5843">Futur imaginé</text>
 </g>
-<text x="24" y="1889" font-size="13" letter-spacing="1.5" fill="#6b5843">JOURNAL</text>
-<text x="24" y="1913" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  É1 : voies de victoire équilibrées. La concorde ne demande plus les peuples d’outre-mer inconnus (20 cités) ; sages : 5 temples tenus 30 ans ; empire : 20 % des terres. Un clic sur une voie montre ce qui manque. Le robot garde son silex pour les temples, courtise ses voisins et ne scinde plus sans fin</text>
-<text x="24" y="1934" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Une vraie fin de partie : à partir de l’Antiquité, quatre voies de victoire à tenir dans la durée (les sages, l’empire, la concorde, les bâtisseurs) et un écran de fin avec la carte, les courbes et les grands moments ; l’objectif paléolithique n’est plus une victoire</text>
-<text x="24" y="1955" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Fin de partie plus lisible : une posture pour tout le peuple (prospérer, apprendre, se défendre), un étalement qui freine naissances et savoirs, les villages voisins regroupés quand on voit la carte de loin, et la barre du haut sur une ligne à 1280 px</text>
-<text x="24" y="1976" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Danger à l’endroit : les petites tribus sont abritées des raids (un pillard par combattant, peu de morts, personne sous 15 habitants) ; au-delà de 500 habitants, des épidémies naissent dans le village le plus peuplé et gagnent les voisins, on soigne ou on ferme les chemins, les aqueducs protègent. Rien en mode paisible</text>
-<text x="24" y="1997" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Entretien : le fichier central du moteur (4 100 lignes) est découpé par domaine dans engine/game, sans changement de comportement</text>
-<circle cx="700" cy="2006" r="5" fill="#3a2c1e"/>
-<text x="710" y="2010" font-size="12" fill="#6b5843">fait</text>
-<circle cx="760" cy="2006" r="5" fill="none" stroke="#8c2f1c" stroke-width="1.5"/><path d="M760 2001a5 5 0 0 1 0 10z" fill="#8c2f1c"/>
-<text x="770" y="2010" font-size="12" fill="#6b5843">en cours</text>
-<circle cx="840" cy="2006" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
-<text x="850" y="2010" font-size="12" fill="#6b5843">à faire</text>
+<text x="24" y="1910" font-size="13" letter-spacing="1.5" fill="#6b5843">JOURNAL</text>
+<text x="24" y="1934" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  É1 : une fin qui se dispute. Une voie tenue un an se sait : le plus fort voisin devient un rival, les peuples sans alliance visent ce qui la porte (temple brûlé, cité mise à sac) ou exigent un tribut qui achète dix ans de paix. Une condition perdue laisse deux ans pour la rétablir au lieu d’effacer le décompte</text>
+<text x="24" y="1955" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  É1 : voies de victoire équilibrées. La concorde ne demande plus les peuples d’outre-mer inconnus (20 cités) ; sages : 5 temples tenus 30 ans ; empire : 20 % des terres. Un clic sur une voie montre ce qui manque. Le robot garde son silex pour les temples, courtise ses voisins et ne scinde plus sans fin</text>
+<text x="24" y="1976" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Une vraie fin de partie : à partir de l’Antiquité, quatre voies de victoire à tenir dans la durée (les sages, l’empire, la concorde, les bâtisseurs) et un écran de fin avec la carte, les courbes et les grands moments ; l’objectif paléolithique n’est plus une victoire</text>
+<text x="24" y="1997" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Fin de partie plus lisible : une posture pour tout le peuple (prospérer, apprendre, se défendre), un étalement qui freine naissances et savoirs, les villages voisins regroupés quand on voit la carte de loin, et la barre du haut sur une ligne à 1280 px</text>
+<text x="24" y="2018" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Danger à l’endroit : les petites tribus sont abritées des raids (un pillard par combattant, peu de morts, personne sous 15 habitants) ; au-delà de 500 habitants, des épidémies naissent dans le village le plus peuplé et gagnent les voisins, on soigne ou on ferme les chemins, les aqueducs protègent. Rien en mode paisible</text>
+<circle cx="700" cy="2027" r="5" fill="#3a2c1e"/>
+<text x="710" y="2031" font-size="12" fill="#6b5843">fait</text>
+<circle cx="760" cy="2027" r="5" fill="none" stroke="#8c2f1c" stroke-width="1.5"/><path d="M760 2022a5 5 0 0 1 0 10z" fill="#8c2f1c"/>
+<text x="770" y="2031" font-size="12" fill="#6b5843">en cours</text>
+<circle cx="840" cy="2027" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
+<text x="850" y="2031" font-size="12" fill="#6b5843">à faire</text>
 </svg>

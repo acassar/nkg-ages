@@ -89,3 +89,24 @@ export const VICTORIES: readonly VictoryRules[] = [
 ]
 
 export const victoryRules = (id: VictoryId): VictoryRules => VICTORIES.find((v) => v.id === id)!
+
+/**
+ * La fin se dispute : une voie tenue assez longtemps se sait. Le plus fort voisin devient un
+ * rival, et lui comme les autres non alliés veulent la faire échouer (raids sur ce qui la
+ * porte, exigences de tribut). Pour la concorde,
+ * ce sont les alliés qui mettent la tribu à l'épreuve.
+ */
+export const CONTEST_RULES = {
+  /** Mois tenus avant que les voisins réagissent. */
+  afterMonths: 12,
+  /** Voie déjà disputée dont une condition tombe : mois pour la rétablir avant de tout perdre. */
+  repairMonths: 24,
+  /** Raids des peuples non alliés : chance par mois (au moins), et mois entre deux. */
+  raid: { chance: 0.08, cooldownMonths: 24 },
+  /** Mois avant qu'un même peuple n'exige de nouveau un tribut. */
+  demandSpacingMonths: 96,
+  /** Paix qu'achète un tribut accordé, en mois. */
+  truceMonths: 120,
+  /** Concorde : les alliés demandent plus souvent, et un refus les blesse davantage. */
+  allies: { chance: 1 / 24, spacingMonths: 48, refusedFactor: 2 },
+} as const

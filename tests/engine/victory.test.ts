@@ -2,6 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   applyCommand,
+  CONTEST_RULES,
   createGame,
   currentScore,
   loadGame,
@@ -92,12 +93,43 @@ describe('voies de réussite', () => {
     expect(g.events.filter((e) => e.type === 'victory')).toEqual([])
   })
 
-  it('une condition perdue remet le décompte à zéro, et le dit après un an', () => {
+  it('une condition perdue avant un an remet le décompte à zéro, sans rien dire', () => {
+    const g = sages()
+    for (let i = 0; i < 11; i++) month(g)
+    delete g.camps[1]!.works
+    g.events = []
+    month(g)
+    expect(g.paths.savoir).toBeUndefined()
+    expect(g.events.filter((e) => e.type === 'pathBroken')).toEqual([])
+  })
+
+  it('après un an, la voie est en péril : on a deux ans pour la rétablir', () => {
     const g = sages()
     for (let i = 0; i < 12; i++) month(g)
     delete g.camps[1]!.works
+    g.events = []
+    month(g)
+    expect(g.paths.savoir).toBe(12)
+    expect(g.events).toContainEqual({
+      type: 'pathPeril',
+      path: 'savoir',
+      months: CONTEST_RULES.repairMonths,
+    })
+    expect(victoryProgress(g)[0]!.repairLeft).toBe(CONTEST_RULES.repairMonths - 1)
+    expect(loadGame(saveGame(g)).perils).toEqual({ savoir: 1 })
+    // Rétablie à temps : le décompte reprend où il en était.
+    g.camps[1]!.works = ['temple']
+    month(g)
+    expect(g.paths.savoir).toBe(13)
+    expect(g.perils).toEqual({})
+    // Laissée à terre : tout est perdu au bout du délai.
+    delete g.camps[1]!.works
+    g.events = []
+    for (let i = 0; i < CONTEST_RULES.repairMonths; i++) month(g)
+    expect(g.paths.savoir).toBe(13)
     month(g)
     expect(g.paths.savoir).toBeUndefined()
+    expect(g.perils).toEqual({})
     expect(g.events).toContainEqual({ type: 'pathBroken', path: 'savoir' })
   })
 
@@ -154,14 +186,21 @@ describe('voies de réussite', () => {
 
   it('le décompte ne dépasse jamais la durée, et ne croît que si tout est réuni', () => {
     fc.assert(
-      fc.property(fc.array(fc.boolean(), { minLength: 1, maxLength: 30 }), (held) => {
+      fc.property(fc.array(fc.boolean(), { minLength: 1, maxLength: 60 }), (held) => {
         const g = sages()
         let streak = 0
+        let lost = 0
         for (const ok of held) {
           for (const camp of g.camps) if (camp.city) camp.works = ok ? ['temple'] : []
           month(g)
-          streak = ok ? streak + 1 : 0
+          if (ok) {
+            streak++
+            lost = 0
+          } else if (streak >= CONTEST_RULES.afterMonths && lost < CONTEST_RULES.repairMonths)
+            lost++
+          else streak = lost = 0
           expect(g.paths.savoir ?? 0).toBe(streak)
+          expect(g.perils.savoir ?? 0).toBe(lost)
         }
         expect(g.camps.some((c) => c.owner === PLAYER)).toBe(true)
         for (const v of VICTORIES) expect(g.paths[v.id] ?? 0).toBeLessThanOrEqual(v.years * 12)

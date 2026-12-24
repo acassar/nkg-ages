@@ -103,6 +103,12 @@ export interface People {
   lastRequest?: number
   /** Alliance nouée (voir ALLY_RULES). */
   ally?: true
+  /** Il se dresse contre la voie de victoire en cours : pas d'alliance, sauf après un tribut. */
+  rival?: true
+  /** Tribut accordé pendant qu'ils disputaient une voie : ils ne pillent pas avant ce mois. */
+  truceUntil?: number
+  /** Tick de leur dernière exigence de tribut. */
+  lastDemand?: number
 }
 
 /** Une demande d'un peuple voisin, en attente de réponse. */
@@ -123,6 +129,8 @@ export interface RaidParty extends Mover {
   size: number
   /** Tick du départ. */
   since: number
+  /** La voie de victoire qu'ils viennent briser : ils frappent ce qui la porte. */
+  aim?: VictoryId
 }
 
 /**
@@ -211,6 +219,10 @@ export type GameEvent =
   | { type: 'pathStarted'; path: VictoryId }
   /** Une voie tenue depuis un an au moins est perdue. */
   | { type: 'pathBroken'; path: VictoryId }
+  /** Les voisins réagissent à une voie tenue depuis un an. */
+  | { type: 'pathContested'; path: VictoryId; rival?: string }
+  /** Une condition d'une voie disputée est tombée : `months` pour la rétablir. */
+  | { type: 'pathPeril'; path: VictoryId; months: number }
   /** La tribu a disparu : la partie est finie. */
   | { type: 'defeat' }
   /**
@@ -235,7 +247,7 @@ export type GameEvent =
   /** Le joueur aperçoit pour la première fois un peuple voisin. */
   | { type: 'peopleMet'; name: string }
   /** Des pillards d'un peuple sont en marche vers un campement. */
-  | { type: 'raidComing'; name: string; size: number; months: number }
+  | { type: 'raidComing'; name: string; size: number; months: number; aim?: VictoryId }
   /** Les pillards ont frappé (`stolen` rations ; `killed` : personnes perdues). */
   | {
       type: 'raid'
@@ -249,6 +261,8 @@ export type GameEvent =
       repelled?: boolean
       /** Ouvrage incendié par les pillards. */
       burned?: WorkKind
+      /** La cité, mise à sac, redevient un village. */
+      sacked?: true
     }
   /** Un tribut a renvoyé les pillards chez eux. */
   | { type: 'raidPaid'; name: string; amount: number; with: TributeKind }
@@ -376,6 +390,8 @@ export interface GameState {
   report: EraReport | null
   /** Mois de suite où chaque voie de réussite a tenu. */
   paths: Partial<Record<VictoryId, number>>
+  /** Mois depuis qu'une voie disputée a perdu une condition (absente : tout tient). */
+  perils: Partial<Record<VictoryId, number>>
   /** Un relevé par an, depuis le début. */
   annals: Annal[]
   /** Hivers passés de suite sans famine, et si l'hiver en cours l'a connue. */

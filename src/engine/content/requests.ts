@@ -3,7 +3,8 @@
  * chose ; accorder coûte, refuser se paie en relation. Il se souvient de la réponse : la
  * relation décide ensuite des raids, du troc et des alliances.
  */
-export type RequestKind = 'vivres' | 'chasse' | 'silex'
+/** `exigence` ne vient qu'au moment où une voie de victoire est disputée. */
+export type RequestKind = 'vivres' | 'chasse' | 'silex' | 'exigence'
 
 export interface RequestRules {
   /** « Le Peuple du Héron … » : la suite de la phrase, puis ce qu'ils disent. */
@@ -45,6 +46,14 @@ export const REQUESTS: Readonly<Record<RequestKind, RequestRules>> = {
     silex: 15,
     granted: 15,
     refused: 10,
+  },
+  exigence: {
+    title: 'exige un tribut',
+    story:
+      'Votre grandeur les inquiète. Ils veulent leur part de vos greniers, ou ils viendront la prendre.',
+    stockShare: 0.35,
+    granted: 10,
+    refused: 25,
   },
 }
 

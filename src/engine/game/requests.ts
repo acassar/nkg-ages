@@ -2,11 +2,13 @@
 import { REQUESTS, REQUEST_RULES, type RequestKind } from '../content/requests'
 import type { ChoiceId } from '../content/choices'
 import { RELATION_RULES } from '../content/relations'
+import { CONTEST_RULES } from '../content/victories'
 import { createRng } from '../core/random'
 import { changeStocks, storedFood } from './larders'
 import { campOf, emit } from './news'
 import { shiftRelation } from './relations'
-import type { GameState, PeopleRequest } from './state'
+import type { GameState, People, PeopleRequest } from './state'
+import { contestedPath, reachablePeoples } from './victory'
 
 /** Ce qu'accorder la demande en attente coûterait maintenant. */
 export function requestCost(
@@ -51,12 +53,48 @@ export function answerRequest(state: GameState, granted: boolean, expired: boole
       people.tribe.materials.silex = (people.tribe.materials.silex ?? 0) + silex
     }
     shiftRelation(people, rules.granted)
-  } else shiftRelation(people, -rules.refused)
+    if (request.kind === 'exigence')
+      people.truceUntil = state.clock.tick + CONTEST_RULES.truceMonths
+  } else {
+    shiftRelation(people, -refusedCost(state, people, request.kind))
+    // Éconduits, ils n'attendent plus pour venir se servir.
+    if (request.kind === 'exigence') delete people.lastRaid
+  }
   emit(
     state,
     { type: 'requestAnswered', name: people.name, kind: request.kind, granted, expired },
     campOf(state, people.owner) ?? null,
   )
+}
+
+/** Relation perdue en refusant : davantage pour un allié qui éprouve la concorde. */
+export function refusedCost(state: GameState, people: People, kind: RequestKind): number {
+  const test = people.ally && contestedPath(state) === 'concorde'
+  return REQUESTS[kind].refused * (test ? CONTEST_RULES.allies.refusedFactor : 1)
+}
+
+/** Les peuples non alliés exigent un tribut quand une voie est disputée ; vrai si l'un vient. */
+function demandTribute(state: GameState): boolean {
+  if (state.options.peaceful || !contestedPath(state)) return false
+  const tick = state.clock.tick
+  const people = reachablePeoples(state).find(
+    (p) =>
+      p.met &&
+      !p.ally &&
+      (p.truceUntil === undefined || tick >= p.truceUntil) &&
+      (p.lastDemand === undefined || tick - p.lastDemand >= CONTEST_RULES.demandSpacingMonths) &&
+      !state.raids.some((r) => r.owner === p.owner),
+  )
+  if (!people) return false
+  people.lastDemand = tick
+  ask(state, people, 'exigence')
+  return true
+}
+
+function ask(state: GameState, people: People, kind: RequestKind): void {
+  state.request = { owner: people.owner, kind, since: state.clock.tick }
+  people.lastRequest = state.clock.tick
+  emit(state, { type: 'request', name: people.name, kind }, campOf(state, people.owner) ?? null)
 }
 
 /**
@@ -74,22 +112,23 @@ export function diplomacy(state: GameState): void {
   }
   if (state.dilemma || tick < REQUEST_RULES.graceYears * 12) return
   if (state.tribe.population < REQUEST_RULES.minPopulation) return
+  if (demandTribute(state)) return
+  const testing = contestedPath(state) === 'concorde'
   for (const people of state.peoples) {
     if (!people.met || people.tribe.population <= 0) continue
     if (people.relation <= RELATION_RULES.raidBelow) continue
-    if (people.lastRequest !== undefined && tick - people.lastRequest < REQUEST_RULES.spacingMonths)
-      continue
+    const test = testing && people.ally
+    const spacing = test ? CONTEST_RULES.allies.spacingMonths : REQUEST_RULES.spacingMonths
+    if (people.lastRequest !== undefined && tick - people.lastRequest < spacing) continue
     if (state.raids.some((r) => r.owner === people.owner)) continue
     const rng = createRng(`demande:${state.world.seed}:${people.owner}:${tick}`)
-    if (rng.next() >= REQUEST_RULES.chance) continue
+    if (rng.next() >= (test ? CONTEST_RULES.allies.chance : REQUEST_RULES.chance)) continue
     // Ils ne demandent pas de silex à qui n'en a pas.
     const kinds = (Object.keys(REQUESTS) as RequestKind[]).filter(
-      (k) => (state.tribe.materials.silex ?? 0) >= (REQUESTS[k].silex ?? 0),
+      (k) => k !== 'exigence' && (state.tribe.materials.silex ?? 0) >= (REQUESTS[k].silex ?? 0),
     )
     const kind = kinds[Math.floor(rng.next() * kinds.length)]!
-    state.request = { owner: people.owner, kind, since: tick }
-    people.lastRequest = tick
-    emit(state, { type: 'request', name: people.name, kind }, campOf(state, people.owner) ?? null)
+    ask(state, people, kind)
     return
   }
 }

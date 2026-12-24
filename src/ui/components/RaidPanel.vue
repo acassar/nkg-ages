@@ -26,6 +26,9 @@ function flee(raid: RaidView) {
       <strong>{{ r.size }}</strong> guerriers du {{ r.people }}, assaut dans
       <strong>{{ r.months }} mois</strong>.
     </p>
+    <p v-if="r.aim" class="aim" data-testid="raid-aim">
+      Ils en veulent à votre voie « {{ r.aim }} ».
+    </p>
     <p>
       Votre défense : <strong>{{ r.defense }}</strong
       >, {{ r.odds }} % de les repousser.
@@ -34,9 +37,9 @@ function flee(raid: RaidView) {
       <li>Repoussés : {{ deaths(r.ifRepelled.killed) }}.</li>
       <li v-if="r.odds < 100">
         Débordés : {{ deaths(r.ifOverrun.killed) }}, {{ r.ifOverrun.stolen }} rations volées<span
-          v-if="r.ifOverrun.burned"
-          >, {{ r.ifOverrun.burned.toLowerCase() }} en cendres</span
-        >.
+          v-if="r.ifOverrun.sacked"
+          >, la cité redevient un village</span
+        ><span v-if="r.ifOverrun.burned">, {{ r.ifOverrun.burned.toLowerCase() }} en cendres</span>.
       </li>
     </ul>
     <div class="actions">
@@ -69,6 +72,9 @@ function flee(raid: RaidView) {
 </template>
 
 <style scoped>
+.aim {
+  color: var(--ink-red);
+}
 .raid {
   width: 200px;
   padding: 8px 10px;

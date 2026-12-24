@@ -71,6 +71,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     achievements: {},
     milestones: {},
     paths: {},
+    perils: {},
     annals: [],
     report: null,
     winter: { calm: 0, hungry: false },

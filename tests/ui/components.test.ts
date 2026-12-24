@@ -637,6 +637,8 @@ describe('fin de partie', () => {
           years: 30,
           held: 0,
           met: false,
+          contest: null,
+          repairLeft: null,
           steps: [inventions, temples],
         },
       ],
