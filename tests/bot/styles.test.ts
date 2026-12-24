@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyCommand, createGame, PLAYER, type Command, type GameState } from '@/engine'
-import { BOT_RULES, createBot, TEMPERS, type TemperName } from '@/bot/bot'
+import { createBot, TEMPERS, type TemperName } from '@/bot/bot'
 import { home } from '../home'
 
 const options = { seed: 'styles', randomStart: false, width: 320, height: 160, rareEvents: false }
@@ -111,22 +111,5 @@ describe('tempéraments du joueur automatique', () => {
     expect(move).toBeDefined()
     if (move?.type !== 'moveCamp') return
     expect(Math.hypot(move.x - band.x, move.y - band.y)).toBeGreaterThan(40)
-  })
-
-  it('cesse d’envoyer des colons passé un certain nombre de villages', () => {
-    const state = createGame(options)
-    state.inventions.ranks.agriculture = 'C'
-    state.fog.cells.fill(1)
-    state.camps = Array.from({ length: BOT_RULES.maxVillages }, (_, i) => ({
-      id: i + 1,
-      owner: PLAYER,
-      x: 10 + i * 14,
-      y: 80,
-      village: true,
-      members: 200,
-      share: 200,
-      larder: { ...home(state), food: 1000, population: 200 },
-    }))
-    expect(asks(state).map((c) => c.type)).not.toContain('raiseColonists')
   })
 })

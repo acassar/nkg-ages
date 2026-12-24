@@ -33,6 +33,15 @@ export const VILLAGE_RULES = {
    * des colons vidait sa réserve et le village avait faim jusqu'à la moisson (sonde).
    */
   colonistReserveMonths: 2,
+  /**
+   * Un peuple étendu essaime plus difficilement : au-delà de tant de foyers (villages, cités et
+   * bandes), chaque foyer de plus demande un village de départ plus peuplé et des vivres en
+   * plus pour équiper les colons. Sans ce frein, une partie de 60 ans finissait à 38 villages.
+   * Les voisins ne sont pas concernés : leur stade borne déjà leurs villages.
+   */
+  freeSettlements: 4,
+  colonistMinPerSettlement: 5,
+  colonistOutfitPerSettlement: 40,
   /** Portée du territoire en plus autour d'un village, en cellules. */
   reachBonus: 8,
   /** Mois de réserve en plus par village (greniers). */

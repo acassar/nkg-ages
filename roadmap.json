@@ -377,7 +377,11 @@
           "title": "Date retenue quand la tribu traîne ; savoirs secrets révélés à leur ère, après une longue pratique",
           "status": "done"
         },
-        { "title": "Usages des matériaux : outils, armes, grande fête", "status": "done" }
+        { "title": "Usages des matériaux : outils, armes, grande fête", "status": "done" },
+        {
+          "title": "Freins : colons plus chers à mesure qu’on s’étend, brouilles plafonnées, maladie moins lourde",
+          "status": "done"
+        }
       ]
     },
     {

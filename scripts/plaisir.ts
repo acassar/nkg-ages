@@ -25,6 +25,7 @@ import {
   INVENTION_KINDS,
   MONTHS_PER_SECOND,
   PLAYER,
+  RELATION_RULES,
   step,
   type Command,
   type GameState,
@@ -131,6 +132,10 @@ export interface Game {
   mammoths: { tried: number; won: number }
   raidOutcomes: { pillaged: number; repelled: number; paid: number; escaped: number }
   famineMonths: number
+  /** Villages et cités du joueur à la fin de la partie. */
+  villages: number
+  /** Mois passés avec des voisins connus, et ceux où ils étaient hostiles (un par voisin). */
+  neighbours: { months: number; hostile: number }
   /** Gens perdus : en tout (baisses d'un mois sur l'autre), et par cause quand on la connaît. */
   deaths: { total: number; raids: number; hunt: number; sickness: number }
 }
@@ -157,6 +162,8 @@ export function play(
     mammoths: { tried: 0, won: 0 },
     raidOutcomes: { pillaged: 0, repelled: 0, paid: 0, escaped: 0 },
     famineMonths: 0,
+    villages: 0,
+    neighbours: { months: 0, hostile: 0 },
     deaths: { total: 0, raids: 0, hunt: 0, sickness: 0 },
   }
   const bot = createBot(
@@ -224,6 +231,12 @@ export function observe(game: Game, state: GameState, populationBefore: number):
   }
   if (state.camps.some((c) => c.owner === PLAYER && (c.larder?.starvingMonths ?? 0) > 0))
     game.famineMonths++
+  game.villages = state.camps.filter((c) => c.owner === PLAYER && c.village).length
+  for (const people of state.peoples) {
+    if (!people.met || people.tribe.population <= 0) continue
+    game.neighbours.months++
+    if (people.relation <= RELATION_RULES.raidBelow) game.neighbours.hostile++
+  }
   // La baisse nette cache les morts que les naissances du mois compensent : au moins les
   // morts dont on connaît la cause.
   const drop = populationBefore - state.tribe.population
@@ -349,6 +362,15 @@ export function summarize(games: readonly Game[]) {
       semés: round(mean(games.map((g) => g.raidOutcomes.escaped))),
     },
     'mois de famine par partie': round(mean(games.map((g) => g.famineMonths))),
+    'villages à la fin (médiane)': median(games.map((g) => g.villages)),
+    'temps avec un voisin hostile (%)': Math.round(
+      (games.reduce((n, g) => n + g.neighbours.hostile, 0) /
+        Math.max(
+          1,
+          games.reduce((n, g) => n + g.neighbours.months, 0),
+        )) *
+        100,
+    ),
     'morts par partie': {
       total: round(mean(games.map((g) => g.deaths.total))),
       'aux raids': round(mean(games.map((g) => g.deaths.raids))),

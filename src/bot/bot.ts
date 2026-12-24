@@ -60,8 +60,6 @@ export const BOT_RULES = {
   feastSpare: 150,
   /** Jusqu'où une bande s'enfuit. */
   fleeDistance: 24,
-  /** Il cesse d'envoyer des colons à ce nombre de villages et de cités. */
-  maxVillages: 20,
   /** Mois de repas devant elle pour qu'une bande parte explorer. */
   exploreMonths: 3,
   /** Il achète un métal dont la réserve est sous ce niveau, avec tant de mois de repas. */
@@ -229,7 +227,6 @@ function grow(state: GameState, send: Send, unreachable: Set<string>): void {
   const villages = state.camps.filter((c) => c.owner === PLAYER && c.village)
   for (const village of villages)
     if (
-      villages.length < BOT_RULES.maxVillages &&
       !waiting &&
       cannotRaiseColonists(state, village) === null &&
       colonySite(state, village.x, village.y, unreachable)

@@ -86,7 +86,7 @@ const unread = computed(
         :title="
           game.view.tribe.crops > 0
             ? `Villages : moisson de ${game.view.tribe.crops} rations ce mois-ci`
-            : 'Villages tenus (champs moissonnés d’août à octobre). Vos bandes sont des colons : menez-les où fonder un village ; un village assez grand lève de nouveaux colons.'
+            : 'Villages tenus (champs moissonnés d’août à octobre). Vos bandes sont des colons : menez-les où fonder un village ; un village assez grand lève de nouveaux colons, plus chers à mesure que vous vous étendez.'
         "
       >
         <span class="label">Villages</span>
