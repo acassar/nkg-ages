@@ -25,8 +25,11 @@ export function herdsSeenBy(state: Sighting, band: { x: number; y: number }): He
   const sight = bandSight(state.inventions)
   const seen: { herd: Herd; d: number }[] = []
   for (const herd of state.herds) {
-    const d = Math.hypot(herd.x - band.x, herd.y - band.y)
-    if (d <= sight && herd.size > 0) seen.push({ herd, d })
+    // Le carré d'abord : presque tous les troupeaux sont loin, et la racine coûte.
+    const dx = herd.x - band.x
+    const dy = herd.y - band.y
+    if (dx * dx + dy * dy > sight * sight || herd.size <= 0) continue
+    seen.push({ herd, d: Math.hypot(dx, dy) })
   }
   // À égale distance, l'ordre des troupeaux départage : le résultat ne dépend que de l'état.
   return seen.sort((a, b) => a.d - b.d).map((s) => s.herd)

@@ -4,6 +4,13 @@ import {
   tribeYear,
   campDefense,
   cannotGift,
+  cannotHuntMammoth,
+  mammothSeenBy,
+  smokeOf,
+  mammothOdds,
+  huntSafety,
+  inventionMean,
+  MAMMOTH_HUNT,
   cannotPayRaid,
   raidMonths,
   repelOdds,
@@ -239,6 +246,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         band: bandView(state, c),
         colonists: colonistsOf(state, c),
         relocation: relocationOf(state, c),
+        mammoth: mammothView(state, c),
         larder: larderView(state, c),
         idle: idleReason(state, c)?.text ?? null,
       })),
@@ -267,6 +275,7 @@ export function buildGameView(state: GameState, full = false): GameView {
       })),
     inventions: inventionViews(state),
     tree: treeView(state),
+    signs: signViews(state),
     herds: state.herds
       .filter((h) => state.options.spectator === true || herdVisible(state, h))
       .map((h) => ({
@@ -385,6 +394,8 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'bandGaveUp':
     case 'defeat':
       return 'danger'
+    case 'mammothHunt':
+      return event.success ? 'tribu' : 'danger'
     case 'rare':
     case 'dilemma':
       return EVENT_RULES[event.event].harmful ? 'danger' : 'monde'
@@ -396,6 +407,8 @@ function categoryOf(event: GameEvent): JournalCategory {
       return 'savoir'
     case 'peopleMet':
     case 'peopleGone':
+    case 'smoke':
+    case 'abandonedCamp':
     case 'raidPaid':
     case 'raidEscaped':
     case 'year':
@@ -441,6 +454,12 @@ function raidViews(state: GameState): RaidView[] {
 /** Rédige un événement du moteur pour le joueur. */
 function noticeOf(state: GameState, event: GameEvent): string {
   switch (event.type) {
+    case 'mammothHunt':
+      return mammothNotice(event)
+    case 'smoke':
+      return `Des fumées s’élèvent vers ${event.direction} : quelqu’un campe là-bas.`
+    case 'abandonedCamp':
+      return `Un camp abandonné, des foyers froids : ses occupants sont partis vers ${event.direction}.`
     case 'bandGaveUp':
       return 'La bande s’arrête : aucun chemin connu assez court ne mène à sa destination.'
     case 'relocated':
@@ -515,6 +534,16 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'herdTamed':
       return `Élevage : ${event.camp?.name ?? 'un village'} apprivoise un troupeau de ${ANIMAL_RULES[event.animal].name.toLowerCase()}, qui paîtra autour de lui.`
   }
+}
+
+function mammothNotice(event: Extract<GameEvent, { type: 'mammothHunt' }>): string {
+  const dead =
+    event.killed === 0
+      ? 'personne n’y est resté'
+      : `${event.killed} ${event.killed > 1 ? 'chasseurs sont morts' : 'chasseur est mort'}`
+  if (!event.success) return `Chasse au mammouth manquée : la bête charge et s’enfuit, ${dead}.`
+  const lost = event.lost > 0 ? ` (${event.lost} perdues faute de place)` : ''
+  return `Un mammouth abattu ! ${event.meat} rations de viande${lost}, et ${dead}.`
 }
 
 /** « Pierrefeu » ou « la bande du Renard » ; null pour un événement d'avant les noms. */
@@ -626,6 +655,41 @@ function larderView(state: GameState, camp: Camp): LarderView | null {
     gatherers: Math.max(0, (camp.members ?? 0) - huntersIn(camp)),
     resting: larder.food >= capacity,
   }
+}
+
+/** La grande chasse que ce campement peut tenter : ses chances et ses risques. */
+function mammothView(state: GameState, camp: Camp): CampView['mammoth'] {
+  if (camp.owner !== PLAYER || !mammothSeenBy(state, camp)) return null
+  const odds = mammothOdds(state.inventions, camp.members ?? 0)
+  const percent = (p: number) => Math.round(p * 100)
+  const safety = huntSafety(state.inventions, inventionMean(state.inventions, 'propulseur'))
+  const deaths = (risk: number) => Math.round(odds.hunters * risk * (1 - safety) * 10) / 10
+  return {
+    hunters: odds.hunters,
+    chance: percent(odds.chance),
+    low: percent(odds.low),
+    high: percent(odds.high),
+    meat: MAMMOTH_HUNT.meat,
+    room: Math.max(0, Math.floor(campCapacity(state, camp) - larderOf(camp).food)),
+    deathsSuccess: deaths(MAMMOTH_HUNT.dangerSuccess),
+    deathsFailure: deaths(MAMMOTH_HUNT.dangerFailure),
+    blocked: cannotHuntMammoth(state, camp),
+  }
+}
+
+/** Les camps abandonnés reconnus, et les fumées des peuples pas encore rencontrés. */
+function signViews(state: GameState): GameView['signs'] {
+  const first = state.peoples[0]
+  const camps = (first?.traces ?? [])
+    .map((i) => state.traces[i])
+    .filter((t) => t !== undefined)
+    .map((t) => ({ kind: 'camp' as const, x: t.x, y: t.y }))
+  const smokes = state.peoples
+    .filter((p) => p.smoke)
+    .map((p) => smokeOf(state, p))
+    .filter((s) => s !== null)
+    .map((s) => ({ kind: 'fumee' as const, ...s.at }))
+  return [...camps, ...smokes]
 }
 
 /** La tribu, arrondie pour l'affichage. Ses vivres n'y sont pas : chaque bande a les siens. */

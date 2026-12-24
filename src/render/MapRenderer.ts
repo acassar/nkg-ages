@@ -5,6 +5,7 @@ import type {
   GameView,
   HerdView,
   IdentityView,
+  SignView,
   RaidView,
   WonderView,
   WorldSnapshot,
@@ -18,6 +19,7 @@ export interface OverlayState {
   deposits: readonly DepositView[]
   wonders: readonly WonderView[]
   herds: readonly HerdView[]
+  signs: readonly SignView[]
   camps: readonly CampView[]
   /** Troupes de pillards en marche. */
   raids?: readonly RaidView[]
