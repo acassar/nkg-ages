@@ -42,6 +42,12 @@ const unread = computed(
         :class="game.view.season.kind"
         data-testid="season"
         :title="`Cueillette ce mois-ci : ${game.view.season.gather} % de la normale (saison et année ; l'année seule : ${game.view.season.year} %)`"
+        ><span
+          v-if="game.view.season.climate"
+          class="climate"
+          data-testid="climate"
+          :title="game.view.season.climate.note"
+          >{{ game.view.season.climate.name }} · </span
         >{{ game.view.season.name }} · {{ game.view.season.gather }} %<template
           v-if="game.view.season.yearLabel"
         >

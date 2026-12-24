@@ -1,11 +1,18 @@
 import type { Command, CommandResult } from './commands'
-import { FIRST_ERA, type EraId } from './content/eras'
+import { ERAS, FIRST_ERA, SCORE_RULES, type EraId, type EraRules } from './content/eras'
+import { CHALLENGES, type ChallengeFact, type ChallengeRules } from './content/challenges'
+import { CLIMATE_ACTS, type ClimatePhase } from './content/climateActs'
+import { climatePhase, climateStrength, climateSwing, climateYield } from './climate/acts'
+import { currentEra, historicalYear } from './history/history'
+import { propertyBonus } from './inventions/properties'
+import type { PropertyEffect } from './content/properties'
 import { goalReached, scoreOf, type Tally } from './score/score'
 import { createClock, isSpeed, dateOfTick, STEPS_PER_MONTH, type ClockState } from './core/clock'
 import { createRng, type Rng } from './core/random'
 import { unionRect, type Rect } from './core/geometry'
 import { createFog, updateFog, Visibility, type FogState } from './fog/fog'
 import { climateAmplitude, seasonalYield, seasonStarting, spoilage } from './climate/seasons'
+import { SEASON_RULES } from './content/seasons'
 import { TRIBE_RULES } from './content/tribe'
 import {
   claim,
@@ -176,6 +183,8 @@ export interface NewGameOptions {
   peoples?: number
   /** Mode paisible : les voisins ne lancent jamais de raid. */
   peaceful?: boolean
+  /** Faux : pas d'actes du climat (grand froid puis réchauffement) ; vrai par défaut. */
+  climateActs?: boolean
 }
 
 /** Un peuple voisin : il vit sous le brouillard, sur ses terres (propriétaire `owner`). */
@@ -340,6 +349,12 @@ export type GameEvent =
   | { type: 'meatLost'; amount: number }
   /** Un succès est gagné (voir content/achievements). */
   | { type: 'achievement'; id: string; name: string }
+  /** Le climat bascule. */
+  | { type: 'climate'; phase: ClimatePhase }
+  /** La tribu atteint l'objectif d'une ère après la première (celle-ci est la victoire). */
+  | { type: 'eraGoal'; era: EraId }
+  /** Un défi est relevé ; sa récompense est versée. */
+  | { type: 'challenge'; id: string; name: string }
   /** Une bande ne trouve plus de chemin connu vers sa destination : elle s'arrête. */
   | { type: 'bandGaveUp'; campId: number }
   /** Un village (ou une cité) déménagé s'est réinstallé sur son nouveau site. */
@@ -365,6 +380,15 @@ export interface Outcome {
   type: 'victory' | 'defeat'
   tick: number
   /** Score au moment de la fin. */
+  score: number
+}
+
+/** Bilan d'une ère, figé au moment où son objectif est atteint. */
+export interface EraReport {
+  era: EraId
+  tick: number
+  population: number
+  inventions: number
   score: number
 }
 
@@ -399,6 +423,12 @@ export interface GameState {
   wonders: Wonder[]
   /** Succès gagnés : identifiant → tick où il l'a été. */
   achievements: Record<string, number>
+  /** Objectifs d'ère atteints (« ere:… ») et défis relevés (« defi:… ») : tick. */
+  milestones: Record<string, number>
+  /** Bilan d'ère que le joueur n'a pas encore fermé, ou null. */
+  report: EraReport | null
+  /** Hivers passés de suite sans famine, et si l'hiver en cours l'a connue. */
+  winter: { calm: number; hungry: boolean }
   /** Troupeaux de la faune, qui errent et que l'on chasse. */
   herds: Herd[]
   /** Abondance de chaque cellule (1 : intacte) : les bandes épuisent ce qu'elles cueillent. */
@@ -489,6 +519,9 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     deposits: placeDeposits(world, createRng(`ressources:${world.seed}`)),
     wonders: placeWonders(world, site, createRng(`merveilles:${world.seed}`)),
     achievements: {},
+    milestones: {},
+    report: null,
+    winter: { calm: 0, hungry: false },
     herds: placeHerds(world, createRng(`faune:${world.seed}`)),
     abundance: createAbundance(world.width * world.height),
     depleted: [],
@@ -1201,6 +1234,10 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     }
     case 'choose':
       return choose(state, command.choice)
+    case 'closeReport':
+      if (!state.report) return { ok: false, reason: 'Aucun bilan à fermer' }
+      state.report = null
+      return { ok: true }
     case 'unqueue': {
       const removed = unqueueInvention(state.inventions, command.invention)
       if (removed.length === 0) return { ok: false, reason: 'Cette invention n’est pas en file' }
@@ -1387,7 +1424,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
  */
 export function advance(state: GameState): void {
   if (state.outcome?.type === 'defeat') return
-  const pace = 1 + inventionMean(state.inventions, 'portage') / 100
+  const pace = 1 + inventionMean(state.inventions, 'portage') / 100 + perk(state, 'speed')
   if (marchBands(state, pace)) refreshBands(state)
   marchPeoples(state)
   marchRaids(state)
@@ -1494,6 +1531,7 @@ function roam(state: GameState): void {
 function month(state: GameState): void {
   state.clock.tick++
   refreshYear(state)
+  turnClimate(state)
   // Chaque campement vit de ses gens : ils doivent compter toute la population.
   syncMembers(state)
   // Le joueur et les peuples poussent chacun avec leur aléa : tant qu'ils ne se touchent pas,
@@ -1560,6 +1598,8 @@ function month(state: GameState): void {
   meetPeoples(state)
   lookForSigns(state)
   reward(state)
+  countWinter(state)
+  takeChallenges(state)
   judge(state)
 }
 
@@ -1645,9 +1685,11 @@ function harvest(state: GameState): void {
   // Panier (tiré chaque mois, pour toute la tribu) et outils de bronze s'ajoutent.
   const gather =
     (basket ? Math.max(0, rollStat(basket, state.rng)) / 100 : 0) +
-    inventionMean(inv, 'bronze') / 100
+    inventionMean(inv, 'bronze') / 100 +
+    perk(state, 'gather')
   const growth = growthBonus(state)
-  const famineShield = -inventionMean(inv, 'peaux') / 100
+  const famineShield = Math.min(0.9, -inventionMean(inv, 'peaux') / 100 + perk(state, 'shield'))
+  const climate = climateFactor(state)
   // Les campements proches partagent leurs vivres avant le repas.
   poolLarders(state)
   // Changent ce mois : les cellules cueillies et toutes celles qui repoussent.
@@ -1663,7 +1705,7 @@ function harvest(state: GameState): void {
     // Les gisements sont des vivres sûrs ; la cueillette suit la saison et l'année.
     const year = playerYearAt(state, camp.x, camp.y)
     const available =
-      (forage * year + depositFood[k]! + seaFoodOf(state, cellsOf[k]!)) *
+      (forage * year * climate + depositFood[k]! + seaFoodOf(state, cellsOf[k]!)) *
       seasonalYield(month, campClimate(state, camp))
     const bonus = {
       gather,
@@ -1673,7 +1715,7 @@ function harvest(state: GameState): void {
       efficiency: campEfficiency(camp),
     }
     // Les moissons rentrent avant le repas du mois ; la réserve les borne comme le reste.
-    const crops = (camp.members ?? 0) > 0 ? (fields.get(camp) ?? 0) * year : 0
+    const crops = (camp.members ?? 0) > 0 ? (fields.get(camp) ?? 0) * year * climate : 0
     larder.food += crops
     larder.lastCrops = crops
     // Le troupeau du village donne sa viande sans chasse.
@@ -1859,12 +1901,42 @@ function nearestCampByCell(camps: readonly Camp[], width: number): (cell: number
 
 /** Amplitude des saisons au campement : les terres froides ont des hivers plus durs. */
 function campClimate(state: GameState, camp: Camp): number {
-  return climateAmplitude(state.world.temperature[cellOf(state, camp.x, camp.y)]!)
+  return swung(state, climateAmplitude(state.world.temperature[cellOf(state, camp.x, camp.y)]!))
 }
 
-/** Natalité en plus (0,2 = +20 %) : le feu et la merveille qui en donne. */
+/** Année historique de la partie. */
+export function yearOfHistory(state: GameState, tick: number = state.clock.tick): number {
+  return historicalYear(tick, state.inventions.entered)
+}
+
+/** Phase du climat de la partie, ou null si elle n'a pas d'actes. */
+export function climatePhaseOf(state: GameState): ClimatePhase | null {
+  return state.options.climateActs === false ? null : climatePhase(yearOfHistory(state))
+}
+
+/** Ce que le climat du moment fait à la cueillette et aux moissons (1 : rien). */
+export function climateFactor(state: GameState): number {
+  if (state.options.climateActs === false) return 1
+  return climateYield(yearOfHistory(state), climateStrength(state.world.seed))
+}
+
+function swung(state: GameState, amplitude: number): number {
+  if (state.options.climateActs === false) return amplitude
+  return climateSwing(amplitude, yearOfHistory(state), climateStrength(state.world.seed))
+}
+
+/** Somme d'un effet des propriétés des savoirs rares. */
+export function perk(state: GameState, effect: PropertyEffect): number {
+  return propertyBonus(state.world.seed, state.inventions.ranks, effect)
+}
+
+/** Natalité en plus (0,2 = +20 %) : le feu, la merveille qui en donne et les propriétés. */
 function growthBonus(state: GameState): number {
-  return inventionMean(state.inventions, 'feu') / 100 + wonderEffect(state, 'growth')
+  return (
+    inventionMean(state.inventions, 'feu') / 100 +
+    wonderEffect(state, 'growth') +
+    perk(state, 'growth')
+  )
 }
 
 /** Ce qui permet, ou empêche, les prochaines naissances d'un campement. */
@@ -1906,6 +1978,8 @@ export function birthOutlook(state: GameState, camp: Camp): BirthOutlook {
 export interface ForageFactors {
   season: number
   year: number
+  /** Grand froid ou réchauffement. */
+  climate: number
   /** Abondance des terres autour d'une bande ; 1 pour un village, qui n'use pas les siennes. */
   land: number
   /** Efficacité selon la taille de la bande. */
@@ -1919,12 +1993,14 @@ export function forageFactors(state: GameState, camp: Camp): ForageFactors {
   return {
     season: seasonalYield(month, campClimate(state, camp)),
     year: playerYearAt(state, camp.x, camp.y),
+    climate: climateFactor(state),
     land: camp.village ? 1 : bandAbundance(state, camp),
     crowd: campEfficiency(camp),
     tools:
       1 +
       Math.max(0, inventionMean(state.inventions, 'panier')) / 100 +
-      inventionMean(state.inventions, 'bronze') / 100,
+      inventionMean(state.inventions, 'bronze') / 100 +
+      perk(state, 'gather'),
   }
 }
 
@@ -1934,13 +2010,13 @@ export function forageFactors(state: GameState, camp: Camp): ForageFactors {
  */
 export function climateOf(state: GameState): number {
   const camps = state.camps.filter((c) => c.owner === PLAYER)
-  if (camps.length === 0) return climateAmplitude(0.5)
+  if (camps.length === 0) return swung(state, climateAmplitude(0.5))
   let sum = 0
   for (const c of camps) {
     const i = Math.floor(c.y) * state.world.width + Math.floor(c.x)
     sum += state.world.temperature[i]!
   }
-  return climateAmplitude(sum / camps.length)
+  return swung(state, climateAmplitude(sum / camps.length))
 }
 
 /** Pourquoi le joueur ne peut pas faire de présent à ce peuple, ou null. */
@@ -2285,8 +2361,8 @@ function livePeople(state: GameState, people: People, forage: number): void {
   const t = home
     ? state.world.temperature[Math.floor(home.y) * state.world.width + Math.floor(home.x)]!
     : 0.5
-  const season = seasonalYield(month, climateAmplitude(t))
-  const year = home ? yearAt(state, home.x, home.y) : 1
+  const season = seasonalYield(month, swung(state, climateAmplitude(t)))
+  const year = (home ? yearAt(state, home.x, home.y) : 1) * climateFactor(state)
   if (bands.length > 0) {
     // Nomade : il cueille ce qui reste des zones de ses bandes, et les use, comme le joueur.
     const zone = people.zone ?? []
@@ -2832,11 +2908,13 @@ export function inventionDice(
 
 /** Rendement en plus d'un gisement, selon les inventions (0,2 = +20 %). */
 function depositBonus(state: GameState, kind: ResourceKind): number {
-  if (kind === 'silex') return inventionMean(state.inventions, 'taille') / 100
+  if (kind === 'silex')
+    return inventionMean(state.inventions, 'taille') / 100 + perk(state, 'silex')
   if (kind === 'poisson')
     return (
       inventionMean(state.inventions, 'harpon') / 100 +
-      inventionMean(state.inventions, 'pirogue') / 100
+      inventionMean(state.inventions, 'pirogue') / 100 +
+      perk(state, 'fishing')
     )
   const revealer = revealerOf(kind)
   if (revealer) return inventionMean(state.inventions, revealer) / 100
@@ -2860,6 +2938,7 @@ function storageBonus(state: GameState, camp: Camp): number {
   return (
     inventionMean(state.inventions, 'fumage') +
     inventionMean(state.inventions, 'poterie') +
+    perk(state, 'storage') +
     // Un village en route emporte ses greniers.
     (camp.village || camp.convoy ? VILLAGE_RULES.storageMonths : 0) +
     (camp.city || camp.convoy === 'city' ? CITY_RULES.storageMonths : 0) +
@@ -2885,7 +2964,8 @@ export function inventionBoost(state: GameState): number {
   return (
     inventionMean(state.inventions, 'ecriture') / 100 +
     cityCount(state) * CITY_RULES.workBonus +
-    wonderEffect(state, 'work')
+    wonderEffect(state, 'work') +
+    perk(state, 'research')
   )
 }
 
@@ -2921,6 +3001,7 @@ function fieldsOf(state: GameState, month: number, self: number = PLAYER): Map<C
   const skill = self === PLAYER ? inventionMean(state.inventions, 'agriculture') / 100 : 0
   const tools = self === PLAYER ? inventionMean(state.inventions, 'bronze') / 100 : 0
   const plough = self === PLAYER ? inventionMean(state.inventions, 'araire') / 100 : 0
+  const gifts = self === PLAYER ? perk(state, 'crops') : 0
   for (const v of villages) {
     let fertility = 0
     for (let y = Math.max(0, Math.floor(v.y - r)); y <= Math.min(world.height - 1, v.y + r); y++) {
@@ -2932,7 +3013,15 @@ function fieldsOf(state: GameState, month: number, self: number = PLAYER): Map<C
         fertility += state.fertility[i]!
       }
     }
-    out.set(v, fertility * VILLAGE_RULES.cropPerCell * (1 + skill) * (1 + tools) * (1 + plough))
+    out.set(
+      v,
+      fertility *
+        VILLAGE_RULES.cropPerCell *
+        (1 + skill) *
+        (1 + tools) *
+        (1 + plough) *
+        (1 + gifts),
+    )
   }
   return out
 }
@@ -3075,7 +3164,10 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
     const rules = ANIMAL_RULES[prey.kind]
     // Le propulseur éloigne le chasseur de la bête : le danger baisse.
     const thrower = inventionStat(state.inventions, 'propulseur')
-    const safety = huntSafety(state.inventions, thrower ? rollStat(thrower, rng) : 0)
+    const safety = Math.min(
+      0.95,
+      huntSafety(state.inventions, thrower ? rollStat(thrower, rng) : 0) + perk(state, 'safety'),
+    )
     if (rng.next() < rules.danger * (1 - safety)) {
       loseMember(state, camp)
       camp.hunters--
@@ -3085,7 +3177,9 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
     // Dégâts de l'arme du moment, rapportés à ceux des mains nues.
     const weapon = inventionStat(state.inventions, 'lance') ?? INVENTION_WORK.bareDamage
     const bow = inventionStat(state.inventions, 'arc')
-    const power = hunterPower(state.inventions, rollStat(weapon, rng), bow ? rollStat(bow, rng) : 0)
+    const power =
+      hunterPower(state.inventions, rollStat(weapon, rng), bow ? rollStat(bow, rng) : 0) *
+      (1 + perk(state, 'hunt'))
     if (rng.next() < rules.catchChance * power) {
       prey.size--
       const lost = Math.floor(larder.food + rules.meat - target)
@@ -3221,6 +3315,8 @@ export function tallyOf(state: GameState): Tally {
     camps: state.camps.filter((c) => c.owner === PLAYER).length,
     inventions: ranks,
     years: state.clock.tick / 12,
+    villages: villageCount(state),
+    cities: cityCount(state),
   }
 }
 
@@ -3231,7 +3327,112 @@ function territoryOf(state: GameState): number {
 /** Score courant ; après une victoire, il garde le bonus gagné ce jour-là. */
 export function currentScore(state: GameState): number {
   const won = state.outcome?.type === 'victory' ? state.outcome.tick / 12 : null
-  return scoreOf(tallyOf(state), won) + wonderScore(state)
+  return scoreOf(tallyOf(state), won) + wonderScore(state) + milestoneScore(state)
+}
+
+/** Points des objectifs d'ère (hors le premier, payé par la victoire) et des défis. */
+function milestoneScore(state: GameState): number {
+  let score = 0
+  for (const key of Object.keys(state.milestones))
+    if (key.startsWith('defi:')) score += SCORE_RULES.perChallenge
+    else if (key !== `ere:${FIRST_ERA.id}`) score += SCORE_RULES.perEraGoal
+  return score
+}
+
+/** L'ère dont la tribu vise l'objectif : la première qui ne l'a pas encore, ou null. */
+export function goalEra(state: GameState): EraRules | null {
+  return ERAS.find((e) => state.milestones[`ere:${e.id}`] === undefined) ?? null
+}
+
+/** Fige le bilan d'une ère et le présente ; une partie jouée par les IA ne s'arrête pas. */
+function reportEra(state: GameState, era: EraRules): void {
+  const tick = state.clock.tick
+  state.milestones[`ere:${era.id}`] = tick
+  if (state.options.autopilot || state.options.spectator) return
+  state.report = {
+    era: era.id,
+    tick,
+    population: state.tribe.population,
+    inventions: Object.keys(state.inventions.ranks).length,
+    score: currentScore(state),
+  }
+  state.clock.paused = true
+}
+
+/** Ce que mesure un défi en ce moment. */
+export function challengeHave(state: GameState, fact: ChallengeFact): number {
+  switch (fact) {
+    case 'calmWinters':
+      return state.winter.calm
+    case 'depositsHeld':
+      return state.deposits.filter((d) => resourceKnown(state, d.kind) && depositHeld(state, d))
+        .length
+    case 'metalsHeld':
+      return new Set(
+        state.deposits
+          .filter((d) => (d.kind === 'cuivre' || d.kind === 'etain') && depositHeld(state, d))
+          .map((d) => d.kind),
+      ).size
+    default:
+      return achievementFacts(state)[fact]
+  }
+}
+
+/** Défis ouverts : ceux des ères atteintes, pas encore relevés. */
+export function openChallenges(state: GameState): ChallengeRules[] {
+  const reached = ERAS.indexOf(currentEra(state.inventions.entered))
+  return CHALLENGES.filter(
+    (c) =>
+      state.milestones[`defi:${c.id}`] === undefined &&
+      ERAS.findIndex((e) => e.id === c.era) <= reached,
+  )
+}
+
+/** Verse la récompense des défis relevés ce mois-ci. */
+function takeChallenges(state: GameState): void {
+  for (const c of openChallenges(state)) {
+    if (challengeHave(state, c.fact) < c.atLeast) continue
+    state.milestones[`defi:${c.id}`] = state.clock.tick
+    if (c.food) changeStocks(state, c.food, 'capacity')
+    if (c.materials) {
+      const { kind, amount } = c.materials
+      state.tribe.materials[kind] = (state.tribe.materials[kind] ?? 0) + amount
+    }
+    emit(state, { type: 'challenge', id: c.id, name: c.name })
+  }
+}
+
+/** Au printemps, l'hiver passé compte s'il n'a pas connu la famine. */
+function countWinter(state: GameState): void {
+  const month = state.clock.tick % 12
+  const hungry = state.camps.some((c) => c.owner === PLAYER && (c.larder?.starvingMonths ?? 0) > 0)
+  if (SEASON_RULES.hiver.months.includes(month)) state.winter.hungry ||= hungry
+  if (month !== SEASON_RULES.printemps.months[0]) return
+  state.winter.calm = state.winter.hungry ? 0 : state.winter.calm + 1
+  state.winter.hungry = false
+}
+
+/**
+ * Le climat bascule au mois où l'année historique passe un seuil. Au réchauffement, les
+ * mammouths des plaines se retirent vers le froid et d'autres troupeaux arrivent.
+ */
+function turnClimate(state: GameState): void {
+  if (state.options.climateActs === false) return
+  const phase = climatePhase(yearOfHistory(state))
+  if (phase === climatePhase(yearOfHistory(state, state.clock.tick - 1))) return
+  emit(state, { type: 'climate', phase })
+  if (phase !== 'chaud') return
+  const { world } = state
+  state.herds = state.herds.filter((h) => {
+    if (h.kind !== 'mammouth') return true
+    const biome = world.biome[cellOf(state, h.x, h.y)]
+    return biome === Biome.Tundra || biome === Biome.Ice
+  })
+  const rng = createRng(`rechauffement:${world.seed}`)
+  let id = state.herds.reduce((m, h) => Math.max(m, h.id), 0) + 1
+  for (const herd of placeHerds(world, rng))
+    if (herd.kind !== 'mammouth' && rng.next() < CLIMATE_ACTS.newHerds)
+      state.herds.push({ ...herd, id: id++ })
 }
 
 /** Points des merveilles tenues. */
@@ -3279,16 +3480,20 @@ function judge(state: GameState): void {
     emit(state, { type: 'defeat' })
     return
   }
-  if (state.outcome) return
-  if (goalReached(FIRST_ERA.goal, tallyOf(state))) {
+  const era = goalEra(state)
+  if (!era || !goalReached(era.goal, tallyOf(state))) return
+  if (era.id !== FIRST_ERA.id) {
+    reportEra(state, era)
+    emit(state, { type: 'eraGoal', era: era.id })
+  } else if (!state.outcome) {
     const tick = state.clock.tick
     state.outcome = {
       type: 'victory',
       tick,
-      score: scoreOf(tallyOf(state), tick / 12) + wonderScore(state),
+      score: scoreOf(tallyOf(state), tick / 12) + wonderScore(state) + milestoneScore(state),
     }
-    // Une partie jouée par les IA (spectateur, bench) continue : on la regarde, on ne la joue pas.
-    if (!state.options.autopilot && !state.options.spectator) state.clock.paused = true
+    // La partie continue après le bilan.
+    reportEra(state, era)
     emit(state, { type: 'victory' })
   }
 }

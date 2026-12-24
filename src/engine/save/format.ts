@@ -34,6 +34,10 @@ export interface SaveData {
   peoples?: People[]
   /** Succès gagnés (absents des sauvegardes d'avant les succès). */
   achievements?: Record<string, number>
+  /** Objectifs d'ère, bilan ouvert et hivers : absents d'avant la version 6. */
+  milestones?: Record<string, number>
+  report?: GameState['report']
+  winter?: GameState['winter']
   peopleRng?: number
   /** Empreinte du monde : si la génération a changé depuis, la sauvegarde n'a plus de sens. */
   world?: number

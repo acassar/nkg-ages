@@ -31,6 +31,8 @@ export type Command =
       replace?: boolean
     }
   /** Répond à l'événement à choix en attente. */
+  /** Ferme le bilan d'ère : il ne reviendra pas. */
+  | { type: 'closeReport' }
   | { type: 'choose'; choice: ChoiceId }
   /** Retire une invention de la file (et celles qui en dépendaient). */
   | { type: 'unqueue'; invention: InventionKind }

@@ -89,7 +89,7 @@ export interface WhyView {
   emptyIn: number | null
   /** Ce qui pèse sur la cueillette ce mois-ci, en % d'écart à la normale. */
   factors: {
-    id: 'saison' | 'annee' | 'terres' | 'nombre' | 'outils'
+    id: 'saison' | 'annee' | 'climat' | 'terres' | 'nombre' | 'outils'
     label: string
     percent: number
   }[]
@@ -249,6 +249,12 @@ export interface GameView {
   score: number
   /** Objectif de l'ère, élément par élément. */
   goal: GoalView[]
+  /** Ère dont on vise l'objectif (« du Néolithique »), ou null : tous sont atteints. */
+  goalEra: string | null
+  /** Défis ouverts, les trois premiers. */
+  challenges: ChallengeView[]
+  /** Bilan d'ère à présenter, ou null. */
+  report: ReportView | null
   /** Succès de la partie, gagnés ou non. */
   achievements: AchievementView[]
   /** Conseil du moment pour débuter, ou null. */
@@ -309,6 +315,9 @@ export type JournalKind =
   | 'peopleGone'
   | 'meatLost'
   | 'achievement'
+  | 'climate'
+  | 'eraGoal'
+  | 'challenge'
   | 'bandGaveUp'
   | 'relocated'
   | 'dilemma'
@@ -330,6 +339,8 @@ export interface JournalEntryView {
 }
 
 export interface SeasonView {
+  /** Acte du climat en cours, ou null (climat doux, ou partie sans actes). */
+  climate: { name: string; note: string } | null
   kind: 'hiver' | 'printemps' | 'ete' | 'automne'
   name: string
   /** Cueillette du mois, en % de la normale (climat des campements et année compris). */
@@ -401,6 +412,24 @@ export interface GoalView {
   done: boolean
 }
 
+export interface ChallengeView {
+  id: string
+  name: string
+  description: string
+  have: number
+  need: number
+  reward: string
+}
+
+export interface ReportView {
+  /** « du Paléolithique ». */
+  era: string
+  dateLabel: string
+  population: number
+  inventions: number
+  score: number
+}
+
 export interface OutcomeView {
   type: 'victory' | 'defeat'
   score: number
@@ -414,6 +443,8 @@ export interface InventionView {
   description: string
   /** Meilleur rang obtenu, ou null si pas encore inventée. */
   rank: RankLetter | null
+  /** Propriété des rangs A et S (« Lance perçante : chasse +25 % »), ou null. */
+  property: string | null
   /** Statistique au rang obtenu, déjà rédigée (« Dégâts 5,2 ± 1,1 »). */
   stat: string | null
   /** Avancement de la recherche en cours (0 à 1), ou null. */
