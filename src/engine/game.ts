@@ -51,13 +51,23 @@ import { PEOPLE_NAMES, PEOPLE_RULES } from './content/peoples'
 import { BUYABLE_KINDS, MOODS, RELATION_RULES, type BuyableKind } from './content/relations'
 import { CITY_RULES } from './content/cities'
 import { RAID_RULES } from './content/raids'
-import { assault, defenseOf, raidChance, raidSize, tributeFor } from './raids/raids'
+import { armedDefense, assault, defenseOf, raidChance, raidSize, tributeFor } from './raids/raids'
 import { ACHIEVEMENTS } from './content/achievements'
 import { unlockAchievements, type AchievementFacts } from './achievements/achievements'
 import { WONDER_PLACEMENT, WONDER_RULES } from './content/wonders'
 import { placeWonders, type Wonder } from './wonders/wonders'
 import { RELOCATION_RULES, VILLAGE_RULES } from './content/villages'
-import { ANIMAL_RULES, HUNT_RULES, type AnimalKind } from './content/fauna'
+import { ANIMAL_RULES, HUNT_RULES, MAMMOTH_HUNT, type AnimalKind } from './content/fauna'
+import { SIGN_RULES } from './content/signs'
+import { hunterPower, huntSafety, mammothChance, mammothHunters } from './hunting/mammoth'
+import {
+  abandonedCamps,
+  directionTo,
+  neighbourSite,
+  smokeSpot,
+  type Direction,
+  type Point,
+} from './signs/signs'
 import {
   INVENTION_EFFECTS,
   INVENTION_KINDS,
@@ -195,6 +205,10 @@ export interface People {
   settlesAt?: number
   /** Cellules que tiennent les zones de ses bandes (elles les rendent en partant). */
   zone?: number[]
+  /** Ses fumées ont été signalées. */
+  smoke?: true
+  /** Camps abandonnés (rangs dans `traces`) déjà reconnus ; tenu par le premier voisin. */
+  traces?: number[]
   /** Tick de son dernier départ en raid : il ne repart pas de sitôt. */
   lastRaid?: number
 }
@@ -248,6 +262,8 @@ export interface Camp extends Partial<Mover> {
   larder?: Larder
   /** Chasseurs qu'il a envoyés le dernier mois (la bande les répartit seule). */
   hunters?: number
+  /** Tick de sa dernière grande chasse : il lui faut se refaire avant de repartir. */
+  mammothAt?: number
 }
 
 /** La tribu du joueur : ses gens (répartis entre ses campements) et ses matériaux. */
@@ -263,6 +279,20 @@ export interface CampRef {
 export type GameEvent =
   /** La réserve d'un campement est vide : il commence à perdre des siens. */
   | { type: 'famine'; campId: number; several?: boolean; camp?: CampRef }
+  /** La grande chasse : réussie ou non, ce qu'elle a coûté et rapporté. */
+  | {
+      type: 'mammothHunt'
+      success: boolean
+      hunters: number
+      killed: number
+      /** Rations rentrées, et rations perdues faute de place. */
+      meat: number
+      lost: number
+    }
+  /** Des fumées au loin trahissent un camp qu'on n'a pas encore vu. */
+  | { type: 'smoke'; direction: Direction }
+  /** Un camp abandonné : ses anciens occupants sont partis dans cette direction. */
+  | { type: 'abandonedCamp'; direction: Direction }
   /** Un chasseur d'un campement est mort à la chasse. */
   | { type: 'hunterKilled'; animal: AnimalKind }
   /** Un village a apprivoisé un troupeau (élevage). */
@@ -367,6 +397,8 @@ export interface GameState {
   identity: Identity
   world: World
   starts: StartSite[]
+  /** Camps abandonnés menant au premier voisin : déduits du monde, rien à sauvegarder. */
+  traces: Point[]
   clock: ClockState
   rng: Rng
   /** Aléa propre à l'errance de la faune, pour qu'elle ne dérange pas les autres tirages. */
@@ -465,6 +497,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     identity: identityOf(options.identity),
     world,
     starts,
+    traces: [],
     clock: createClock(),
     rng,
     faunaRng: createRng(`errance:${world.seed}`),
@@ -512,8 +545,6 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
   ensureNearStart(state.deposits, world, owner, PLAYER, site, createRng(`depart:${world.seed}`))
   ensureWithinReach(state.deposits, world, site, createRng(`metaux:${world.seed}`))
   placePeoples(state, site, options.peoples ?? PEOPLE_RULES.count)
-  // Les peuples en ont besoin pour leurs migrations : calculées avec le monde, pas en plein mois.
-  if (state.peoples.length > 0) landRegions(world)
   updateFog(state.fog, viewersOf(state))
   return state
 }
@@ -521,13 +552,27 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
 /** Installe les peuples voisins sur des sites viables, loin du joueur et les uns des autres. */
 function placePeoples(state: GameState, player: StartSite, count: number): void {
   if (count <= 0) return
-  const sites = findStarts(
-    state.world,
-    createRng(`sites-peuples:${state.world.seed}`),
-    count + 8,
-    undefined,
-    state.options.landmass,
+  const { world } = state
+  const regions = landRegions(world)
+  const home = regions[player.y * world.width + player.x]
+  // Le premier voisin naît à portée d'exploration, sur la même terre ferme.
+  const near = neighbourSite(
+    world,
+    createRng(`voisin:${world.seed}`),
+    player,
+    (x, y) => regions[y * world.width + x] === home,
   )
+  if (near) state.traces = abandonedCamps(world, createRng(`traces:${world.seed}`), player, near)
+  const sites = [
+    ...(near ? [near] : []),
+    ...findStarts(
+      world,
+      createRng(`sites-peuples:${world.seed}`),
+      count + 8,
+      undefined,
+      state.options.landmass,
+    ),
+  ]
   const taken: { x: number; y: number }[] = [player]
   for (const site of sites) {
     if (state.peoples.length >= count) break
@@ -804,6 +849,8 @@ function migrationSite(
       if (self === PLAYER && !knownCell(state, x, y)) continue
       if (!knownPassable(state.world, knowledge, x, y)) continue
       if (crowdedBy(others, x, y)) continue
+      // Des terres en face, au-delà de l'eau : y chercher un chemin parcourrait tout le pays.
+      if (!sameLand(state.world, from, { x, y })) continue
       // Une bande d'un peuple voisin ne vient pas camper sous le nez des autres : elle
       // aigrirait la relation (tensions entre camps trop proches) sans l'avoir voulu.
       if (self !== PLAYER && nearStrangers(state, self, x, y)) continue
@@ -1209,6 +1256,14 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       }
       return { ok: true }
     }
+    case 'huntMammoth': {
+      const camp = state.camps.find((c) => c.id === command.campId && c.owner === PLAYER)
+      syncMembers(state)
+      const reason = cannotHuntMammoth(state, camp)
+      if (reason || !camp) return { ok: false, reason: reason ?? 'Aucun campement choisi' }
+      huntMammoth(state, camp)
+      return { ok: true }
+    }
     case 'splitBand': {
       const band = bandOf(state, command.campId)
       syncMembers(state)
@@ -1540,6 +1595,7 @@ function month(state: GameState): void {
   startQueued(state.inventions, state.tribe.materials)
   see(state)
   meetPeoples(state)
+  lookForSigns(state)
   reward(state)
   countWinter(state)
   takeChallenges(state)
@@ -1620,8 +1676,8 @@ function harvest(state: GameState): void {
   // campement le plus proche.
   const cells = playerCells(state.territory)
   const cellsOf: number[][] = camps.map(() => [])
-  for (const i of cells)
-    cellsOf[nearestCamp(camps, (i % width) + 0.5, Math.floor(i / width) + 0.5)]!.push(i)
+  const nearest = nearestCampByCell(camps, width)
+  for (const i of cells) cellsOf[nearest(i)]!.push(i)
   const fields = fieldsOf(state, month)
   const basket = inventionStat(state.inventions, 'panier')
   const inv = state.inventions
@@ -1787,16 +1843,60 @@ export function refreshFertility(state: GameState): void {
 
 /** Indice, dans `camps`, du campement le plus proche de ce point. */
 function nearestCamp(camps: readonly Camp[], x: number, y: number): number {
+  // Appelée pour chaque terre chaque mois : une simple boucle, sans fermeture.
   let best = 0
   let bestDistance = Infinity
-  camps.forEach((c, k) => {
-    const d = (c.x - x) ** 2 + (c.y - y) ** 2
+  for (let k = 0; k < camps.length; k++) {
+    const c = camps[k]!
+    const dx = c.x - x
+    const dy = c.y - y
+    const d = dx * dx + dy * dy
     if (d < bestDistance) {
       best = k
       bestDistance = d
     }
-  })
+  }
   return best
+}
+
+/**
+ * Comme `nearestCamp`, pour des milliers de cellules : par bloc, on ne compare que les camps
+ * qui peuvent être les plus proches d'une de ses cellules (inégalité triangulaire).
+ */
+function nearestCampByCell(camps: readonly Camp[], width: number): (cell: number) => number {
+  const size = 8
+  const reach = size * Math.SQRT2
+  const blocks = new Map<number, number[]>()
+  return (cell) => {
+    const x = cell % width
+    const y = (cell - x) / width
+    const bx = Math.floor(x / size)
+    const by = Math.floor(y / size)
+    const key = by * width + bx
+    let near = blocks.get(key)
+    if (!near) {
+      const cx = (bx + 0.5) * size
+      const cy = (by + 0.5) * size
+      const d = camps.map((c) => Math.hypot(c.x - cx, c.y - cy))
+      const limit = Math.min(...d) + reach
+      // Dans l'ordre des camps : à égale distance, le premier l'emporte, comme `nearestCamp`.
+      near = d.flatMap((v, k) => (v <= limit ? [k] : []))
+      blocks.set(key, near)
+    }
+    let best = 0
+    let bestDistance = Infinity
+    for (const k of near) {
+      const c = camps[k]!
+      const dx = c.x - (x + 0.5)
+      const dy = c.y - (y + 0.5)
+      const d = dx * dx + dy * dy
+      if (d < bestDistance) {
+        best = k
+        bestDistance = d
+      }
+    }
+    return best
+  }
 }
 
 /** Amplitude des saisons au campement : les terres froides ont des hivers plus durs. */
@@ -2051,7 +2151,7 @@ export function campDefense(state: GameState, camp: Camp): number {
   for (const c of state.camps)
     if (c.owner === PLAYER && Math.hypot(c.x - camp.x, c.y - camp.y) <= RAID_RULES.helpDistance)
       defense += defenseOf(c)
-  return defense
+  return armedDefense(state.inventions, defense)
 }
 
 /** Pourquoi on ne peut pas payer ces pillards, ou null. */
@@ -2363,6 +2463,53 @@ function meetPeoples(state: GameState): void {
       }
     }
   }
+}
+
+/**
+ * Les signes d'une présence : les camps abandonnés que la tribu a reconnus, et les fumées
+ * d'un peuple pas encore rencontré (annoncées une fois).
+ */
+function lookForSigns(state: GameState): void {
+  const first = state.peoples[0]
+  if (!first) return
+  const { width } = state.world
+  state.traces.forEach((t, i) => {
+    if (first.traces?.includes(i)) return
+    if (state.fog.cells[Math.floor(t.y) * width + Math.floor(t.x)] === Visibility.Unknown) return
+    first.traces = [...(first.traces ?? []), i]
+    const camp = campOf(state, first.owner)
+    if (camp && !first.met)
+      emit(state, { type: 'abandonedCamp', direction: directionTo(t, camp) }, t)
+  })
+  for (const people of state.peoples) {
+    if (people.met || people.smoke || people.tribe.population <= 0) continue
+    const smoke = smokeOf(state, people)
+    if (!smoke) continue
+    people.smoke = true
+    emit(state, { type: 'smoke', direction: directionTo(smoke.from, smoke.at) }, smoke.at)
+  }
+}
+
+/**
+ * La fumée d'un peuple pas encore rencontré, vue du campement du joueur le plus proche, ou
+ * null s'ils sont trop loin les uns des autres.
+ */
+export function smokeOf(state: GameState, people: People): { from: Point; at: Point } | null {
+  if (people.met || people.tribe.population <= 0) return null
+  let best: { from: Camp; camp: Camp } | null = null
+  let bestDistance: number = SIGN_RULES.smokeRadius
+  for (const camp of state.camps) {
+    if (camp.owner !== people.owner) continue
+    for (const from of state.camps) {
+      if (from.owner !== PLAYER) continue
+      const d = Math.hypot(from.x - camp.x, from.y - camp.y)
+      if (d <= bestDistance) {
+        bestDistance = d
+        best = { from, camp }
+      }
+    }
+  }
+  return best && { from: best.from, at: smokeSpot(best.camp) }
 }
 
 /** Le sort du mois : au plus un événement rare, appliqué tout de suite ou posé en question. */
@@ -2922,7 +3069,9 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
   const members = camp.members ?? 0
   const stocked = larder.food >= campCapacity(state, camp)
   if (stocked && camp.village) return 0
-  if (!herdsSeenBy(state, camp).some(safePrey)) return 0
+  // Les troupeaux ne bougent pas pendant la chasse : on ne les cherche qu'une fois.
+  const seen = herdsSeenBy(state, camp)
+  if (!seen.some(safePrey)) return 0
   // Ce qu'il faut rapporter pour finir le mois réserve pleine, repas compris.
   const full = () => campCapacity(state, camp) + (camp.members ?? 0) * TRIBE_RULES.rationPerPerson
   const rate = TRIBE_RULES.gatherPerPerson * (bonus.efficiency ?? 1) * (1 + bonus.gather)
@@ -2936,15 +3085,14 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
   for (let i = planned; i > 0 && (camp.members ?? 0) > 0; i--) {
     const target = full()
     if (larder.food >= target) break
-    const prey = herdsSeenBy(state, camp).find(safePrey)
+    const prey = seen.find((herd) => herd.size > 0 && safePrey(herd))
     if (!prey) break
     const rules = ANIMAL_RULES[prey.kind]
     // Le propulseur éloigne le chasseur de la bête : le danger baisse.
     const thrower = inventionStat(state.inventions, 'propulseur')
     const safety = Math.min(
       0.95,
-      (thrower ? Math.min(1, Math.max(0, -rollStat(thrower, rng) / 100)) : 0) +
-        perk(state, 'safety'),
+      huntSafety(state.inventions, thrower ? rollStat(thrower, rng) : 0) + perk(state, 'safety'),
     )
     if (rng.next() < rules.danger * (1 - safety)) {
       loseMember(state, camp)
@@ -2954,8 +3102,9 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
     }
     // Dégâts de l'arme du moment, rapportés à ceux des mains nues.
     const weapon = inventionStat(state.inventions, 'lance') ?? INVENTION_WORK.bareDamage
+    const bow = inventionStat(state.inventions, 'arc')
     const power =
-      (Math.max(0, rollStat(weapon, rng)) / INVENTION_WORK.bareDamage.mean) *
+      hunterPower(state.inventions, rollStat(weapon, rng), bow ? rollStat(bow, rng) : 0) *
       (1 + perk(state, 'hunt'))
     if (rng.next() < rules.catchChance * power) {
       prey.size--
@@ -2969,6 +3118,62 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
     }
   }
   return camp.hunters
+}
+
+/** Le plus proche des troupeaux de mammouths que ce campement voit, s'il y en a un. */
+export function mammothSeenBy(state: GameState, camp: Camp): Herd | undefined {
+  return herdsSeenBy(state, camp).find((h) => h.kind === 'mammouth' && h.tamedBy === undefined)
+}
+
+/** Pourquoi ce campement ne peut pas partir chasser le mammouth maintenant, ou null. */
+export function cannotHuntMammoth(state: GameState, camp: Camp | undefined): string | null {
+  if (!camp || camp.owner !== PLAYER) return 'Aucun campement choisi'
+  if (camp.convoy) return 'Pas en plein déménagement'
+  if (!mammothSeenBy(state, camp)) return 'Aucun mammouth en vue'
+  if (mammothHunters(camp.members ?? 0) < MAMMOTH_HUNT.minHunters)
+    return `Il faut au moins ${MAMMOTH_HUNT.minHunters} chasseurs (${MAMMOTH_HUNT.minHunters * 2} personnes)`
+  const rest = (camp.mammothAt ?? -Infinity) + MAMMOTH_HUNT.restMonths - state.clock.tick
+  if (rest > 0) return `Les chasseurs se refont (encore ${rest} mois)`
+  return null
+}
+
+/**
+ * La grande chasse : la lance et l'arc sont tirés pour ce coup-ci, chaque chasseur risque sa
+ * vie (davantage si la bête charge). Réussie, elle remplit la réserve et fait naître.
+ */
+function huntMammoth(state: GameState, camp: Camp): void {
+  const { world, rng, faunaRng, inventions } = state
+  const prey = mammothSeenBy(state, camp)!
+  const hunters = mammothHunters(camp.members ?? 0)
+  const spear = inventionStat(inventions, 'lance') ?? INVENTION_WORK.bareDamage
+  const bow = inventionStat(inventions, 'arc')
+  const power = hunterPower(inventions, rollStat(spear, rng), bow ? rollStat(bow, rng) : 0)
+  const success = rng.next() < mammothChance(hunters, power)
+  const thrower = inventionStat(inventions, 'propulseur')
+  const risk =
+    (success ? MAMMOTH_HUNT.dangerSuccess : MAMMOTH_HUNT.dangerFailure) *
+    (1 - huntSafety(inventions, thrower ? rollStat(thrower, rng) : 0))
+  let killed = 0
+  for (let i = 0; i < hunters; i++) if (rng.next() < risk) killed++
+  // Il reste toujours quelqu'un au camp.
+  killed = Math.min(killed, (camp.members ?? 0) - 1)
+  for (let i = 0; i < killed; i++) loseMember(state, camp)
+  let meat = 0
+  let lost = 0
+  if (success) {
+    const larder = larderOf(camp)
+    meat = Math.floor(
+      Math.max(0, Math.min(MAMMOTH_HUNT.meat, campCapacity(state, camp) - larder.food)),
+    )
+    lost = MAMMOTH_HUNT.meat - meat
+    larder.food += meat
+    larder.growth += (camp.members ?? 0) * MAMMOTH_HUNT.feastGrowth
+    prey.size--
+    state.herds = state.herds.filter((h) => h.size > 0)
+  }
+  flee(prey, world, faunaRng, camp, HUNT_RULES.fleeDistance)
+  camp.mammothAt = state.clock.tick
+  emit(state, { type: 'mammothHunt', success, hunters, killed, meat, lost }, camp)
 }
 
 /**

@@ -42,6 +42,8 @@ export const PROPERTIES: Readonly<Record<InventionKind, readonly Property[]>> = 
   peaux: [p('Coutures serrées', 'growth', 0.1), p('Mocassins', 'speed', 0.1)],
   pistage: [p('Lecture des vents', 'hunt', 0.15), p('Sentes connues', 'speed', 0.1)],
   propulseur: [p('Propulseur lesté', 'hunt', 0.2), p('Jet tendu', 'safety', 0.3)],
+  arc: [p('Arc composé', 'hunt', 0.2), p('Flèches empennées', 'safety', 0.3)],
+  chien: [p('Chiens de chasse', 'hunt', 0.15), p('Chiens de garde', 'safety', 0.2)],
   taille: [p('Lames fines', 'silex', 0.3), p('Burins', 'research', 0.1)],
   harpon: [p('Harpon à barbelures', 'fishing', 0.3), p('Ligne et hameçon', 'fishing', 0.2)],
   portage: [p('Travois', 'gather', 0.1), p('Sangles souples', 'speed', 0.15)],

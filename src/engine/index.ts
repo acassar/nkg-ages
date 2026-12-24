@@ -27,6 +27,7 @@ export {
   eraGate,
   eraReached,
   inventionStat,
+  inventionMean,
   isSecret,
   keyOf,
   knowledgeEra,
@@ -130,6 +131,9 @@ export {
   yearOfHistory,
   perk,
   START_CHOICES,
+  cannotHuntMammoth,
+  mammothSeenBy,
+  smokeOf,
 } from './game'
 export type {
   GameState,
@@ -181,3 +185,6 @@ export { climatePhase, climateStrength, climateYield, climateSwing } from './cli
 export { CHALLENGES, type ChallengeRules, type ChallengeFact } from './content/challenges'
 export { PROPERTIES, PROPERTY_RANK, type Property } from './content/properties'
 export { propertyOf, propertyBonus } from './inventions/properties'
+export * from './hunting/mammoth'
+export { MAMMOTH_HUNT } from './content/fauna'
+export { sameLand } from './units/path'
