@@ -51,7 +51,7 @@ import { PEOPLE_NAMES, PEOPLE_RULES } from './content/peoples'
 import { peopleStage } from './tribe/peopleStage'
 import { BUYABLE_KINDS, MOODS, RELATION_RULES, type BuyableKind } from './content/relations'
 import { CITY_RULES } from './content/cities'
-import { RAID_RULES, type TributeKind } from './content/raids'
+import { RAID_RULES, TRIBUTE_KINDS, type TributeKind } from './content/raids'
 import { armedDefense, assault, defenseOf, raidChance, raidSize, tributeFor } from './raids/raids'
 import { ACHIEVEMENTS } from './content/achievements'
 import { unlockAchievements, type AchievementFacts } from './achievements/achievements'
@@ -2246,6 +2246,8 @@ export function cannotPayRaid(
   kind: TributeKind = 'vivres',
 ): string | null {
   if (!party) return 'Aucun pillard à payer'
+  // Une commande venue d'ailleurs pourrait nommer n'importe quoi : le tribut serait gratuit.
+  if (!TRIBUTE_KINDS.includes(kind)) return 'Ils n’en veulent pas'
   const cost = tributeFor(party.size, kind)
   if (kind !== 'vivres')
     return (state.tribe.materials[kind] ?? 0) < cost

@@ -114,6 +114,16 @@ describe('raids visibles', () => {
     expect(g.raids).toHaveLength(1)
   })
 
+  it('un tribut d’une nature inconnue est refusé, pas gratuit', () => {
+    const g = threatened()
+    const party = launchRaid(g, g.peoples[0]!)!
+    const kind = 'sel' as unknown as 'silex'
+    expect(applyCommand(g, { type: 'payRaid', raidId: party.id, with: kind })).toMatchObject({
+      ok: false,
+    })
+    expect(g.raids).toHaveLength(1)
+  })
+
   it('sans assez de vivres, on ne peut pas payer', () => {
     const g = threatened()
     const party = launchRaid(g, g.peoples[0]!)!
