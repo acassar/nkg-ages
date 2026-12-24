@@ -26,6 +26,12 @@ export type ChoiceId =
   | 'partir'
   | 'vivres'
   | 'ecouter'
+  | 'guetter'
+  | 'detour'
+  | 'apprendre'
+  | 'carriere'
+  | 'peindre'
+  | 'eclats'
   // Réponses aux demandes des voisins (content/requests).
   | 'accorder'
   | 'refuser'
@@ -188,6 +194,51 @@ export const DILEMMAS: Readonly<Partial<Record<EventKind, DilemmaRules>>> = {
       { id: 'ecouter', label: 'L’écouter parler', research: 0.25 },
     ],
     fallback: 'ecouter',
+  },
+  traces: {
+    story: 'Des traces fraîches de cerfs descendent vers l’eau.',
+    choices: [
+      {
+        id: 'guetter',
+        label: 'Les guetter sans les effrayer',
+        rationsPerPerson: 0.5,
+        herd: { kind: 'cerf', sizeFactor: 1 },
+      },
+      { id: 'detour', label: 'Passer par les éboulis', materials: { kind: 'silex', amount: 4 } },
+    ],
+    fallback: 'detour',
+  },
+  ancienne: {
+    story: 'La plus vieille de la tribu veut transmettre ses gestes avant l’hiver.',
+    choices: [
+      {
+        id: 'apprendre',
+        label: 'Passer des soirées à l’écouter',
+        rationsPerPerson: 0.5,
+        research: 0.25,
+        materials: { kind: 'silex', amount: 2 },
+      },
+      {
+        id: 'carriere',
+        label: 'La suivre à sa vieille carrière',
+        materials: { kind: 'silex', amount: 6 },
+      },
+    ],
+    fallback: 'carriere',
+  },
+  paroi: {
+    story: 'Au fond d’un abri, une paroi blanche attend. Quelqu’un tient de l’ocre.',
+    choices: [
+      {
+        id: 'peindre',
+        label: 'Peindre et raconter la chasse',
+        rationsPerPerson: 0.5,
+        research: 0.3,
+        materials: { kind: 'silex', amount: 2 },
+      },
+      { id: 'eclats', label: 'Tailler des éclats', materials: { kind: 'silex', amount: 6 } },
+    ],
+    fallback: 'eclats',
   },
 }
 

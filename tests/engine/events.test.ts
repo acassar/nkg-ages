@@ -12,7 +12,7 @@ import { home } from '../home'
 const options = { seed: 'sort', randomStart: false, width: 192, height: 96, secrets: false }
 const context = { month: 6, years: 10, researching: true }
 /** Les événements tirés au sort : les questions du début ont leur mois. */
-const drawn = EVENT_KINDS.filter((k) => EVENT_RULES[k].atMonth === undefined)
+const drawn = EVENT_KINDS.filter((k) => EVENT_RULES[k].chancePerYear > 0)
 
 /** Partie où l'on force l'événement du mois en remplaçant son aléa. */
 function forced(g: GameState, kind: (typeof EVENT_KINDS)[number]) {

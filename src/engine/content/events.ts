@@ -20,13 +20,20 @@ export type EventKind =
   | 'rongeurs'
   | 'querelle'
   | 'colporteur'
+  | 'traces'
+  | 'ancienne'
+  | 'paroi'
 
 export interface EventRules {
   name: string
   rank: Rank
   /** Chance par an ; tirée mois par mois. */
   chancePerYear: number
-  /** Question du début : posée ce mois de la partie, une fois, sans tirage. */
+  /**
+   * Question du début : posée ce mois de la partie, sans tirage (l'événement peut aussi être
+   * tiré plus tard s'il a une chance par an). Elles espacent les décisions des premières
+   * années, où la recherche est seule à en offrir.
+   */
   atMonth?: number
   /** Ère à partir de laquelle il peut survenir (la première si absente). */
   era?: EraId
@@ -55,6 +62,9 @@ export const EVENT_KINDS: readonly EventKind[] = [
   'rongeurs',
   'querelle',
   'colporteur',
+  'traces',
+  'ancienne',
+  'paroi',
 ]
 
 export const EVENT_RULES: Readonly<Record<EventKind, EventRules>> = {
@@ -78,6 +88,7 @@ export const EVENT_RULES: Readonly<Record<EventKind, EventRules>> = {
     rank: 'C',
     chancePerYear: 0.08,
     months: [3, 4, 5, 6, 7, 8],
+    atMonth: 28,
   },
   migration: {
     name: 'Grande migration',
@@ -95,6 +106,9 @@ export const EVENT_RULES: Readonly<Record<EventKind, EventRules>> = {
   // Les questions du début (une par mois donné) : on a tout de suite quelque chose à trancher.
   pierres: { name: 'Des pierres qui coupent', rank: 'E', chancePerYear: 0, atMonth: 3 },
   ruche: { name: 'Le chêne aux abeilles', rank: 'E', chancePerYear: 0, atMonth: 40 },
+  traces: { name: 'Des traces fraîches', rank: 'E', chancePerYear: 0, atMonth: 44 },
+  ancienne: { name: 'Les gestes de l’ancienne', rank: 'E', chancePerYear: 0, atMonth: 64 },
+  paroi: { name: 'La paroi blanche', rank: 'E', chancePerYear: 0, atMonth: 84 },
   // Les soucis des villages.
   rongeurs: {
     name: 'Rongeurs aux greniers',
