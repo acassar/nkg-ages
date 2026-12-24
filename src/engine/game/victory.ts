@@ -3,13 +3,14 @@ import { VICTORIES, VICTORY_ERA, type VictoryFact, type VictoryRules } from '../
 import { BIOMES, type BiomeId } from '../content/biomes'
 import { WORK_KINDS } from '../content/works'
 import { PLAYER } from '../territory/territory'
+import { sameLand } from '../units/path'
 import type { World } from '../world/world'
 import type { CommandResult } from '../commands'
 import { wonderHeld } from './bonuses'
 import { cityCount, workCount } from './camps'
 import { currentScore, tallyOf } from './milestones'
 import { emit } from './news'
-import type { GameState } from './state'
+import type { GameState, People } from './state'
 
 export interface VictoryStep {
   fact: VictoryFact
@@ -54,12 +55,30 @@ function have(state: GameState, fact: VictoryFact): number {
     case 'cities':
       return cityCount(state)
     case 'allies':
-      return state.peoples.filter((p) => p.ally && p.tribe.population > 0).length
+      return reachablePeoples(state).filter((p) => p.ally).length
     case 'works':
       return WORK_KINDS.reduce((sum, kind) => sum + workCount(state, kind), 0)
     case 'wonders':
       return state.wonders.filter((w) => wonderHeld(state, w)).length
   }
+}
+
+/**
+ * Les peuples en vie que la concorde demande d'allier : ceux qu'on a rencontrés (un présent
+ * les atteint où qu'ils soient) et ceux qui vivent sur la même terre qu'un campement du joueur,
+ * qu'on peut donc aller trouver. Un peuple inconnu d'outre-mer ne compte pas : rien n'y mène.
+ */
+export function reachablePeoples(state: GameState): People[] {
+  const mine = state.camps.filter((c) => c.owner === PLAYER)
+  return state.peoples.filter(
+    (p) =>
+      p.tribe.population > 0 &&
+      (p.met ||
+        state.camps.some(
+          (theirs) =>
+            theirs.owner === p.owner && mine.some((c) => sameLand(state.world, c, theirs)),
+        )),
+  )
 }
 
 /** Les conditions d'une voie sur ce monde ; une merveille n'est demandée que s'il y en a. */
@@ -69,10 +88,7 @@ function stepsOf(state: GameState, rules: VictoryRules): VictoryStep[] {
     .map(({ fact, atLeast }) => ({
       fact,
       have: have(state, fact),
-      need:
-        fact === 'allies'
-          ? Math.max(atLeast, state.peoples.filter((p) => p.tribe.population > 0).length)
-          : atLeast,
+      need: fact === 'allies' ? Math.max(atLeast, reachablePeoples(state).length) : atLeast,
     }))
 }
 

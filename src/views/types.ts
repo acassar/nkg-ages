@@ -576,7 +576,12 @@ export interface VictoryView {
   held: number
   /** Toutes les conditions sont réunies en ce moment. */
   met: boolean
-  steps: GoalView[]
+  steps: VictoryStepView[]
+}
+
+export interface VictoryStepView extends GoalView {
+  /** Comment avancer sur cette condition. */
+  hint: string
 }
 
 export interface InventionView {

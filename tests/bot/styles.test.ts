@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyCommand, createGame, PLAYER, type Command, type GameState } from '@/engine'
-import { createBot, TEMPERS, type TemperName } from '@/bot/bot'
+import { createBot, BOT_RULES, TEMPERS, type TemperName } from '@/bot/bot'
 import { home } from '../home'
 
 const options = { seed: 'styles', randomStart: false, width: 320, height: 160, rareEvents: false }
@@ -111,5 +111,37 @@ describe('tempéraments du joueur automatique', () => {
     expect(move).toBeDefined()
     if (move?.type !== 'moveCamp') return
     expect(Math.hypot(move.x - band.x, move.y - band.y)).toBeGreaterThan(40)
+  })
+
+  it('à l’Antiquité, courtise ses voisins jusqu’à l’alliance ; pas le guerrier', () => {
+    const state = withNeighbour(10)
+    const gifts = (temper: TemperName) => asks(state, temper).filter((c) => c.type === 'gift')
+    expect(gifts('applique')).toHaveLength(0)
+    state.inventions.entered.antiquite = 0
+    expect(gifts('applique')).toHaveLength(1)
+    expect(gifts('guerrier')).toHaveLength(0)
+  })
+
+  it('garde son silex tant qu’il lui manque des temples', () => {
+    const state = createGame(options)
+    state.tribe.materials.silex = 180
+    state.usage.use = 'outils'
+    const use = () => asks(state).find((c) => c.type === 'setMaterialUse')
+    expect(use()).toBeUndefined()
+    state.inventions.ranks.mathematiques = 'E'
+    const band = state.camps.find((c) => c.owner === PLAYER)!
+    state.camps.push({ ...band, id: 99, village: true, city: true })
+    expect(use()).toEqual({ type: 'setMaterialUse', use: 'garder' })
+  })
+
+  it('ne scinde plus ses bandes au-delà d’un certain nombre', () => {
+    const state = createGame(options)
+    const band = state.camps.find((c) => c.owner === PLAYER)!
+    band.members = 60
+    const splits = () => asks(state).filter((c) => c.type === 'splitBand').length
+    expect(splits()).toBe(1)
+    for (let i = 0; i < BOT_RULES.maxBands; i++)
+      state.camps.push({ ...band, id: 200 + i, members: 60 })
+    expect(splits()).toBe(0)
   })
 })

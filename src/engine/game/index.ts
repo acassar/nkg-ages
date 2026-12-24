@@ -131,7 +131,13 @@ export {
   openChallenges,
   achievementFacts,
 } from './milestones'
-export { victoriesOpen, victoryProgress, type VictoryProgress, type VictoryStep } from './victory'
+export {
+  victoriesOpen,
+  victoryProgress,
+  reachablePeoples,
+  type VictoryProgress,
+  type VictoryStep,
+} from './victory'
 export { START_CHOICES, createGame, clampIndex } from './create'
 export { advance, step, clearDirty } from './turn'
 export { applyCommand } from './apply'
