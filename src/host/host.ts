@@ -6,6 +6,8 @@ import {
   saveGame,
   advance,
   stepsDue,
+  SKIP_RULES,
+  STEPS_PER_MONTH,
   type Command,
   type CommandResult,
   type GameState,
@@ -94,13 +96,16 @@ export class GameHost {
     const state = this.state
     if (!state) return
     const now = this.scheduler.now()
-    const due = stepsDue(state.clock, now - this.last, this.carry)
+    const rate = state.skip === null ? undefined : SKIP_RULES.monthsPerSecond * STEPS_PER_MONTH
+    const due = stepsDue(state.clock, now - this.last, this.carry, rate)
     this.last = now
     this.carry = due.carry
     for (let i = 0; i < due.steps; i++) {
       // Le joueur automatique décide au début de chaque mois, comme dans la sonde.
       if (this.bot && state.clock.step === 0) this.bot.play(state)
       advance(state)
+      // Un saut arrivé à sa nouvelle s'arrête net, sans jouer le reste de l'image.
+      if (state.clock.paused) break
     }
     if (due.steps > 0) this.publish()
   }

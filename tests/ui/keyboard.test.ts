@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { intentOf, isBrowserShortcut, tabCyclesCamps } from '@/ui/keyboard'
 
+describe('touche N', () => {
+  it('avance jusqu’au prochain événement', () => {
+    expect(intentOf('KeyN')).toEqual({ kind: 'skip' })
+  })
+})
+
 describe('raccourcis clavier', () => {
   it('F ne fait plus rien : les bandes naissent d’une scission', () =>
     expect(intentOf('KeyF')).toBeNull())

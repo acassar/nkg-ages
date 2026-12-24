@@ -81,8 +81,8 @@ const ranks = (['E', 'D', 'C', 'B', 'A', 'S'] as const).map((rank) => ({
     </div>
     <p class="hint parchment">
       Clic : choisir une bande · clic droit : l’y envoyer · glisser ou ZQSD : carte · molette : zoom
-      · Espace : pause · 1 à 5 : vitesse · T : savoirs · J : journal · Tab : camp suivant · I : camp
-      en attente ·
+      · Espace : pause · 1 à 5 : vitesse · N : prochain événement · T : savoirs · J : journal · Tab
+      : camp suivant · I : camp en attente ·
       <span class="legend" data-testid="rarity-legend" title="Rareté des gisements, de E à S"
         >rareté
         <span v-for="r in ranks" :key="r.rank" class="rank"

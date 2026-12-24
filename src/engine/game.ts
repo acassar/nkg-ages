@@ -7,6 +7,7 @@ import { currentEra, historicalYear } from './history/history'
 import { propertyBonus } from './inventions/properties'
 import type { PropertyEffect } from './content/properties'
 import { goalReached, scoreOf, type Tally } from './score/score'
+import { SKIP_RULES } from './content/skip'
 import { createClock, isSpeed, dateOfTick, STEPS_PER_MONTH, type ClockState } from './core/clock'
 import { createRng, type Rng } from './core/random'
 import { unionRect, type Rect } from './core/geometry'
@@ -433,6 +434,9 @@ export interface EraReport {
   score: number
 }
 
+/** Pourquoi un saut dans le temps s'est arrêté. */
+export type SkipStop = 'nouvelle' | 'arrivee' | 'limite'
+
 export interface GameState {
   options: NewGameOptions
   /** Le peuple du joueur : déduit des options, rien à sauvegarder. */
@@ -499,6 +503,10 @@ export interface GameState {
   outcome: Outcome | null
   nextId: number
   events: GameEvent[]
+  /** Saut en cours : le mois où il rendra la main faute de nouvelle. Jamais sauvegardé. */
+  skip: number | null
+  /** Ce qui vient d'arrêter un saut, à dire une fois au joueur. */
+  skipStop: SkipStop | null
   /** Ce qui est arrivé depuis le début (sauvegardé), et les entrées nées depuis le dernier envoi. */
   journal: JournalEntry<GameEvent>[]
   fresh: JournalEntry<GameEvent>[]
@@ -582,6 +590,8 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     outcome: null,
     nextId: 1,
     events: [],
+    skip: null,
+    skipStop: null,
     journal: [],
     fresh: [],
   }
@@ -1284,12 +1294,21 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     case 'setSpeed':
       if (!isSpeed(command.speed)) return { ok: false, reason: 'Vitesse inconnue' }
       state.clock.speed = command.speed
+      state.skip = null
       return { ok: true }
     case 'setPaused':
       state.clock.paused = command.paused
+      state.skip = null
       return { ok: true }
     case 'togglePause':
       state.clock.paused = !state.clock.paused
+      state.skip = null
+      return { ok: true }
+    case 'skipAhead':
+      if (state.dilemma || state.request || state.report)
+        return { ok: false, reason: 'Une décision vous attend d’abord' }
+      state.skip = state.clock.tick + SKIP_RULES.maxMonths
+      state.clock.paused = false
       return { ok: true }
     case 'invent': {
       if (!INVENTION_KINDS.includes(command.invention))
@@ -1529,6 +1548,34 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
  */
 export function advance(state: GameState): void {
   if (state.outcome?.type === 'defeat') return
+  if (state.skip === null) return playStep(state)
+  const lastNews = state.journal.at(-1)?.id ?? 0
+  const marching = orderedBands(state)
+  playStep(state)
+  const stop = skipStopOf(state, lastNews, marching)
+  if (!stop) return
+  state.skip = null
+  state.skipStop = stop
+  state.clock.paused = true
+}
+
+/** Les bandes que le joueur a envoyées quelque part (pas celles qui migrent seules). */
+function orderedBands(state: GameState): Camp[] {
+  return bandsOf(state).filter((band) => band.target && !band.roaming)
+}
+
+const QUIET_NEWS: ReadonlySet<GameEvent['type']> = new Set(SKIP_RULES.quiet)
+
+/** Ce pas doit-il arrêter le saut ? */
+function skipStopOf(state: GameState, lastNews: number, marching: Camp[]): SkipStop | null {
+  for (let i = state.journal.length - 1; i >= 0 && state.journal[i]!.id > lastNews; i--)
+    if (!QUIET_NEWS.has(state.journal[i]!.event.type)) return 'nouvelle'
+  if (marching.some((band) => !band.target && state.camps.includes(band))) return 'arrivee'
+  if (state.skip !== null && state.clock.tick >= state.skip) return 'limite'
+  return null
+}
+
+function playStep(state: GameState): void {
   const pace = 1 + inventionMean(state.inventions, 'portage') / 100 + perk(state, 'speed')
   if (marchBands(state, pace)) refreshBands(state)
   marchPeoples(state)
@@ -1762,6 +1809,7 @@ export function clearDirty(state: GameState): void {
   state.abundanceDirty = null
   state.events = []
   state.fresh = []
+  state.skipStop = null
 }
 
 export function startYear(): number {

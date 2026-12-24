@@ -49,6 +49,7 @@ export {
   PRACTICE_RULES,
 } from './content/practice'
 export type { PracticeKind } from './content/practice'
+export { SKIP_RULES } from './content/skip'
 export { CAMP_RULES } from './content/camps'
 export { BAND_RULES } from './content/bands'
 export { ANIMAL_KINDS, ANIMAL_RULES, HUNT_RULES } from './content/fauna'
@@ -147,6 +148,7 @@ export {
 } from './game'
 export type {
   GameState,
+  SkipStop,
   CampRef,
   GameEvent,
   NewGameOptions,

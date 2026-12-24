@@ -3,6 +3,8 @@ import type { Speed } from '@/client'
 /** Raccourcis clavier, sans effet de bord : on traduit une touche en intention. */
 export type KeyIntent =
   | { kind: 'togglePause' }
+  /** File jusqu'à la prochaine nouvelle. */
+  | { kind: 'skip' }
   | { kind: 'speed'; speed: Speed }
   | { kind: 'pan'; dx: number; dy: number }
   /** Ouvre ou ferme la planche des savoirs. */
@@ -45,6 +47,8 @@ export function tabCyclesCamps(target: EventTarget | null, body: EventTarget): b
 /** `code` est la touche physique : ZQSD en AZERTY = WASD en QWERTY. */
 export function intentOf(code: string): KeyIntent | null {
   if (code === 'Space') return { kind: 'togglePause' }
+  // N aussi (« nouvelle suivante »).
+  if (code === 'KeyN') return { kind: 'skip' }
   // T est à la même place en AZERTY et en QWERTY.
   if (code === 'KeyT') return { kind: 'tree' }
   // J, I et Tab sont aussi à la même place sur les deux claviers.

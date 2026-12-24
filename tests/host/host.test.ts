@@ -42,6 +42,19 @@ describe('hôte de partie', () => {
     expect(months).toBeLessThanOrEqual(expected)
   })
 
+  it('file vers la prochaine nouvelle bien plus vite, puis s’arrête', () => {
+    const { scheduler, host, views } = setup()
+    host.send({ type: 'skipAhead' })
+    expect(views.at(-1)?.skipping).toBe(true)
+    // Trois cents millisecondes : pas même un mois à la vitesse 1.
+    scheduler.advance(300)
+    expect(host.game!.clock.tick).toBeGreaterThanOrEqual(1)
+    scheduler.advance(5000)
+    expect(host.game?.skip).toBeNull()
+    expect(host.game?.clock.paused).toBe(true)
+    expect(views.at(-1)?.skipping).toBe(false)
+  })
+
   it('fait bouger les bandes entre deux mois', () => {
     const { scheduler, host, views } = setup()
     const band = host.game!.camps[0]!

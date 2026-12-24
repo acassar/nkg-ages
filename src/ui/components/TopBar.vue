@@ -155,6 +155,16 @@ const unread = computed(
       >
         {{ speed }}
       </button>
+      <button
+        class="ink-button"
+        :class="{ on: game.view.skipping }"
+        :aria-pressed="game.view.skipping"
+        data-testid="skip"
+        title="Avancer jusqu’au prochain événement (N)"
+        @click="game.skipAhead()"
+      >
+        ⏭
+      </button>
     </div>
     <div class="sound" role="group" aria-label="Son">
       <button
