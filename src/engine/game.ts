@@ -164,6 +164,7 @@ import {
   type DilemmaRules,
 } from './content/choices'
 import { record, type JournalEntry } from './journal/journal'
+import { milestonesOf } from './journal/milestones'
 import { bestRank, rollRank } from './rarity/rarity'
 import { BAND_NAMES, VILLAGE_NAMES } from './content/identity'
 import { identityOf, pickName, type Identity } from './tribe/identity'
@@ -525,7 +526,8 @@ export function emit(
     if (camp?.name) event.camp = { name: camp.name, village: camp.village === true }
   }
   state.events.push(event)
-  if (!PASSING.has(event.type)) state.fresh.push(record(state.journal, state.clock.tick, event, at))
+  if (!PASSING.has(event.type))
+    state.fresh.push(record(state.journal, state.clock.tick, event, at, milestonesOf))
 }
 
 /** Lieu du premier campement d'un propriétaire, pour situer une nouvelle qui le concerne. */

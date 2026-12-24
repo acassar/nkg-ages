@@ -1,4 +1,5 @@
 /** API publique du moteur. Les autres couches n'importent que d'ici. */
+export { milestonesOf } from './journal/milestones'
 export type { Command, CommandResult } from './commands'
 export {
   SPEEDS,
@@ -37,7 +38,7 @@ export {
   practiceFull,
   practiceLevel,
   practicedShare,
-  rumorMonthsLeft,
+  discoveryOf,
   workPerMonth,
 } from './inventions/inventions'
 export {

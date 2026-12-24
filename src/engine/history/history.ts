@@ -3,7 +3,8 @@
  * millénaires. Chaque ère fixe combien d'années historiques passent par an de jeu
  * (`yearsPerYear`) : la date affichée file à la vitesse de l'ère où est la tribu. Une tribu
  * rapide devance donc l'histoire, une lente reste nomade quand l'histoire a déjà ses
- * villages : l'écart est mesuré par `historyGap`.
+ * villages : l'écart est mesuré par `historyGap`. Mais une tribu très en retard voit le temps
+ * ralentir (`slowFrom`, `horizonYear`) : on ne reste pas à l'âge des métaux après J.-C.
  */
 import { ERAS, type EraId, type EraRules } from '../content/eras'
 
@@ -18,6 +19,25 @@ export function currentEra(entered: EraTicks, eras: readonly EraRules[] = ERAS):
 }
 
 /**
+ * Avance de `raw` années au rythme plein depuis `year`. Au-delà de `slowFrom`, le temps
+ * ralentit de plus en plus et n'atteint jamais `horizonYear`. Avancer en deux fois revient
+ * au même qu'avancer d'un coup : la date ne dépend pas du découpage.
+ */
+function advance(year: number, raw: number, era: EraRules): number {
+  const { slowFrom, horizonYear } = era
+  let from = year
+  let left = raw
+  if (from < slowFrom) {
+    if (left <= slowFrom - from) return from + left
+    left -= slowFrom - from
+    from = slowFrom
+  }
+  const margin = horizonYear - slowFrom
+  const spent = (margin * (from - slowFrom)) / (horizonYear - from) + left
+  return horizonYear - (margin * margin) / (spent + margin)
+}
+
+/**
  * Année historique (fractionnaire, négative avant notre ère, sans année 0 : on saute de
  * -1 à 1) au tick donné. Chaque tranche passée dans une ère avance au rythme de cette ère.
  */
@@ -29,7 +49,7 @@ export function historicalYear(
   const first = eras[0]!
   let year = first.startYear
   let from = 0
-  let rate = first.yearsPerYear
+  let current = first
   // Les ères dans l'ordre où la tribu y est entrée (un tick plus tard que le précédent).
   const steps = eras
     .slice(1)
@@ -37,11 +57,11 @@ export function historicalYear(
     .sort((a, b) => entered[a.id]! - entered[b.id]!)
   for (const era of steps) {
     const at = Math.max(from, entered[era.id]!)
-    year += ((at - from) / 12) * rate
+    year = advance(year, ((at - from) / 12) * current.yearsPerYear, current)
     from = at
-    rate = era.yearsPerYear
+    current = era
   }
-  year += ((Math.max(tick, from) - from) / 12) * rate
+  year = advance(year, ((Math.max(tick, from) - from) / 12) * current.yearsPerYear, current)
   // Pas d'année 0 : une fois passé le début de notre ère, on compte à partir de 1.
   return year >= 0 && first.startYear < 0 ? year + 1 : year
 }

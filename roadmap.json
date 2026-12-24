@@ -294,6 +294,10 @@
           "status": "done"
         },
         {
+          "title": "Chronique du peuple et passage d'ère mis en scène",
+          "status": "done"
+        },
+        {
           "title": "Pause automatique, camps en attente signalés, Tab d’un camp à l’autre",
           "status": "done"
         },
@@ -364,6 +368,10 @@
         {
           "title": "Peuples voisins à caractères",
           "status": "done"
+        },
+        {
+          "title": "Date retenue quand la tribu traîne ; savoirs secrets révélés à leur ère, après une longue pratique",
+          "status": "done"
         }
       ]
     },
@@ -398,6 +406,14 @@
     {
       "date": "2026-12-24",
       "text": "Confort : ⏭ ou la touche N font filer le temps jusqu’à la prochaine nouvelle (ou l’arrivée d’une bande envoyée), dix ans au plus"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Chronique : le jeu raconte l'histoire du peuple, ère par ère ; l'entrée dans une ère a sa planche (gravure, ce qu'on retiendra, ce qui s'ouvre)"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "La date ne file plus dans le futur quand la tribu traîne, les savoirs secrets se révèlent un à un (ère, prérequis, longue pratique), et la sonde du plaisir joue aussi un joueur lent et un passif"
     },
     {
       "date": "2026-12-24",
