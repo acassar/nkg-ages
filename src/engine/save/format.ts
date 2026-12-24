@@ -30,12 +30,16 @@ export interface SaveData {
   eventRng?: number
   /** Événement à choix en attente (absent d'avant eux). */
   dilemma?: Dilemma | null
-  /** Depuis la version 6. */
+  /** Depuis la version 7. */
   asked?: GameState['asked']
   /** Peuples voisins et leur aléa : absents d'avant les peuples (la tribu y était seule). */
   peoples?: People[]
   /** Succès gagnés (absents des sauvegardes d'avant les succès). */
   achievements?: Record<string, number>
+  /** Objectifs d'ère, bilan ouvert et hivers : absents d'avant la version 6. */
+  milestones?: Record<string, number>
+  report?: GameState['report']
+  winter?: GameState['winter']
   peopleRng?: number
   /** Empreinte du monde : si la génération a changé depuis, la sauvegarde n'a plus de sens. */
   world?: number

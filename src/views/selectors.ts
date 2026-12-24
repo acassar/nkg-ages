@@ -59,6 +59,14 @@ import {
   seasonalYield,
   SEASON_RULES,
   FIRST_ERA,
+  goalEra,
+  openChallenges,
+  challengeHave,
+  climatePhaseOf,
+  climateFactor,
+  CLIMATE_PHASES,
+  propertyOf,
+  type Property,
   PLAYER,
   ANIMAL_RULES,
   cannotStart,
@@ -309,12 +317,31 @@ export function buildGameView(state: GameState, full = false): GameView {
     hint: hintOf(state),
     dilemma: dilemmaView(state),
     alerts: alertsOf(state),
-    goal: goalSteps(FIRST_ERA.goal, tallyOf(state)).map((s) => ({
-      label: GOAL_LABELS[s.kind],
-      have: s.have,
-      need: s.need,
-      done: s.have >= s.need,
-    })),
+    ...goalViews(state),
+    challenges: openChallenges(state)
+      .slice(0, 3)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        description: c.description,
+        have: Math.min(challengeHave(state, c.fact), c.atLeast),
+        need: c.atLeast,
+        reward: c.materials
+          ? `${c.materials.amount} ${RESOURCE_RULES[c.materials.kind].name.toLowerCase()}`
+          : `réserves +${Math.round((c.food ?? 0) * 100)} %`,
+      })),
+    report: state.report
+      ? {
+          era: eraWith(
+            ERAS.find((e) => e.id === state.report!.era)!,
+            'de',
+          ),
+          dateLabel: historyView(state, state.report.tick).dateLabel,
+          population: state.report.population,
+          inventions: state.report.inventions,
+          score: state.report.score,
+        }
+      : null,
     peoples: state.peoples
       .filter((p) => p.met && p.tribe.population > 0)
       .map((p) => ({
@@ -349,21 +376,68 @@ export function buildGameView(state: GameState, full = false): GameView {
   }
 }
 
+/** L'objectif en vue : celui de la première ère qui ne l'a pas encore atteint. */
+function goalViews(state: GameState): Pick<GameView, 'goal' | 'goalEra'> {
+  const era = goalEra(state)
+  if (!era) return { goal: [], goalEra: null }
+  return {
+    goalEra: eraWith(era, 'de'),
+    goal: goalSteps(era.goal, tallyOf(state)).map((s) => ({
+      label: GOAL_LABELS[s.kind],
+      have: s.have,
+      need: s.need,
+      done: s.have >= s.need,
+    })),
+  }
+}
+
+const PERKS: Record<Property['effect'], string> = {
+  hunt: 'chasse',
+  safety: 'danger de la chasse',
+  gather: 'cueillette',
+  storage: 'conservation',
+  growth: 'natalité',
+  shield: 'pertes de famine',
+  speed: 'vitesse des bandes',
+  silex: 'silex',
+  fishing: 'pêche',
+  research: 'recherche',
+  crops: 'récolte',
+}
+
+/** « Lance perçante : chasse +25 % » ; le danger et les pertes, eux, baissent. */
+function propertyText(property: Property | null): string | null {
+  if (!property) return null
+  const { name, effect, value } = property
+  const down = effect === 'safety' || effect === 'shield'
+  const amount =
+    effect === 'storage' ? `+${value} mois` : `${down ? '−' : '+'}${Math.round(value * 100)} %`
+  return `${name} : ${PERKS[effect]} ${amount}`
+}
+
 /** Saison en cours et son effet sur la cueillette, selon le climat des campements. */
 function seasonView(state: GameState, month: number): SeasonView {
   const kind = seasonOf(month)
   const year = tribeYear(state)
+  const phase = climatePhaseOf(state)
   return {
+    climate: phase && phase !== 'repit' ? CLIMATE_PHASES[phase] : null,
     kind,
     name: SEASON_RULES[kind].name,
-    gather: Math.round(seasonalYield(month, climateOf(state)) * year * 100),
+    gather: Math.round(seasonalYield(month, climateOf(state)) * year * climateFactor(state) * 100),
     year: Math.round(year * 100),
     yearLabel:
       Math.abs(year - 1) < YEAR_RULES.noticeAt ? null : year > 1 ? 'bonne année' : 'année maigre',
   }
 }
 
-const GOAL_LABELS = { population: 'Habitants', camps: 'Campements', inventions: 'Inventions' }
+const GOAL_LABELS = {
+  population: 'Habitants',
+  camps: 'Campements',
+  inventions: 'Inventions',
+  villages: 'Villages',
+  cities: 'Cités',
+}
 
 /** Date historique, ère de la tribu et son écart à l'histoire, au tick donné. */
 function historyView(
@@ -425,10 +499,13 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'raidEscaped':
     case 'year':
     case 'winter':
+    case 'climate':
       return 'monde'
     case 'relocated':
     case 'herdTamed':
     case 'achievement':
+    case 'eraGoal':
+    case 'challenge':
     case 'victory':
     case 'meatLost':
       return 'tribu'
@@ -477,7 +554,7 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'relocated':
       return `${event.camp?.name ?? (event.city ? 'La cité' : 'Le village')} s’est ${event.city ? 'réinstallée' : 'réinstallé'} sur son nouveau site : ses terres vont repousser.`
     case 'victory':
-      return `Victoire : la tribu a atteint l'objectif du ${FIRST_ERA.name.toLowerCase()}.`
+      return `Victoire : la tribu a atteint l'objectif ${eraWith(FIRST_ERA, 'de')}.`
     case 'defeat':
       return 'Défaite : la tribu a disparu.'
     case 'famine':
@@ -500,7 +577,8 @@ function noticeOf(state: GameState, event: GameEvent): string {
       const rules = INVENTION_RULES[event.invention]
       const stat = statAt(rules.range, event.rank)
       const kept = event.kept ? ` (le rang ${event.kept} obtenu avant est gardé)` : ''
-      return `Invention : ${rules.name} de rang ${event.rank}, ${rules.stat.toLowerCase()} ${formatStat(stat, rules.unit)}${kept}.`
+      const property = propertyText(propertyOf(state.world.seed, event.invention, event.rank))
+      return `Invention : ${rules.name} de rang ${event.rank}, ${rules.stat.toLowerCase()} ${formatStat(stat, rules.unit)}${kept}.${property ? ` ${property}.` : ''}`
     }
     case 'rare':
       return rareNotice(event)
@@ -539,6 +617,17 @@ function noticeOf(state: GameState, event: GameEvent): string {
       return `Le ${event.name} a disparu : ses terres sont désertes.`
     case 'achievement':
       return `Succès : ${event.name}.`
+    case 'challenge':
+      return `Défi relevé : ${event.name}.`
+    case 'eraGoal':
+      return `Bilan : la tribu atteint l’objectif ${eraWith(
+        ERAS.find((e) => e.id === event.era)!,
+        'de',
+      )}.`
+    case 'climate':
+      return event.phase === 'froid'
+        ? 'Le grand froid revient : la cueillette baisse et les hivers s’allongent, pour des siècles.'
+        : 'Le grand réchauffement : les terres reverdissent, les mammouths remontent vers le froid et d’autres troupeaux arrivent.'
     case 'meatLost':
       return `Chasse : la réserve est pleine, ${event.amount} rations de viande sont perdues.`
     case 'hunterKilled':
@@ -704,6 +793,7 @@ function whyView(state: GameState, camp: Camp): WhyView | null {
       percent: percent(factors.season),
     },
     { id: 'annee', label: 'Année', percent: percent(factors.year) },
+    { id: 'climat', label: 'Climat', percent: percent(factors.climate) },
     { id: 'terres', label: 'Usure des terres autour', percent: percent(factors.land) },
     { id: 'nombre', label: 'Bande trop nombreuse', percent: percent(factors.crowd) },
     { id: 'outils', label: 'Paniers et outils', percent: percent(factors.tools) },
@@ -984,6 +1074,7 @@ function inventionViews(state: GameState): InventionView[] {
         ? 'Votre tribu ne sait pas encore ce qu’elle pourrait inventer ici.'
         : rules.description,
       rank: inv.ranks[kind] ?? null,
+      property: propertyText(propertyOf(state.world.seed, kind, inv.ranks[kind])),
       stat: stat ? `${rules.stat} ${formatStat(stat, rules.unit)}` : null,
       progress: current ? Math.min(1, current.progress / current.work) : null,
       monthsLeft: current

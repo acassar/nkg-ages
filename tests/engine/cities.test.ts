@@ -11,6 +11,7 @@ import {
   inventionBoost,
   step,
   type GameState,
+  perk,
 } from '@/engine/game'
 import { createRng } from '@/engine/core/random'
 import { tickInventions } from '@/engine/inventions/inventions'
@@ -140,6 +141,9 @@ describe('routes', () => {
       return Math.hypot(band.x - from.x, band.y - from.y)
     }
     expect(walked(true, true)).toBeGreaterThan(walked(false, true))
-    expect(walked(true, false)).toBeCloseTo(walked(false, false))
+    // Hors de ses terres, seule une propriété des routes (rang S) peut presser la marche.
+    const relay = createGame(options)
+    relay.inventions.ranks.routes = 'S'
+    expect(walked(true, false)).toBeCloseTo(walked(false, false) * (1 + perk(relay, 'speed')))
   })
 })

@@ -469,6 +469,7 @@ onBeforeUnmount(() => {
               >
             </h3>
             <p v-if="chosen.stat" class="stat">{{ chosen.stat }}</p>
+            <p v-if="chosen.property" class="stat" data-testid="property">{{ chosen.property }}</p>
             <p class="desc">{{ chosen.description }}</p>
           </div>
           <dl class="card-facts">

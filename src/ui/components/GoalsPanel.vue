@@ -14,7 +14,9 @@ const list = computed(() =>
 <template>
   <aside v-if="game.view" class="goals parchment" data-testid="goals">
     <div class="head">
-      <span class="title">Objectif de l'ère</span>
+      <span class="title">{{
+        game.view.goalEra ? `Objectif ${game.view.goalEra}` : 'Objectifs atteints'
+      }}</span>
       <span class="score" title="Score de la partie"
         >Score <b data-testid="score">{{ game.view.score }}</b></span
       >
@@ -23,6 +25,16 @@ const list = computed(() =>
       <li v-for="g in game.view.goal" :key="g.label" :class="{ done: g.done }">
         <span>{{ g.label }}</span>
         <span class="count">{{ Math.min(g.have, g.need) }} / {{ g.need }}</span>
+      </li>
+    </ul>
+    <ul v-if="game.view.challenges.length" class="challenges" data-testid="challenges">
+      <li
+        v-for="c in game.view.challenges"
+        :key="c.id"
+        :title="`${c.description} Récompense : ${c.reward}.`"
+      >
+        <span>{{ c.name }}</span>
+        <span class="count">{{ c.have }} / {{ c.need }}</span>
       </li>
     </ul>
     <div class="achievements" :title="list">
@@ -74,6 +86,12 @@ li {
 .achievements b {
   font-weight: normal;
   color: var(--ink);
+}
+.challenges {
+  border-top: 1px dotted var(--ink-soft);
+  padding-top: 3px;
+  color: var(--ink-soft);
+  cursor: help;
 }
 li.done {
   color: var(--ink-soft);

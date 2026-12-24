@@ -195,7 +195,7 @@ describe('sauvegarde', () => {
     const old = loadGame(data)
     expect('units' in old).toBe(false)
     expect(old.tribe.population).toBe(g.tribe.population)
-    // Les questions déjà posées ne sont pas connues d'avant la version 6.
+    // Les questions déjà posées ne sont pas connues d'avant la version 7.
     expect(saveGame(old)).toEqual({ ...saveGame(loadGame(saveGame(g))), asked: {} })
   })
 
