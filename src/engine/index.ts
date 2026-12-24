@@ -167,3 +167,4 @@ export { currentEra, historicalYear, historicalEra, historyGap } from './history
 export type { EraTicks } from './history/history'
 export * from './hunting/mammoth'
 export { MAMMOTH_HUNT } from './content/fauna'
+export { sameLand } from './units/path'

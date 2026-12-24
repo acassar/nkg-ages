@@ -20,6 +20,7 @@ import {
   bandsOf,
   cannotGift,
   cannotStart,
+  sameLand,
   cannotChoose,
   storedFood,
   type ChoiceId,
@@ -48,11 +49,14 @@ export interface Bot {
 export type Send = typeof applyCommand
 
 export function createBot(_seed: string, send: Send = applyCommand): Bot {
+  // Destinations refusées (terre hors d'atteinte) : les redemander chaque mois coûte une
+  // recherche de chemin entière pour rien.
+  const unreachable = new Set<string>()
   return {
     play(state) {
       decide(state, send)
       invent(state, send)
-      grow(state, send)
+      grow(state, send, unreachable)
       mammoth(state, send)
       bands(state, send)
       diplomacy(state, send)
@@ -114,7 +118,7 @@ function invent(state: GameState, send: Send): void {
  * Villages et cités dès qu'on le peut ; un village assez grand lève des colons, que l'on
  * mène vers la terre connue la plus fertile hors de portée des autres villages.
  */
-function grow(state: GameState, send: Send): void {
+function grow(state: GameState, send: Send, unreachable: Set<string>): void {
   if (cannotBuildCity(state) === null) send(state, { type: 'buildCity' })
   // Une bande ne se fixe qu'avec de quoi tenir trois mois après avoir bâti : sinon le
   // village naissant a faim jusqu'à sa première moisson.
@@ -130,18 +134,24 @@ function grow(state: GameState, send: Send): void {
     if (
       !waiting &&
       cannotRaiseColonists(state, village) === null &&
-      colonySite(state, village.x, village.y)
+      colonySite(state, village.x, village.y, unreachable)
     )
       send(state, { type: 'raiseColonists', campId: village.id })
   for (const band of bandsOf(state)) {
     if (band.target || !/Trop près/.test(cannotBuildVillage(state, band.id) ?? '')) continue
-    const site = colonySite(state, band.x, band.y)
-    if (site) send(state, { type: 'moveCamp', campId: band.id, ...site })
+    const site = colonySite(state, band.x, band.y, unreachable)
+    if (site && !send(state, { type: 'moveCamp', campId: band.id, ...site }).ok)
+      unreachable.add(`${site.x},${site.y}`)
   }
 }
 
 /** Terre connue la plus fertile, à quelques jours de marche, assez loin de tout village. */
-function colonySite(state: GameState, x: number, y: number): { x: number; y: number } | null {
+function colonySite(
+  state: GameState,
+  x: number,
+  y: number,
+  unreachable: ReadonlySet<string>,
+): { x: number; y: number } | null {
   const { world } = state
   const fixed = state.camps.filter((c) => c.owner !== PLAYER || c.village)
   let best: { x: number; y: number } | null = null
@@ -153,6 +163,7 @@ function colonySite(state: GameState, x: number, y: number): { x: number; y: num
       const px = Math.floor(x + Math.cos(a) * r) + 0.5
       const py = Math.floor(y + Math.sin(a) * r) + 0.5
       if (px < 0 || py < 0 || px >= world.width || py >= world.height) continue
+      if (unreachable.has(`${px},${py}`) || !sameLand(world, { x, y }, { x: px, y: py })) continue
       const i = Math.floor(py) * world.width + Math.floor(px)
       if (state.fog.cells[i] === Visibility.Unknown) continue
       const fertility = FERTILITY[world.biome[i] as BiomeId] ?? 0

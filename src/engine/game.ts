@@ -780,6 +780,8 @@ function migrationSite(
       if (self === PLAYER && !knownCell(state, x, y)) continue
       if (!knownPassable(state.world, knowledge, x, y)) continue
       if (crowdedBy(others, x, y)) continue
+      // Des terres en face, au-delà de l'eau : y chercher un chemin parcourrait tout le pays.
+      if (!sameLand(state.world, from, { x, y })) continue
       // Une bande d'un peuple voisin ne vient pas camper sous le nez des autres : elle
       // aigrirait la relation (tensions entre camps trop proches) sans l'avoir voulu.
       if (self !== PLAYER && nearStrangers(state, self, x, y)) continue
@@ -1580,8 +1582,8 @@ function harvest(state: GameState): void {
   // campement le plus proche.
   const cells = playerCells(state.territory)
   const cellsOf: number[][] = camps.map(() => [])
-  for (const i of cells)
-    cellsOf[nearestCamp(camps, (i % width) + 0.5, Math.floor(i / width) + 0.5)]!.push(i)
+  const nearest = nearestCampByCell(camps, width)
+  for (const i of cells) cellsOf[nearest(i)]!.push(i)
   const fields = fieldsOf(state, month)
   const basket = inventionStat(state.inventions, 'panier')
   const inv = state.inventions
@@ -1744,16 +1746,60 @@ export function refreshFertility(state: GameState): void {
 
 /** Indice, dans `camps`, du campement le plus proche de ce point. */
 function nearestCamp(camps: readonly Camp[], x: number, y: number): number {
+  // Appelée pour chaque terre chaque mois : une simple boucle, sans fermeture.
   let best = 0
   let bestDistance = Infinity
-  camps.forEach((c, k) => {
-    const d = (c.x - x) ** 2 + (c.y - y) ** 2
+  for (let k = 0; k < camps.length; k++) {
+    const c = camps[k]!
+    const dx = c.x - x
+    const dy = c.y - y
+    const d = dx * dx + dy * dy
     if (d < bestDistance) {
       best = k
       bestDistance = d
     }
-  })
+  }
   return best
+}
+
+/**
+ * Comme `nearestCamp`, pour des milliers de cellules : par bloc, on ne compare que les camps
+ * qui peuvent être les plus proches d'une de ses cellules (inégalité triangulaire).
+ */
+function nearestCampByCell(camps: readonly Camp[], width: number): (cell: number) => number {
+  const size = 8
+  const reach = size * Math.SQRT2
+  const blocks = new Map<number, number[]>()
+  return (cell) => {
+    const x = cell % width
+    const y = (cell - x) / width
+    const bx = Math.floor(x / size)
+    const by = Math.floor(y / size)
+    const key = by * width + bx
+    let near = blocks.get(key)
+    if (!near) {
+      const cx = (bx + 0.5) * size
+      const cy = (by + 0.5) * size
+      const d = camps.map((c) => Math.hypot(c.x - cx, c.y - cy))
+      const limit = Math.min(...d) + reach
+      // Dans l'ordre des camps : à égale distance, le premier l'emporte, comme `nearestCamp`.
+      near = d.flatMap((v, k) => (v <= limit ? [k] : []))
+      blocks.set(key, near)
+    }
+    let best = 0
+    let bestDistance = Infinity
+    for (const k of near) {
+      const c = camps[k]!
+      const dx = c.x - (x + 0.5)
+      const dy = c.y - (y + 0.5)
+      const d = dx * dx + dy * dy
+      if (d < bestDistance) {
+        best = k
+        bestDistance = d
+      }
+    }
+    return best
+  }
 }
 
 /** Amplitude des saisons au campement : les terres froides ont des hivers plus durs. */
@@ -2716,7 +2762,9 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
   const members = camp.members ?? 0
   const stocked = larder.food >= campCapacity(state, camp)
   if (stocked && camp.village) return 0
-  if (!herdsSeenBy(state, camp).some(safePrey)) return 0
+  // Les troupeaux ne bougent pas pendant la chasse : on ne les cherche qu'une fois.
+  const seen = herdsSeenBy(state, camp)
+  if (!seen.some(safePrey)) return 0
   // Ce qu'il faut rapporter pour finir le mois réserve pleine, repas compris.
   const full = () => campCapacity(state, camp) + (camp.members ?? 0) * TRIBE_RULES.rationPerPerson
   const rate = TRIBE_RULES.gatherPerPerson * (bonus.efficiency ?? 1) * (1 + bonus.gather)
@@ -2730,7 +2778,7 @@ function hunt(state: GameState, camp: Camp, available: number, bonus: TribeBonus
   for (let i = planned; i > 0 && (camp.members ?? 0) > 0; i--) {
     const target = full()
     if (larder.food >= target) break
-    const prey = herdsSeenBy(state, camp).find(safePrey)
+    const prey = seen.find((herd) => herd.size > 0 && safePrey(herd))
     if (!prey) break
     const rules = ANIMAL_RULES[prey.kind]
     // Le propulseur éloigne le chasseur de la bête : le danger baisse.
