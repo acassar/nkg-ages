@@ -30,10 +30,7 @@ const hidden = ref(false)
 
 <style scoped>
 .hint {
-  position: absolute;
-  left: 12px;
-  bottom: 52px;
-  max-width: min(360px, calc(100% - 24px));
+  max-width: min(360px, 100%);
   display: flex;
   gap: 8px;
   align-items: flex-start;
@@ -57,10 +54,5 @@ const hidden = ref(false)
   line-height: 1;
   cursor: pointer;
   color: var(--ink-soft);
-}
-@media (max-width: 560px) {
-  .hint {
-    bottom: 64px;
-  }
 }
 </style>

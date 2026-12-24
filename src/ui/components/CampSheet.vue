@@ -62,9 +62,9 @@ const plain = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
   position: absolute;
   /* À gauche : la colonne de droite et la question en cours, au centre, restent libres. */
   left: 12px;
-  bottom: 96px;
+  bottom: var(--bas, 96px);
   width: 270px;
-  max-height: calc(100% - 340px);
+  max-height: calc(100% - var(--sous-barre, 84px) - var(--bas, 96px) - 130px);
   overflow-y: auto;
   padding: 8px 12px;
   border-radius: 4px;
