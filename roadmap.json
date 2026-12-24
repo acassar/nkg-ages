@@ -332,6 +332,10 @@
         {
           "title": "Un voisin à portée : fumées et camps abandonnés",
           "status": "done"
+        },
+        {
+          "title": "Lire la carte : fiche « Pourquoi ? », infobulles étendues, liste des campements",
+          "status": "done"
         }
       ]
     },
@@ -366,6 +370,10 @@
     {
       "date": "2026-12-24",
       "text": "Début moins creux (Feu vers l'an 1,5, première question à 12 s), maladies plafonnées en personnes, même question au plus tous les 10 ans, trois questions de villages, barre du haut qui ne déborde plus"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Lecture de la carte : une fiche « Pourquoi ? » détaille les vivres et les naissances d’un campement ; des infobulles sur les terres, les troupeaux, les camps et les pillards ; la liste des campements avec leur état, un clic y mène"
     },
     {
       "date": "2026-12-24",

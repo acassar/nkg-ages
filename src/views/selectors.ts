@@ -85,6 +85,11 @@ import {
   resourceKnown,
   campCapacity,
   huntersIn,
+  birthOutlook,
+  forageFactors,
+  safePrey,
+  HUNT_RULES,
+  TRIBE_RULES,
   larderOf,
   tribeLarder,
   INVENTION_KINDS,
@@ -105,6 +110,7 @@ import {
   choiceEffects,
   type ChoiceRules,
   type ChoiceEffects,
+  type BirthOutlook,
   startYear,
   Visibility,
   type GameEvent,
@@ -124,6 +130,8 @@ import { cuesOf } from './sounds'
 import {
   BIOME_IDS,
   type BandView,
+  type WhyView,
+  type HerdView,
   type CampView,
   type DilemmaView,
   type LarderView,
@@ -249,6 +257,7 @@ export function buildGameView(state: GameState, full = false): GameView {
         mammoth: mammothView(state, c),
         larder: larderView(state, c),
         idle: idleReason(state, c)?.text ?? null,
+        why: whyView(state, c),
       })),
     fog: patchOf(fogOf(state), state.world.width, full ? whole : state.fog.dirty),
     territory: territoryPatch(
@@ -286,6 +295,9 @@ export function buildGameView(state: GameState, full = false): GameView {
         y: h.y,
         size: h.size,
         tame: h.tamedBy !== undefined,
+        meat: ANIMAL_RULES[h.kind].meat,
+        danger: dangerOf(ANIMAL_RULES[h.kind].danger),
+        hunted: safePrey(h),
       })),
     score: currentScore(state),
     achievements: ACHIEVEMENTS.map((a) => ({
@@ -658,6 +670,63 @@ function larderView(state: GameState, camp: Camp): LarderView | null {
     gatherers: Math.max(0, (camp.members ?? 0) - huntersIn(camp)),
     resting: larder.food >= capacity,
   }
+}
+
+/** Le risque d'une chasse, en un mot. */
+function dangerOf(danger: number): HerdView['danger'] {
+  if (danger > HUNT_RULES.maxDanger) return 'grand'
+  return danger >= 0.01 ? 'réel' : 'faible'
+}
+
+const tenth = (n: number) => Math.round(n * 10) / 10
+
+/** La fiche « Pourquoi ? » d'un campement du joueur, ou null pour un voisin. */
+function whyView(state: GameState, camp: Camp): WhyView | null {
+  if (camp.owner !== PLAYER) return null
+  const larder = larderOf(camp)
+  const all: WhyView['flows'] = [
+    { id: 'cueillette', label: 'Cueillette et pêche', amount: tenth(larder.lastProduction) },
+    { id: 'viande', label: 'Chasse et troupeaux', amount: tenth(larder.lastMeat) },
+    { id: 'moisson', label: 'Moisson des champs', amount: tenth(larder.lastCrops) },
+    { id: 'repas', label: 'Repas', amount: tenth(0 - larder.lastConsumption) },
+    { id: 'pertes', label: 'Vivres gâtés', amount: tenth(0 - larder.lastSpoiled) },
+  ]
+  // La moisson ne concerne que les villages (ou ce qu'un convoi vient de rentrer).
+  const flows = all.filter((f) => f.id !== 'moisson' || camp.village || f.amount !== 0)
+  const balance = balanceOf(larder)
+  const factors = forageFactors(state, camp)
+  const percent = (f: number) => Math.round((f - 1) * 100)
+  const { month } = dateOfTick(state.clock.tick, startYear())
+  const list: WhyView['factors'] = [
+    {
+      id: 'saison',
+      label: `Saison (${SEASON_RULES[seasonOf(month)].name.toLowerCase()})`,
+      percent: percent(factors.season),
+    },
+    { id: 'annee', label: 'Année', percent: percent(factors.year) },
+    { id: 'terres', label: 'Usure des terres autour', percent: percent(factors.land) },
+    { id: 'nombre', label: 'Bande trop nombreuse', percent: percent(factors.crowd) },
+    { id: 'outils', label: 'Paniers et outils', percent: percent(factors.tools) },
+  ]
+  const outlook = birthOutlook(state, camp)
+  return {
+    flows,
+    balance,
+    reserveMonths: tenth(outlook.reserveMonths),
+    emptyIn: balance < 0 ? Math.floor(larder.food / -balance) : null,
+    factors: list.filter((f) => f.percent !== 0),
+    births: birthsText(outlook),
+  }
+}
+
+/** Les naissances en une phrase : quand, ou ce qui les empêche. */
+function birthsText({ blocked, nextIn }: BirthOutlook): string {
+  if (blocked === 'famine') return 'Aucune naissance : la famine frappe.'
+  if (blocked === 'reserve')
+    return `Aucune naissance : il faut au moins ${TRIBE_RULES.comfortMonths} mois de repas en réserve.`
+  if (blocked === 'fond') return 'Aucune naissance : la réserve a fondu le mois dernier.'
+  if (nextIn === null) return 'Aucune naissance en vue.'
+  return `Prochaine naissance dans environ ${nextIn} mois ; une réserve pleine les rapproche.`
 }
 
 /** La grande chasse que ce campement peut tenter : ses chances et ses risques. */
