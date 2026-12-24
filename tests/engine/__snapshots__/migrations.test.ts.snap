@@ -140,6 +140,6 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".wonders[].y",
     ".world",
   ],
-  "version": 15,
+  "version": 16,
 }
 `;

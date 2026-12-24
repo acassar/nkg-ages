@@ -102,7 +102,14 @@ export {
 } from './hunting'
 export { practiceMeasures, inventionDice } from './research'
 export { smokeOf } from './sight'
-export { missionsOpen, missionOf, missionHint, missionMonths, cannotSendMission } from './missions'
+export {
+  missionsOpen,
+  missionOf,
+  missionHint,
+  missionMonths,
+  cannotSendMission,
+  NO_ROUTE,
+} from './missions'
 export {
   cannotGift,
   cannotTrade,

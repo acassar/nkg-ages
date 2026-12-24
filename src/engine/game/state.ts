@@ -110,6 +110,8 @@ export interface People {
   truceUntil?: number
   /** Tick de leur dernière exigence de tribut. */
   lastDemand?: number
+  /** Mois du dernier présent porté en mission : on n'en enchaîne pas. */
+  lastPresent?: number
 }
 
 /** Une demande d'un peuple voisin, en attente de réponse. */

@@ -38,6 +38,7 @@ import {
   cannotBuy,
   cannotTrade,
   cannotSendMission,
+  NO_ROUTE,
   MISSION_RULES,
   requestCost,
   missionsOpen,
@@ -510,9 +511,10 @@ function missions(state: GameState, send: Send, rules: Temper, unreachable: Set<
   const attempt = (camp: Camp, mission: MissionKind, at: { x: number; y: number }) => {
     const key = `${mission}:${camp.id}:${Math.floor(at.x)},${Math.floor(at.y)}`
     if (unreachable.has(key)) return false
-    const sent = send(state, { type: 'sendMission', campId: camp.id, mission, ...at }).ok
-    if (!sent) unreachable.add(key)
-    return sent
+    const result = send(state, { type: 'sendMission', campId: camp.id, mission, ...at })
+    // Faute de vivres, on réessaiera ; faute de chemin, non.
+    if (!result.ok && result.reason === NO_ROUTE) unreachable.add(key)
+    return result.ok
   }
   const scarce = (Object.keys(MATERIAL_CAP) as (keyof typeof MATERIAL_CAP)[]).filter(
     (kind) => (state.tribe.materials[kind] ?? 0) < BOT_RULES.fetchBelow,

@@ -28,7 +28,7 @@ export const MISSIONS: Readonly<Record<MissionKind, MissionText>> = {
   },
   present: {
     name: 'Porter un présent',
-    goal: 'Porter des vivres au camp d’un peuple rencontré : il s’en souvient mieux.',
+    goal: 'Porter des vivres au camp d’un peuple rencontré : il s’en souvient mieux (une fois par an et par peuple).',
   },
 }
 
@@ -63,4 +63,6 @@ export const MISSION_RULES = {
   aimRadius: 6,
   /** Ce que vaut un présent porté en personne, face à un présent ordinaire. */
   presentRelation: 1.5,
+  /** Mois avant qu'un même peuple accueille de nouveau un présent porté en personne. */
+  presentEvery: 12,
 } as const

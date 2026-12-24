@@ -182,6 +182,7 @@ export {
   missionHint,
   missionMonths,
   cannotSendMission,
+  NO_ROUTE,
   atCamp,
 } from './game'
 export type {
