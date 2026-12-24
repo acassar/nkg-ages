@@ -33,6 +33,25 @@ export const RELATION_RULES = {
   dealMonths: 1,
 } as const
 
+/**
+ * Alliance et inimitié : ce que la relation change sur la carte. L'alliance se noue à `from`
+ * et tient tant que la relation reste au moins à `keep` (un cadeau n'est pas à refaire chaque
+ * mois). Un allié montre ses terres et vient défendre ; un ennemi qui pille emporte aussi les
+ * matériaux.
+ */
+export const ALLY_RULES = {
+  from: 60,
+  keep: 20,
+  /** Portée de ce qu'on voit autour de leurs campements, en cellules. */
+  sight: 10,
+  /** Part de leur population qui accourt, en guerriers, à un campement assailli… */
+  support: 0.1,
+  /** … s'ils ont un campement à cette distance, au plus. */
+  supportRange: 80,
+  /** Matériaux qu'emporte, par pillard, un peuple hostile dont l'assaut réussit. */
+  lootPerRaider: { silex: 1, cuivre: 0.25, etain: 0.25 },
+} as const
+
 /** Humeurs, de la pire à la meilleure : la première dont le seuil est atteint s'applique. */
 export const MOODS: readonly { from: number; name: string }[] = [
   { from: 60, name: 'Allié' },

@@ -337,6 +337,7 @@ export type JournalKind =
   | 'relocated'
   | 'dilemma'
   | 'chosen'
+  | 'alliance'
   | 'request'
   | 'requestAnswered'
   | 'mammothHunt'
@@ -379,6 +380,8 @@ export interface PeopleView {
   /** Relation de -100 à 100, et l'humeur qui va avec (« Amical »). */
   relation: number
   mood: string
+  /** Ce que vaut l'alliance, si elle est nouée. */
+  ally: string | null
   giftCost: string
   giftBlocked: string | null
   /** Ce qu'on donne et ce qu'on reçoit (« 10 silex → 25 rations »). */
