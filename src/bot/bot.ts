@@ -26,6 +26,9 @@ import {
   cannotPayRaid,
   cannotFightEpidemic,
   careCost,
+  cannotSetPosture,
+  spreadOf,
+  type PostureId,
   TRIBUTE_KINDS,
   campDefense,
   repelOdds,
@@ -67,6 +70,8 @@ export const BOT_RULES = {
   /** Il achète un métal dont la réserve est sous ce niveau, avec tant de mois de repas. */
   buyBelow: 50,
   buyMonths: 6,
+  /** Villages de plus que ce qu'il administre, avant de ne plus lever de colons. */
+  spreadSlack: 4,
   /** Il échange son silex quand la réserve en déborde (part du plafond) ou que la faim vient. */
   tradeSurplus: 0.5,
   tradeMonths: 3,
@@ -111,6 +116,7 @@ export function createBot(
     play(state) {
       decide(state, send)
       orient(state, send)
+      posture(state, send)
       invent(state, send)
       grow(state, send, unreachable)
       mammoth(state, send)
@@ -145,6 +151,15 @@ function orient(state: GameState, send: Send): void {
   const threatened = state.raids.length > 0 || state.peoples.some((p) => p.relation < 0)
   const way = (threatened && ways.find((w) => w.effects.defense)) || ways[0]
   if (way) send(state, { type: 'orient', orientation: way.id })
+}
+
+/** La posture : se défendre si des pillards marchent, sinon apprendre tant qu'il reste à savoir. */
+function posture(state: GameState, send: Send): void {
+  const unknown = INVENTION_KINDS.some((k) => !state.inventions.ranks[k])
+  const fed = storedFood(state) >= state.tribe.population * BOT_RULES.exploreMonths
+  const wanted: PostureId =
+    state.raids.length > 0 ? 'defendre' : unknown && fed ? 'apprendre' : 'prosperer'
+  if (cannotSetPosture(state, wanted) === null) send(state, { type: 'setPosture', posture: wanted })
 }
 
 /**
@@ -238,10 +253,14 @@ function grow(state: GameState, send: Send, unreachable: Set<string>): void {
   if (!state.inventions.ranks.agriculture) return
   // Pas de nouveaux colons tant que d'autres cherchent encore où s'installer.
   const waiting = bandsOf(state).length > 0
+  // Ni au-delà de ce que le peuple administre : l'étalement freinerait tout le monde.
+  const spread = spreadOf(state)
+  const full = spread.settlements >= spread.capacity + BOT_RULES.spreadSlack
   const villages = state.camps.filter((c) => c.owner === PLAYER && c.village)
   for (const village of villages)
     if (
       !waiting &&
+      !full &&
       cannotRaiseColonists(state, village) === null &&
       colonySite(state, village.x, village.y, unreachable)
     )

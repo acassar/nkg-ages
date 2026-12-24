@@ -65,6 +65,7 @@ export function createGame(options: NewGameOptions, wanted?: (world: World) => b
     tribe: { population: TRIBE_RULES.startPopulation, materials: {} },
     usage: createUsage(),
     orientations: {},
+    posture: { id: 'equilibre', since: null },
     deposits: placeDeposits(world, createRng(`ressources:${world.seed}`)),
     wonders: placeWonders(world, site, createRng(`merveilles:${world.seed}`)),
     achievements: {},

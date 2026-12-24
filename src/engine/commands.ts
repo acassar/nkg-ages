@@ -7,6 +7,7 @@ import type { BuyableKind } from './content/relations'
 import type { WorkKind } from './content/works'
 import type { MaterialUse } from './content/usages'
 import type { OrientationId } from './content/orientations'
+import type { PostureId } from './content/postures'
 
 /**
  * Commandes : la seule façon d'agir sur une partie.
@@ -77,6 +78,8 @@ export type Command =
   | { type: 'buildWork'; campId: number; work: WorkKind }
   /** Choisit la voie du peuple pour l'ère où il est (une fois). */
   | { type: 'orient'; orientation: OrientationId }
+  /** Donne sa posture à tout le peuple (prospérer, apprendre, se défendre). */
+  | { type: 'setPosture'; posture: PostureId }
   /** Dit à quoi passent les matériaux : gardés, ou usés en outils ou en armes. */
   | { type: 'setMaterialUse'; use: MaterialUse }
   /** Une grande fête : des matériaux et des vivres contre des nouveaux venus et l'amitié. */

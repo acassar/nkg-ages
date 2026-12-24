@@ -65,6 +65,14 @@ export {
   climateOf,
 } from './climate'
 export { pendingOrientation, orientationsOf, cannotOrient } from './orientations'
+export {
+  postureBonus,
+  postureOpen,
+  postureWait,
+  spreadOf,
+  cannotSetPosture,
+  type Spread,
+} from './posture'
 export { campComfort, campCrowding, epidemicFactor } from './comfort'
 export { cannotSplit, bandAbundance, riverCrossCost } from './movement'
 export {

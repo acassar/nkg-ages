@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   centerOn,
+  clusterCamps,
   minZoom,
   pan,
   screenToWorld,
@@ -32,6 +33,8 @@ let lastFrame = 0
 const held = new Set<string>()
 const cleanups: (() => void)[] = []
 const PAN_SPEED = 600 // pixels par seconde
+/** Grossissement d'un clic sur un groupe de villages. */
+const CLUSTER_ZOOM = 1.8
 
 const worldSize = () => game.world ?? { width: 1, height: 1 }
 
@@ -219,18 +222,27 @@ function onPointerUp(event: PointerEvent) {
   drag = null
   if (wasDrag || !game.view) return
   const p = local(event)
-  // Un clic dans le vide relâche le campement choisi.
-  game.selectCamp(campAt(p)?.id ?? null)
+  // Un clic sur des villages réunis approche la carte jusqu'à les séparer.
+  const hit = campAt(p)
+  if (hit && hit.count > 1) {
+    camera = zoomAt(camera, worldSize(), p.x, p.y, CLUSTER_ZOOM)
+    hideHover()
+  } else
+    // Un clic dans le vide relâche le campement choisi.
+    game.selectCamp(hit?.camp.id ?? null)
   updateCursor(p)
   dirty = true
 }
 
 /** Campement du joueur sous le pointeur, s'il y en a un. */
 function campAt(p: { x: number; y: number }) {
-  return game.view?.camps.find((c) => {
-    if (!c.mine) return false
-    const s = worldToScreen(camera, c.x, c.y)
-    return Math.hypot(s.x - p.x, s.y - p.y) < (c.city ? 16 : 12)
+  if (!game.view) return undefined
+  // Les mêmes regroupements que le dessin : on ne choisit que ce qu'on voit.
+  const shown = game.relocating ? { ...camera, zoom: Infinity } : camera
+  return clusterCamps(game.view.camps, shown, game.selectedCamp).find(({ camp }) => {
+    if (!camp.mine) return false
+    const s = worldToScreen(camera, camp.x, camp.y)
+    return Math.hypot(s.x - p.x, s.y - p.y) < (camp.city ? 16 : 12)
   })
 }
 

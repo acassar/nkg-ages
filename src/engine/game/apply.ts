@@ -5,6 +5,7 @@ import { huntMammothCommand } from './hunting'
 import { moveCamp, setRoaming, splitBand } from './march'
 import { closeReport } from './milestones'
 import { orient } from './orientations'
+import { setPosture } from './posture'
 import { fightEpidemic } from './epidemics'
 import { payRaid } from './raids'
 import { buy, feast, gift, setMaterialUse, trade } from './relations'
@@ -32,6 +33,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return choose(state, command.choice)
     case 'orient':
       return orient(state, command)
+    case 'setPosture':
+      return setPosture(state, command)
     case 'setMaterialUse':
       return setMaterialUse(state, command)
     case 'feast':

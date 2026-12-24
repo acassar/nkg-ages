@@ -375,6 +375,9 @@ export const useGameStore = defineStore('game', () => {
   const setMaterialUse = (use: 'garder' | 'outils' | 'armes') =>
     send({ type: 'setMaterialUse', use })
   const feast = () => send({ type: 'feast' })
+  const setPosture = (
+    posture: NonNullable<GameView['tribe']['posture']>['options'][number]['id'],
+  ) => send({ type: 'setPosture', posture })
   const trade = (people: number) => send({ type: 'trade', people })
   const buy = (people: number, kind: 'cuivre' | 'etain') => send({ type: 'buy', people, kind })
 
@@ -485,6 +488,7 @@ export const useGameStore = defineStore('game', () => {
     setMaterialUse,
     orient,
     feast,
+    setPosture,
     choose,
     closeReport,
     gift,

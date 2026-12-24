@@ -14,6 +14,7 @@ import { WORK_EFFECTS } from '../content/works'
 import { toolsBonus } from '../usages/usages'
 import { heldBy, type Deposit } from '../resources/deposits'
 import { cityCount, workCount } from './camps'
+import { postureBonus, spreadOf } from './posture'
 import type { Camp, GameState } from './state'
 
 /** Somme d'un effet sur les voies choisies. */
@@ -35,7 +36,8 @@ export function growthBonus(state: GameState): number {
     inventionMean(state.inventions, 'feu') / 100 +
     wonderEffect(state, 'growth') +
     perk(state, 'growth') +
-    orientationBonus(state, 'growth')
+    orientationBonus(state, 'growth') +
+    postureBonus(state, 'growth')
   )
 }
 
@@ -94,9 +96,12 @@ function wonderEffect(state: GameState, effect: 'work' | 'growth' | 'storageMont
   return sum
 }
 
-/** Travail d'invention en plus (0,2 = +20 %) : écriture et scribes des cités. */
+/**
+ * Travail d'invention en plus (0,2 = +20 %) : écriture et scribes des cités. L'étalement en
+ * retire une part ; la posture peut le rendre négatif.
+ */
 export function inventionBoost(state: GameState): number {
-  return (
+  const boost =
     (inventionMean(state.inventions, 'ecriture') + inventionMean(state.inventions, 'alphabet')) /
       100 +
     cityCount(state) * CITY_RULES.workBonus +
@@ -104,8 +109,9 @@ export function inventionBoost(state: GameState): number {
     wonderEffect(state, 'work') +
     perk(state, 'research') +
     orientationBonus(state, 'research') +
-    toolsBonus(state.usage)
-  )
+    toolsBonus(state.usage) +
+    postureBonus(state, 'research')
+  return (1 + boost) * spreadOf(state).research - 1
 }
 
 /** Le gisement est-il exploité par le joueur ? */

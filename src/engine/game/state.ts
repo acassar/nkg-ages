@@ -17,6 +17,7 @@ import type { TributeKind } from '../content/raids'
 import type { EpidemicsState } from '../epidemics/epidemics'
 import type { ClimatePhase } from '../content/climateActs'
 import type { OrientationId } from '../content/orientations'
+import type { PostureId } from '../content/postures'
 import type { World } from '../world/world'
 import type { StartSite } from '../world/starts'
 import type { ClockState } from '../core/clock'
@@ -270,6 +271,8 @@ export type GameEvent =
   | { type: 'oriented'; orientation: OrientationId }
   /** Une bande passe un fleuve pour la première fois. */
   | { type: 'riverCrossed'; campId: number; camp?: CampRef }
+  /** Le peuple prend une posture. */
+  | { type: 'postured'; posture: PostureId }
   /** La grande fête a attiré des gens. */
   | { type: 'feast'; newcomers: number }
 
@@ -342,6 +345,8 @@ export interface GameState {
   usage: UsageState
   /** La voie choisie à l'entrée de chaque ère. */
   orientations: Partial<Record<EraId, OrientationId>>
+  /** Posture du peuple, et le mois où il l'a prise (null : jamais choisie). */
+  posture: { id: PostureId; since: number | null }
   /** Gisements de ressources, tous connus du moteur ; la vue ne montre que les découverts. */
   deposits: Deposit[]
   /** Merveilles du monde (souvent aucune ou une ou deux) : fixées à la création. */

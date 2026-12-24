@@ -47,6 +47,7 @@ export interface SaveData {
   winter?: GameState['winter']
   /** Depuis la version 10. */
   orientations?: GameState['orientations']
+  posture?: GameState['posture']
   peopleRng?: number
   /** Empreinte du monde : si la génération a changé depuis, la sauvegarde n'a plus de sens. */
   world?: number

@@ -1,4 +1,5 @@
 import { worldToScreen, type Camera } from './camera'
+import { clusterCamps } from './clusters'
 import type { OverlayState } from './MapRenderer'
 import { iconOf } from './icons'
 import { placeLabels, type Box, type LabelRequest } from './labels'
@@ -72,7 +73,12 @@ export class OverlayPainter {
     this.paintWonders(camera, state, red)
     this.paintRelocation(camera, state, red)
 
-    for (const camp of state.camps) {
+    // Pendant qu'on choisit un nouveau site, chaque village se montre.
+    const clusters = state.relocating
+      ? clusterCamps(state.camps, { ...camera, zoom: Infinity }, state.selectedCamp)
+      : clusterCamps(state.camps, camera, state.selectedCamp)
+    for (const cluster of clusters) {
+      const camp = cluster.camp
       const p = worldToScreen(camera, camp.x, camp.y)
       if (camp.id === state.selectedCamp) {
         // Campement choisi : un cercle pointillé à l'encre rouge autour de lui.
@@ -115,10 +121,10 @@ export class OverlayPainter {
       ctx.strokeStyle = camp.mine ? red : rival
       ctx.stroke()
       const chosen = camp.id === state.selectedCamp
-      if (camp.members !== null) {
+      if (cluster.members !== null) {
         // Les gens de la bande ou du village, sous la tente.
         const y = p.y + (camp.village ? (camp.city ? 13 : 10) : 8)
-        this.label(String(camp.members), 'bold 10px Georgia, serif', red, {
+        this.label(String(cluster.members), 'bold 10px Georgia, serif', red, {
           priority: PRIORITY.count,
           force: chosen,
           at: [{ x: p.x, y }],
@@ -149,8 +155,9 @@ export class OverlayPainter {
           })
         }
       }
+      if (cluster.count > 1) this.paintCount(p.x + 13, p.y + 2, cluster.count, red, paper)
       // Un village atteint par une épidémie : un halo violet en pointillé et une croix.
-      if (camp.sick) {
+      if (cluster.sick) {
         ctx.beginPath()
         ctx.arc(p.x, p.y, camp.city ? 19 : 15, 0, Math.PI * 2)
         ctx.setLineDash([2, 3])
@@ -174,7 +181,7 @@ export class OverlayPainter {
         ctx.stroke()
       }
       // Un campement qui attend un ordre porte un point d'exclamation.
-      if (camp.idle) {
+      if (cluster.idle) {
         const x = p.x + 11
         const y = p.y - 12
         ctx.beginPath()
@@ -193,6 +200,23 @@ export class OverlayPainter {
 
     this.paintLabels(paper)
     this.paintRaids(camera, state, red)
+  }
+
+  /** « ×5 » dans une pastille : les villages réunis sous ce pion. */
+  private paintCount(x: number, y: number, count: number, ink: string, paper: string): void {
+    const { ctx } = this
+    const text = `×${count}`
+    ctx.font = 'bold 10px Georgia, serif'
+    const w = this.textWidth(text, ctx.font) + 8
+    ctx.beginPath()
+    ctx.rect(x - 2, y - 7, w, 14)
+    ctx.fillStyle = ink
+    ctx.fill()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = paper
+    ctx.fillText(text, x - 2 + w / 2, y + 0.5)
+    this.obstacles.push({ x: x - 2, y: y - 7, w, h: 14 })
   }
 
   private textWidth(text: string, font: string): number {

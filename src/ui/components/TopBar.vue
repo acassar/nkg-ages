@@ -5,6 +5,7 @@ import { useGameStore } from '../stores/game'
 import { useSoundStore } from '../stores/sound'
 import EmblemIcon from './EmblemIcon.vue'
 import MaterialUseMenu from './MaterialUseMenu.vue'
+import PostureMenu from './PostureMenu.vue'
 
 const game = useGameStore()
 const sound = useSoundStore()
@@ -133,6 +134,7 @@ const unread = computed(
         <b :data-testid="`material-${m.kind}`">{{ m.amount }}</b>
       </span>
       <MaterialUseMenu v-if="game.view.tribe.usage" :usage="game.view.tribe.usage" />
+      <PostureMenu v-if="game.view.tribe.posture" :posture="game.view.tribe.posture" />
     </div>
     <div class="speeds" role="group" aria-label="Vitesse du temps">
       <button
@@ -344,10 +346,22 @@ const unread = computed(
     padding: 6px 10px;
   }
   .tribe {
-    gap: 9px;
+    gap: 10px;
+    align-items: center;
+  }
+  /* Le nom au-dessus du nombre : la barre tient sur une ligne même en fin de partie. */
+  .tribe > span:not(.usage) {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: center;
+    align-items: baseline;
+    text-align: center;
+    line-height: 1.15;
   }
   .tribe .label {
+    grid-column: 1 / -1;
     letter-spacing: 0;
+    margin-right: 0;
   }
   .sound input {
     display: none;

@@ -381,13 +381,20 @@
           "title": "Date retenue quand la tribu traîne ; savoirs secrets révélés à leur ère, après une longue pratique",
           "status": "done"
         },
-        { "title": "Usages des matériaux : outils, armes, grande fête", "status": "done" },
+        {
+          "title": "Usages des matériaux : outils, armes, grande fête",
+          "status": "done"
+        },
         {
           "title": "Freins : colons plus chers à mesure qu’on s’étend, brouilles plafonnées, maladie moins lourde",
           "status": "done"
         },
         {
           "title": "Le danger au bon moment : petites tribus abritées, épidémies des villages serrés",
+          "status": "done"
+        },
+        {
+          "title": "Fin de partie : posture du peuple, coût d’étalement, villages regroupés sur la carte",
           "status": "done"
         }
       ]
@@ -420,6 +427,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "Fin de partie plus lisible : une posture pour tout le peuple (prospérer, apprendre, se défendre), un étalement qui freine naissances et savoirs, les villages voisins regroupés quand on voit la carte de loin, et la barre du haut sur une ligne à 1280 px"
+    },
     {
       "date": "2026-12-24",
       "text": "Danger à l’endroit : les petites tribus sont abritées des raids (un pillard par combattant, peu de morts, personne sous 15 habitants) ; au-delà de 500 habitants, des épidémies naissent dans le village le plus peuplé et gagnent les voisins, on soigne ou on ferme les chemins, les aqueducs protègent. Rien en mode paisible"
