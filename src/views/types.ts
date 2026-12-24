@@ -67,6 +67,32 @@ export interface CampView {
   larder: LarderView | null
   /** Campement du joueur qui attend un ordre, et pourquoi ; null s'il a de quoi faire. */
   idle: string | null
+  /** La fiche « Pourquoi ? » d'un campement du joueur ; null pour un voisin. */
+  why: WhyView | null
+}
+
+/** D'où viennent les vivres d'un campement et ce qui décide de ses naissances. */
+export interface WhyView {
+  /** Le dernier mois, poste par poste : apports positifs, repas et pertes négatifs. */
+  flows: {
+    id: 'cueillette' | 'viande' | 'moisson' | 'repas' | 'pertes'
+    label: string
+    amount: number
+  }[]
+  /** Somme des postes. */
+  balance: number
+  /** Mois de repas en réserve. */
+  reserveMonths: number
+  /** Mois avant la réserve vide si le bilan restait négatif, sinon null. */
+  emptyIn: number | null
+  /** Ce qui pèse sur la cueillette ce mois-ci, en % d'écart à la normale. */
+  factors: {
+    id: 'saison' | 'annee' | 'terres' | 'nombre' | 'outils'
+    label: string
+    percent: number
+  }[]
+  /** Ce qu'il en est des naissances, en une phrase. */
+  births: string
 }
 
 export interface LarderView {
@@ -439,6 +465,12 @@ export interface HerdView {
   size: number
   /** Gardé par un village (élevage) : il paît autour de lui. */
   tame: boolean
+  /** Rations que rapporte une bête abattue. */
+  meat: number
+  /** Ce que risque le chasseur. */
+  danger: 'faible' | 'réel' | 'grand'
+  /** Les campements le chassent seuls (ni trop dangereux, ni gardé). */
+  hunted: boolean
 }
 
 export type RankLetter = 'E' | 'D' | 'C' | 'B' | 'A' | 'S'

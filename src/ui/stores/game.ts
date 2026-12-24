@@ -69,6 +69,9 @@ export const useGameStore = defineStore('game', () => {
   const selectedCamp = ref<number | null>(null)
   /** Village qui attend son nouveau site (clic droit sur la carte), ou null. */
   const relocating = ref<number | null>(null)
+  /** Fiche « Pourquoi ? » du campement choisi ouverte (affichage seulement). */
+  const whyOpen = ref(false)
+  const toggleWhy = (open = !whyOpen.value) => (whyOpen.value = open)
   /** Planche des savoirs ouverte (affichage seulement). */
   const treeOpen = ref(false)
   /** Journal de la partie, du plus ancien au plus récent. */
@@ -218,6 +221,7 @@ export const useGameStore = defineStore('game', () => {
     journalOpen.value = false
     try {
       disconnect()
+      whyOpen.value = false
       const current = clientFactory()
       client = current
       const stopViews = current.subscribe(receive)
@@ -359,6 +363,7 @@ export const useGameStore = defineStore('game', () => {
     view.value = null
     selectedCamp.value = null
     relocating.value = null
+    whyOpen.value = false
     treeOpen.value = false
     journalOpen.value = false
     journal.value = []
@@ -377,6 +382,8 @@ export const useGameStore = defineStore('game', () => {
     selectedCamp,
     relocating,
     startRelocation,
+    whyOpen,
+    toggleWhy,
     treeOpen,
     mapWash,
     journal,

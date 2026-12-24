@@ -90,6 +90,8 @@ export {
   choiceEffects,
   storedFood,
   huntersIn,
+  birthOutlook,
+  forageFactors,
   defendersIn,
   plannedHunters,
   huntersOf,
@@ -136,6 +138,8 @@ export type {
   People,
   PlayerTribe,
   RaidParty,
+  BirthOutlook,
+  ForageFactors,
 } from './game'
 export { goalSteps, goalReached, scoreOf } from './score/score'
 export type { Tally, GoalStep } from './score/score'
@@ -168,3 +172,4 @@ export type { WorldSize } from './content/setup'
 export { ACHIEVEMENTS } from './content/achievements'
 export { currentEra, historicalYear, historicalEra, historyGap } from './history/history'
 export type { EraTicks } from './history/history'
+export { safePrey } from './bands/sight'

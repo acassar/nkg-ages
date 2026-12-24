@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { applyCommand, clearDirty, createGame, step, type GameState } from '@/engine/game'
+import {
+  applyCommand,
+  birthOutlook,
+  clearDirty,
+  createGame,
+  step,
+  type GameState,
+} from '@/engine/game'
 import { loadGame, saveGame } from '@/engine/save/save'
 import { BAND_RULES } from '@/engine/content/bands'
 import { VILLAGE_RULES } from '@/engine/content/villages'
@@ -13,6 +20,7 @@ import {
   patchOf,
 } from '@/views/selectors'
 import { home } from '../home'
+import { PLAYER } from '@/engine/territory/territory'
 import { Visibility } from '@/engine/fog/fog'
 
 const game = () =>
@@ -180,7 +188,7 @@ describe('vues de partie', () => {
     g.events.push({ type: 'hunterKilled', animal: 'mammouth' })
     const view = buildGameView(g)
     expect(view.herds).toEqual([
-      { id: 1, kind: 'cerf', name: 'Cerfs', x: c.x, y: c.y, size: 5, tame: false },
+      expect.objectContaining({ id: 1, kind: 'cerf', name: 'Cerfs', size: 5, tame: false }),
     ])
     expect(view.notices).toEqual(['Chasse : un chasseur de la bande est mort face aux mammouths.'])
   })
@@ -448,5 +456,75 @@ describe('mode spectateur', () => {
   it('sans lui, les voisins restent cachés sous le brouillard', () => {
     const view = buildGameView(createGame(options), true)
     expect(view.camps.filter((c) => !c.mine)).toHaveLength(0)
+  })
+})
+
+describe('fiche « Pourquoi ? »', () => {
+  const why = (g: GameState) => buildGameView(g).camps.find((c) => c.mine)!.why!
+
+  it('détaille le dernier mois, et le bilan est la somme de ses postes', () => {
+    const g = game()
+    const larder = home(g)
+    Object.assign(larder, {
+      food: 30,
+      lastProduction: 8,
+      lastMeat: 3,
+      lastConsumption: 12,
+      lastSpoiled: 0.5,
+    })
+    const sheet = why(g)
+    expect(sheet.flows.map((f) => [f.id, f.amount])).toEqual([
+      ['cueillette', 8],
+      ['viande', 3],
+      ['repas', -12],
+      ['pertes', -0.5],
+    ])
+    expect(sheet.balance).toBe(-1.5)
+    expect(sheet.emptyIn).toBe(20)
+    expect(sheet.reserveMonths).toBe(2.5)
+    expect(sheet.births).toBe('Aucune naissance : la réserve a fondu le mois dernier.')
+  })
+
+  it('dit ce qui empêche les naissances : la famine, puis une réserve trop maigre', () => {
+    const g = game()
+    const larder = home(g)
+    larder.food = 1
+    expect(why(g).births).toMatch(/au moins 2 mois de repas/)
+    larder.starvingMonths = 2
+    expect(why(g).births).toMatch(/famine/)
+  })
+
+  it('annonce la prochaine naissance au mois où elle arrive', () => {
+    const g = game()
+    g.herds = []
+    const announced = birthOutlook(g, g.camps[0]!).nextIn
+    expect(why(g).births).toContain(`environ ${announced} mois`)
+    // Réserve tenue pleine, sans pertes : la naissance tombe bien dans le délai annoncé.
+    const before = g.tribe.population
+    for (let month = 0; month < announced!; month++) {
+      home(g).food = 90
+      step(g)
+    }
+    expect(g.tribe.population).toBeGreaterThan(before)
+  })
+
+  it('donne la saison, les terres usées et la bande trop nombreuse en écarts à la normale', () => {
+    const g = game()
+    g.abundance.fill(0.4)
+    g.camps[0]!.members = 40
+    const factors = Object.fromEntries(why(g).factors.map((f) => [f.id, f.percent]))
+    expect(factors.terres).toBe(-60)
+    expect(factors.nombre).toBeLessThan(0)
+    expect(factors.saison).toBeLessThan(0)
+    expect(factors.outils).toBeUndefined()
+  })
+
+  it('n’existe pas pour un camp voisin', () => {
+    const g = game()
+    const c = g.camps[0]!
+    g.camps.push({ id: 999, owner: PLAYER + 1, x: c.x, y: c.y, members: 9 })
+    const others = buildGameView(g).camps.filter((camp) => !camp.mine)
+    expect(others).toHaveLength(1)
+    expect(others[0]!.why).toBeNull()
   })
 })
