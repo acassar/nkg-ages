@@ -35,6 +35,8 @@ import {
   frontierTarget,
   sameLand,
   cannotChoose,
+  cannotFeast,
+  feastCost,
   storedFood,
   type ChoiceId,
   INVENTION_KINDS,
@@ -49,6 +51,11 @@ import type { BiomeId } from '@/engine/content/biomes'
 export const BOT_RULES = {
   /** Attaque le mammouth avec au moins ces chances, quand la réserve a de la place. */
   mammothChance: 0.5,
+  /** Passe aux outils au-delà de tant de silex, et y renonce sous `keepBelow`. */
+  toolsAbove: 150,
+  keepBelow: 60,
+  /** Donne une fête s'il lui reste encore tant de silex après. */
+  feastSpare: 150,
   /** Jusqu'où une bande s'enfuit. */
   fleeDistance: 24,
   /** Il cesse d'envoyer des colons à ce nombre de villages et de cités. */
@@ -105,6 +112,7 @@ export function createBot(
       grow(state, send, unreachable)
       mammoth(state, send)
       works(state, send)
+      materials(state, send)
       bands(state, send)
       diplomacy(state, send, rules)
       commerce(state, send)
@@ -268,6 +276,26 @@ function works(state: GameState, send: Send): void {
       if (work === 'aqueduc' && campCrowding(state, camp) >= 1) continue
       send(state, { type: 'buildWork', campId: camp.id, work })
     }
+}
+
+/**
+ * Les matériaux qui s'entassent : des armes quand des pillards marchent, sinon des outils,
+ * en gardant de quoi bâtir ; une fête quand la réserve déborde.
+ */
+function materials(state: GameState, send: Send): void {
+  const silex = state.tribe.materials.silex ?? 0
+  const current = state.usage.use
+  const use =
+    silex < BOT_RULES.keepBelow
+      ? 'garder'
+      : state.raids.length > 0
+        ? 'armes'
+        : silex > BOT_RULES.toolsAbove || current !== 'garder'
+          ? 'outils'
+          : 'garder'
+  if (use !== current) send(state, { type: 'setMaterialUse', use })
+  const spare = silex - feastCost(state.tribe.population).silex
+  if (spare >= BOT_RULES.feastSpare && cannotFeast(state) === null) send(state, { type: 'feast' })
 }
 
 /** La grande chasse, quand les chances sont bonnes et que la viande trouvera sa place. */

@@ -55,6 +55,8 @@ function milestoneKey(event: Told, tick: number): string | null {
         : null
     case 'raidPaid':
       return `tribut:${event.name}:${decade}`
+    case 'feast':
+      return `fete:${decade}`
     case 'relocated':
       return `demenagement:${event.camp?.name ?? event.campId}:${decade}`
     default:

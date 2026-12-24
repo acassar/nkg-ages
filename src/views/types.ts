@@ -345,6 +345,7 @@ export type JournalKind =
   | 'challenge'
   | 'bandGaveUp'
   | 'relocated'
+  | 'feast'
   | 'dilemma'
   | 'chosen'
   | 'alliance'
@@ -623,7 +624,27 @@ export interface DepositView {
   yield: number
 }
 
+/** À quoi passent les matériaux, et la grande fête. */
+export interface UsageView {
+  options: {
+    /** À renvoyer dans la commande `setMaterialUse`. */
+    id: 'garder' | 'outils' | 'armes'
+    name: string
+    description: string
+    current: boolean
+  }[]
+  /** Usure par mois à pleine dotation (« 3 silex »), et le métal une fois le bronze connu. */
+  monthly: string
+  /** Part de la tribu équipée au dernier mois, en % : silex, puis bronze (null sans bronze). */
+  equipped: number
+  bronze: number | null
+  /** La grande fête : ce qu'elle coûte, ce qu'elle apporte et ce qui la bloque (ou null). */
+  feast: { cost: string; gain: string; blocked: string | null }
+}
+
 export interface TribeView {
+  /** Null tant que la tribu n'a aucun matériau. */
+  usage: UsageView | null
   population: number
   /** Une des bandes a faim. */
   starving: boolean

@@ -4,6 +4,7 @@ import { SPEED_VALUES } from '@/client'
 import { useGameStore } from '../stores/game'
 import { useSoundStore } from '../stores/sound'
 import EmblemIcon from './EmblemIcon.vue'
+import MaterialUseMenu from './MaterialUseMenu.vue'
 
 const game = useGameStore()
 const sound = useSoundStore()
@@ -131,6 +132,7 @@ const unread = computed(
         <span class="label">{{ m.name }}</span>
         <b :data-testid="`material-${m.kind}`">{{ m.amount }}</b>
       </span>
+      <MaterialUseMenu v-if="game.view.tribe.usage" :usage="game.view.tribe.usage" />
     </div>
     <div class="speeds" role="group" aria-label="Vitesse du temps">
       <button

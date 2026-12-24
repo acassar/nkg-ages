@@ -114,6 +114,11 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".tribe",
     ".tribe.materials",
     ".tribe.population",
+    ".usage",
+    ".usage.bronze",
+    ".usage.feastAt",
+    ".usage.power",
+    ".usage.use",
     ".version",
     ".winter",
     ".winter.calm",
@@ -124,6 +129,6 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".wonders[].y",
     ".world",
   ],
-  "version": 8,
+  "version": 9,
 }
 `;
