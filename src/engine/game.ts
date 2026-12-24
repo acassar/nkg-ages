@@ -4,7 +4,7 @@ import { CHALLENGES, type ChallengeFact, type ChallengeRules } from './content/c
 import { CLIMATE_ACTS, type ClimatePhase } from './content/climateActs'
 import { climatePhase, climateStrength, climateSwing, climateYield } from './climate/acts'
 import { currentEra, historicalYear } from './history/history'
-import { propertyBonus, propertyOf } from './inventions/properties'
+import { propertyBonus } from './inventions/properties'
 import type { PropertyEffect } from './content/properties'
 import { goalReached, scoreOf, type Tally } from './score/score'
 import { createClock, isSpeed, STEPS_PER_MONTH, type ClockState } from './core/clock'

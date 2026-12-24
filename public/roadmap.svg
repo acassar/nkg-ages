@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1654" width="960" height="1654" font-family="Georgia, 'Iowan Old Style', serif" role="img" aria-label="Roadmap de nkg-ages">
-<rect width="960" height="1654" rx="10" fill="#eee2c4" stroke="#c9b283"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1717" width="960" height="1717" font-family="Georgia, 'Iowan Old Style', serif" role="img" aria-label="Roadmap de nkg-ages">
+<rect width="960" height="1717" rx="10" fill="#eee2c4" stroke="#c9b283"/>
 <text x="24" y="50" font-size="28" fill="#3a2c1e">nkg-ages · roadmap</text>
-<text x="936" y="48" font-size="15" text-anchor="end" fill="#6b5843">68 / 78 fonctionnalités livrées · en cours : J5</text>
+<text x="936" y="48" font-size="15" text-anchor="end" fill="#6b5843">71 / 81 fonctionnalités livrées · en cours : J5</text>
 <g><rect x="24" y="72" width="293.3333333333333" height="268" rx="6" fill="#e6d6b0" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="40" y="102" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">J0</tspan> · Fondations</text>
 <circle cx="46" cy="122" r="5" fill="#3a2c1e"/>
@@ -78,7 +78,7 @@
 <circle cx="664.6666666666666" cy="448" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="678.6666666666666" y="452" font-size="14" fill="#6b5843">Jouable sur téléphone</text>
 </g>
-<g><rect x="24" y="493" width="293.3333333333333" height="982" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
+<g><rect x="24" y="493" width="293.3333333333333" height="1045" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="40" y="523" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">É1</tspan> · Jouabilité</text>
 <circle cx="46" cy="543" r="5" fill="#3a2c1e"/>
 <text x="60" y="547" font-size="14" fill="#3a2c1e">Plus de départ sur une petite île</text>
@@ -168,8 +168,14 @@
 <text x="60" y="1429" font-size="14" fill="#3a2c1e">Arc et chien</text>
 <circle cx="46" cy="1446" r="5" fill="#3a2c1e"/>
 <text x="60" y="1450" font-size="14" fill="#3a2c1e">Un voisin à portée : fumées et camps abandonnés</text>
+<circle cx="46" cy="1467" r="5" fill="#3a2c1e"/>
+<text x="60" y="1471" font-size="14" fill="#3a2c1e">Grand froid puis réchauffement de -9700</text>
+<circle cx="46" cy="1488" r="5" fill="#3a2c1e"/>
+<text x="60" y="1492" font-size="14" fill="#3a2c1e">Un objectif par ère, avec bilan, et des défis</text>
+<circle cx="46" cy="1509" r="5" fill="#3a2c1e"/>
+<text x="60" y="1513" font-size="14" fill="#3a2c1e">Propriétés des savoirs de rang A et S</text>
 </g>
-<g><rect x="333.3333333333333" y="493" width="293.3333333333333" height="982" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
+<g><rect x="333.3333333333333" y="493" width="293.3333333333333" height="1045" rx="6" fill="#eee2c4" stroke="#3a2c1e" stroke-width="1.2"/>
 <text x="349.3333333333333" y="523" font-size="19" fill="#3a2c1e"><tspan fill="#6b5843">J6+</tspan> · Ères suivantes</text>
 <circle cx="355.3333333333333" cy="543" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="369.3333333333333" y="547" font-size="14" fill="#6b5843">Moyen Âge</text>
@@ -182,16 +188,16 @@
 <circle cx="355.3333333333333" cy="627" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
 <text x="369.3333333333333" y="631" font-size="14" fill="#6b5843">Futur imaginé</text>
 </g>
-<text x="24" y="1511" font-size="13" letter-spacing="1.5" fill="#6b5843">JOURNAL</text>
-<text x="24" y="1535" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Raids : les pillards marchent sur la carte, on peut payer, fuir ou se battre ; on peut y perdre sa tribu, un mode paisible reste au choix</text>
-<text x="24" y="1556" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  É1 : on peut ordonner la chasse au mammouth (chances selon la lance, l'arc, le chien et le nombre), l'arc et le chien entrent dans l'arbre, et le premier voisin naît à portée, annoncé par ses fumées et des camps abandonnés</text>
-<text x="24" y="1577" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  É1 : événements à choix (maladie, nouveaux venus, tempête, migration) : chaque réponse a son prix, affiché avant de choisir ; le temps se met en pause, et sans réponse en six mois la tribu décide seule</text>
-<text x="24" y="1598" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-23</tspan>  Correction : Tab ne change de camp que depuis la carte ; sur un bouton, il passe à l’élément suivant</text>
-<text x="24" y="1619" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-23</tspan>  É1 : départs hors des petites îles. Plus aucun départ, du joueur ou d'un voisin, sur une masse de moins de 2 000 cellules (3,5 % des départs tombaient sur un îlot sans issue) ; une partie déjà commencée garde son monde tel quel. Nommer son peuple : nom, couleur des frontières et emblème à l'écran de départ ; chaque bande et chaque village porte un nom, sur la carte et dans les alertes</text>
-<circle cx="700" cy="1628" r="5" fill="#3a2c1e"/>
-<text x="710" y="1632" font-size="12" fill="#6b5843">fait</text>
-<circle cx="760" cy="1628" r="5" fill="none" stroke="#8c2f1c" stroke-width="1.5"/><path d="M760 1623a5 5 0 0 1 0 10z" fill="#8c2f1c"/>
-<text x="770" y="1632" font-size="12" fill="#6b5843">en cours</text>
-<circle cx="840" cy="1628" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
-<text x="850" y="1632" font-size="12" fill="#6b5843">à faire</text>
+<text x="24" y="1574" font-size="13" letter-spacing="1.5" fill="#6b5843">JOURNAL</text>
+<text x="24" y="1598" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  J6 : grand froid puis réchauffement de -9700, un objectif et un bilan par ère (le bilan fermé ne revient plus), propriétés des savoirs rares, défis</text>
+<text x="24" y="1619" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  Raids : les pillards marchent sur la carte, on peut payer, fuir ou se battre ; on peut y perdre sa tribu, un mode paisible reste au choix</text>
+<text x="24" y="1640" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  É1 : on peut ordonner la chasse au mammouth (chances selon la lance, l'arc, le chien et le nombre), l'arc et le chien entrent dans l'arbre, et le premier voisin naît à portée, annoncé par ses fumées et des camps abandonnés</text>
+<text x="24" y="1661" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-24</tspan>  É1 : événements à choix (maladie, nouveaux venus, tempête, migration) : chaque réponse a son prix, affiché avant de choisir ; le temps se met en pause, et sans réponse en six mois la tribu décide seule</text>
+<text x="24" y="1682" font-size="14" fill="#3a2c1e"><tspan fill="#6b5843">2026-12-23</tspan>  Correction : Tab ne change de camp que depuis la carte ; sur un bouton, il passe à l’élément suivant</text>
+<circle cx="700" cy="1691" r="5" fill="#3a2c1e"/>
+<text x="710" y="1695" font-size="12" fill="#6b5843">fait</text>
+<circle cx="760" cy="1691" r="5" fill="none" stroke="#8c2f1c" stroke-width="1.5"/><path d="M760 1686a5 5 0 0 1 0 10z" fill="#8c2f1c"/>
+<text x="770" y="1695" font-size="12" fill="#6b5843">en cours</text>
+<circle cx="840" cy="1691" r="5" fill="none" stroke="#6b5843" stroke-width="1.3"/>
+<text x="850" y="1695" font-size="12" fill="#6b5843">à faire</text>
 </svg>
