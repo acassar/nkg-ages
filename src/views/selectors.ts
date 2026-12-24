@@ -373,7 +373,10 @@ export function buildGameView(state: GameState, full = false): GameView {
           hint: personalityOf(state, p).hint,
         },
         relation: Math.round(p.relation),
-        mood: moodOf(p.relation),
+        mood: p.ally ? 'Allié' : moodOf(p.relation),
+        ally: p.ally
+          ? 'Vous voyez leurs terres et ils viennent défendre vos campements proches'
+          : null,
         giftCost: `${RELATION_RULES.giftFood} rations`,
         giftBlocked: cannotGift(state, p),
         trade: `${RELATION_RULES.tradeSilex} silex → ${tradeFood(state, p)} rations`,
@@ -523,6 +526,7 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'discovered':
     case 'eraReached':
       return 'savoir'
+    case 'alliance':
     case 'request':
     case 'requestAnswered':
     case 'peopleMet':
@@ -636,6 +640,10 @@ function noticeOf(state: GameState, event: GameEvent): string {
     }
     case 'chosen':
       return chosenNotice(event)
+    case 'alliance':
+      return event.broken
+        ? `L’alliance avec le ${event.name} est rompue.`
+        : `Le ${event.name} devient votre allié : vous voyez ses terres, il vient vous défendre.`
     case 'request':
       return `Le ${event.name} ${REQUESTS[event.kind].title}. Ils attendent votre réponse.`
     case 'requestAnswered': {
@@ -662,7 +670,13 @@ function noticeOf(state: GameState, event: GameEvent): string {
         event.killed > 0
           ? `${event.killed} des vôtres ${event.killed > 1 ? 'sont tués' : 'est tué'}`
           : null
-      const loot = event.stolen > 0 ? `${event.stolen} rations volées` : null
+      const taken = [
+        event.stolen > 0 ? `${event.stolen} rations` : null,
+        ...Object.entries(event.goods ?? {}).map(([k, n]) => tributeLabel(n, k as TributeKind)),
+      ].filter((t) => t !== null)
+      // « 4 rations volées », mais « 4 rations, 2 silex volés ».
+      const agreement = event.goods ? 'volés' : 'volées'
+      const loot = taken.length ? `${taken.join(', ')} ${agreement}` : null
       return `Raid du ${event.name} : ${[loot, dead].filter(Boolean).join(', ') || 'ils ne trouvent rien à prendre'}.`
     }
     case 'raidPaid':

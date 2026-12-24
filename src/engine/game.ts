@@ -53,7 +53,13 @@ import { WORK_EFFECTS, WORK_RULES, type WorkKind } from './content/works'
 import { personalityKind } from './peoples/personality'
 import { comfortOf, crowdingFactor, feverFactor } from './works/crowding'
 import { peopleStage } from './tribe/peopleStage'
-import { BUYABLE_KINDS, MOODS, RELATION_RULES, type BuyableKind } from './content/relations'
+import {
+  ALLY_RULES,
+  BUYABLE_KINDS,
+  MOODS,
+  RELATION_RULES,
+  type BuyableKind,
+} from './content/relations'
 import { CITY_RULES } from './content/cities'
 import { RAID_RULES, TRIBUTE_KINDS, type TributeKind } from './content/raids'
 import { REQUEST_RULES, REQUESTS, type RequestKind } from './content/requests'
@@ -230,6 +236,8 @@ export interface People {
   lastRaid?: number
   /** Tick de sa dernière demande : il ne revient pas de sitôt. */
   lastRequest?: number
+  /** Alliance nouée (voir ALLY_RULES). */
+  ally?: true
 }
 
 /** Une demande d'un peuple voisin, en attente de réponse. */
@@ -344,6 +352,7 @@ export type GameEvent =
   /** Un événement attend une réponse de la tribu (voir content/choices). */
   | { type: 'dilemma'; event: EventKind }
   | { type: 'request'; name: string; kind: RequestKind }
+  | { type: 'alliance'; name: string; broken?: true }
   | { type: 'requestAnswered'; name: string; kind: RequestKind; granted: boolean; expired: boolean }
   /**
    * La tribu a répondu (`expired` : faute de réponse). `food`, `people`, `silex` : gagnés
@@ -361,6 +370,8 @@ export type GameEvent =
   /** Les pillards ont frappé (`stolen` rations ; `killed` : personnes perdues). */
   | {
       type: 'raid'
+      /** Matériaux emportés par un peuple hostile. */
+      goods?: Partial<Record<ResourceKind, number>>
       name: string
       stolen: number
       saved: number
@@ -1758,7 +1769,10 @@ export function startYear(): number {
 /** Ce qui voit pour la tribu : ses campements seuls, bandes et villages. */
 function viewersOf(state: GameState) {
   const sight = bandSight(state.inventions)
-  return state.camps.filter((c) => c.owner === PLAYER).map((c) => ({ x: c.x, y: c.y, sight }))
+  const allies = new Set(state.peoples.filter((p) => p.ally).map((p) => p.owner))
+  return state.camps
+    .filter((c) => c.owner === PLAYER || allies.has(c.owner))
+    .map((c) => ({ x: c.x, y: c.y, sight: c.owner === PLAYER ? sight : ALLY_RULES.sight }))
 }
 
 function seatsOf(state: GameState): Seat[] {
@@ -2385,7 +2399,38 @@ export function campDefense(state: GameState, camp: Camp): number {
   let defense = 0
   for (const c of defenders(state, camp))
     defense += defenseOf(c) * (c.works?.includes('rempart') ? WORK_EFFECTS.rempartDefense : 1)
-  return armedDefense(state.inventions, defense)
+  return armedDefense(state.inventions, defense) + allySupport(state, camp)
+}
+
+/** Force que les alliés proches ajoutent à la défense d'un campement. */
+export function allySupport(state: GameState, camp: Camp): number {
+  let support = 0
+  for (const p of state.peoples) {
+    if (!p.ally) continue
+    const near = state.camps.some(
+      (c) =>
+        c.owner === p.owner && Math.hypot(c.x - camp.x, c.y - camp.y) <= ALLY_RULES.supportRange,
+    )
+    if (near) support += p.tribe.population * ALLY_RULES.support * RAID_RULES.fighterShare
+  }
+  return support
+}
+
+/** Ce qu'un ennemi emporte en plus des vivres ; rend ce qui a été pris. */
+function lootGoods(
+  state: GameState,
+  people: People,
+  raiders: number,
+): Partial<Record<ResourceKind, number>> {
+  const goods: Partial<Record<ResourceKind, number>> = {}
+  for (const [kind, each] of Object.entries(ALLY_RULES.lootPerRaider) as [ResourceKind, number][]) {
+    const taken = Math.min(Math.floor(state.tribe.materials[kind] ?? 0), Math.ceil(raiders * each))
+    if (taken <= 0) continue
+    state.tribe.materials[kind] = state.tribe.materials[kind]! - taken
+    people.tribe.materials[kind] = (people.tribe.materials[kind] ?? 0) + taken
+    goods[kind] = taken
+  }
+  return goods
 }
 
 /** Pourquoi on ne peut pas payer ces pillards, ou null. */
@@ -2484,9 +2529,21 @@ function strike(state: GameState, people: People, party: RaidParty, camp: Camp):
     people.lastRaid =
       state.clock.tick - RAID_RULES.cooldownMonths + RAID_RULES.returnAfterLootMonths
   const { stolen, saved, killed, repelled } = outcome
+  const goods =
+    !repelled && people.relation <= RELATION_RULES.raidBelow
+      ? lootGoods(state, people, party.size)
+      : {}
   emit(
     state,
-    { type: 'raid', name: people.name, stolen, saved, killed, ...(repelled ? { repelled } : {}) },
+    {
+      type: 'raid',
+      name: people.name,
+      stolen,
+      saved,
+      killed,
+      ...(Object.keys(goods).length ? { goods } : {}),
+      ...(repelled ? { repelled } : {}),
+    },
     camp,
   )
   // Un campement vidé disparaît ; le dernier emporte la tribu avec lui.
@@ -2505,6 +2562,19 @@ function loseMember(state: GameState, camp: Camp): void {
 /** Humeur d'un peuple envers le joueur, d'après sa relation. */
 export function moodOf(relation: number): string {
   return MOODS.find((m) => relation >= m.from)!.name
+}
+
+/** L'alliance se noue quand la relation est au plus haut, et se défait quand elle retombe. */
+function updateAlliance(state: GameState, people: People): void {
+  if (!people.met) return
+  if (!people.ally && people.relation >= ALLY_RULES.from) people.ally = true
+  else if (people.ally && people.relation < ALLY_RULES.keep) delete people.ally
+  else return
+  emit(
+    state,
+    { type: 'alliance', name: people.name, ...(people.ally ? {} : { broken: true }) },
+    campOf(state, people.owner) ?? null,
+  )
 }
 
 /**
@@ -2526,6 +2596,7 @@ function livePeople(state: GameState, people: People, forage: number): void {
     const rancour = RELATION_RULES.tensionPerMonth * personalityOf(state, people).tension
     shiftRelation(people, -rancour * closeCamps(state, owner))
   }
+  updateAlliance(state, people)
   planRaid(state, people)
   const camps = state.camps.filter((c) => c.owner === owner)
   const bands = camps.filter((c) => !c.village)
@@ -2942,8 +3013,10 @@ function choose(state: GameState, id: ChoiceId): CommandResult {
 }
 
 /** Ce qu'accorder la demande en attente coûterait maintenant. */
-export function requestCost(state: GameState): { food: number; silex: number } {
-  const request = state.request
+export function requestCost(
+  state: GameState,
+  request: PeopleRequest | null = state.request,
+): { food: number; silex: number } {
   const people = request && state.peoples.find((p) => p.owner === request.owner)
   if (!request || !people) return { food: 0, silex: 0 }
   const rules = REQUESTS[request.kind]
@@ -2973,9 +3046,7 @@ function answerRequest(state: GameState, granted: boolean, expired: boolean): vo
   if (!people || people.tribe.population <= 0) return
   const rules = REQUESTS[request.kind]
   if (granted) {
-    state.request = request
-    const { food, silex } = requestCost(state)
-    state.request = null
+    const { food, silex } = requestCost(state, request)
     const stored = storedFood(state)
     if (food > 0 && stored > 0) changeStocks(state, -Math.min(1, food / stored), 'stock')
     people.tribe.food += food
@@ -3755,7 +3826,7 @@ export function achievementFacts(state: GameState): AchievementFacts {
     population: state.tribe.population,
     peoplesMet: met.length,
     // La meilleure humeur (alliée), d'après les données.
-    allies: met.filter((p) => p.relation >= MOODS[0]!.from).length,
+    allies: met.filter((p) => p.ally).length,
     rankS: Object.values(state.inventions.ranks).filter((r) => r === 'S').length,
     wonders: state.wonders.filter((w) => wonderHeld(state, w)).length,
     inventions: Object.keys(state.inventions.ranks).length,
