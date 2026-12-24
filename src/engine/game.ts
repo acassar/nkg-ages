@@ -86,6 +86,7 @@ import {
   defenseOf,
   fightersOf,
   raidChance,
+  raidRatio,
   raidSize,
   tributeFor,
 } from './raids/raids'
@@ -396,6 +397,8 @@ export type GameEvent =
       killed: number
       /** La défense les a mis en fuite. */
       repelled?: boolean
+      /** Ouvrage incendié par les pillards. */
+      burned?: WorkKind
     }
   /** Un tribut a renvoyé les pillards chez eux. */
   | { type: 'raidPaid'; name: string; amount: number; with: TributeKind }
@@ -2494,6 +2497,7 @@ export function launchRaid(state: GameState, people: People): RaidParty | null {
     size: raidSize(
       people.tribe.population,
       defenders(state, camp).reduce((sum, c) => sum + fightersOf(c), 0),
+      raidRatio(people.relation, RELATION_RULES.raidBelow),
     ),
     since: state.clock.tick,
     x: start.at.x,
@@ -2754,6 +2758,7 @@ function strike(state: GameState, people: People, party: RaidParty, camp: Camp):
     !repelled && people.relation <= RELATION_RULES.raidBelow
       ? lootGoods(state, people, party.size)
       : {}
+  const burned = repelled ? undefined : burnWork(camp)
   emit(
     state,
     {
@@ -2764,12 +2769,24 @@ function strike(state: GameState, people: People, party: RaidParty, camp: Camp):
       killed,
       ...(Object.keys(goods).length ? { goods } : {}),
       ...(repelled ? { repelled } : {}),
+      ...(burned ? { burned } : {}),
     },
     camp,
   )
   // Un campement vidé disparaît ; le dernier emporte la tribu avec lui.
   syncMembers(state)
   judge(state)
+}
+
+/** L'ouvrage que des pillards vainqueurs incendieraient : les remparts en dernier. */
+export function exposedWork(camp: Camp): WorkKind | undefined {
+  return camp.works?.find((w) => w !== 'rempart') ?? camp.works?.[0]
+}
+
+function burnWork(camp: Camp): WorkKind | undefined {
+  const burned = exposedWork(camp)
+  if (burned) camp.works = camp.works!.filter((w) => w !== burned)
+  return burned
 }
 
 /** Un campement perd une personne (chasse, raid) : la tribu aussi. */

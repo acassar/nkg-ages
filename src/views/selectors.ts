@@ -22,6 +22,8 @@ import {
   REQUEST_RULES,
   REQUESTS,
   raidMonths,
+  assault,
+  exposedWork,
   repelOdds,
   tributeFor,
   TRIBUTE_KINDS,
@@ -637,6 +639,31 @@ function tributeLabel(amount: number, kind: TributeKind): string {
   return `${amount} ${TRIBUTE_NOUNS[kind]}`
 }
 
+const deadText = (killed: number) => `${killed} des vôtres ${killed > 1 ? 'sont tués' : 'est tué'}`
+
+/** Ce que coûterait l'assaut si la troupe arrivait maintenant : gagné, ou perdu. */
+function raidForecast(
+  state: GameState,
+  camp: Camp,
+  raiders: number,
+): Pick<RaidView, 'odds' | 'ifRepelled' | 'ifOverrun'> {
+  const defense = campDefense(state, camp)
+  const odds = repelOdds(defense, raiders)
+  const outcome = (roll: number) =>
+    assault(camp.members ?? 0, defense, raiders, larderOf(camp).food, roll)
+  const work = exposedWork(camp)
+  return {
+    odds: Math.round(odds * 100),
+    ifRepelled: { killed: outcome(0).killed },
+    // Un tirage à 1 n'est jamais sous la chance de repousser : c'est la défaite.
+    ifOverrun: {
+      killed: outcome(1).killed,
+      stolen: outcome(1).stolen,
+      burned: work ? WORK_RULES[work].name : null,
+    },
+  }
+}
+
 /** Les pillards en marche, avec ce qu'on peut leur opposer. */
 function raidViews(state: GameState): RaidView[] {
   return state.raids.flatMap((party) => {
@@ -656,6 +683,7 @@ function raidViews(state: GameState): RaidView[] {
         target: { x: camp.x, y: camp.y },
         defense: odds >= 0.65 ? 'solide' : odds >= 0.35 ? 'incertaine' : 'faible',
         canFlee: !camp.village,
+        ...raidForecast(state, camp, party.size),
         tributes: TRIBUTE_KINDS.filter(
           (kind) => kind === 'vivres' || (state.tribe.materials[kind] ?? 0) > 0,
         ).map((kind) => ({
@@ -749,11 +777,11 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'raidComing':
       return `Pillards en vue : ${event.size} guerriers du ${event.name} marchent vers vous, ils arrivent dans ${event.months} mois.`
     case 'raid': {
-      if (event.repelled) return `Raid du ${event.name} : vos gens les mettent en fuite.`
-      const dead =
-        event.killed > 0
-          ? `${event.killed} des vôtres ${event.killed > 1 ? 'sont tués' : 'est tué'}`
-          : null
+      if (event.repelled)
+        return event.killed > 0
+          ? `Raid du ${event.name} : vos gens les mettent en fuite, mais ${deadText(event.killed)}.`
+          : `Raid du ${event.name} : vos gens les mettent en fuite.`
+      const dead = event.killed > 0 ? deadText(event.killed) : null
       const taken = [
         event.stolen > 0 ? `${event.stolen} rations` : null,
         ...Object.entries(event.goods ?? {}).map(([k, n]) => tributeLabel(n, k as TributeKind)),
@@ -761,7 +789,8 @@ function noticeOf(state: GameState, event: GameEvent): string {
       // « 4 rations volées », mais « 4 rations, 2 silex volés ».
       const agreement = event.goods ? 'volés' : 'volées'
       const loot = taken.length ? `${taken.join(', ')} ${agreement}` : null
-      return `Raid du ${event.name} : ${[loot, dead].filter(Boolean).join(', ') || 'ils ne trouvent rien à prendre'}.`
+      const fire = event.burned ? `${WORK_RULES[event.burned].name.toLowerCase()} en cendres` : null
+      return `Raid du ${event.name} : ${[loot, dead, fire].filter(Boolean).join(', ') || 'ils ne trouvent rien à prendre'}.`
     }
     case 'raidPaid':
       return `Le ${event.name} accepte votre tribut (${tributeLabel(event.amount, event.with)}) et rentre chez lui.`

@@ -10,15 +10,22 @@ export function raidChance(relation: number, hostileBelow: number): number {
   return relation < 0 ? RAID_RULES.chance.wary : RAID_RULES.chance.neutral
 }
 
+/** Pillards que ce peuple ose envoyer par combattant adverse : sa rancune les grossit. */
+export function raidRatio(relation: number, hostileBelow: number): number {
+  if (relation <= hostileBelow) return RAID_RULES.perFighter.hostile
+  return relation < 0 ? RAID_RULES.perFighter.wary : RAID_RULES.perFighter.neutral
+}
+
 /**
- * Taille de la troupe qu'envoie un peuple : une part des siens, sans dépasser de beaucoup
- * les `fighters` qu'elle trouvera en face.
+ * Taille de la troupe qu'envoie un peuple : une part des siens, sans dépasser `perFighter`
+ * fois les `fighters` qu'elle trouvera en face.
  */
-export function raidSize(population: number, fighters = Infinity): number {
-  const size = Math.min(
-    Math.round(population * RAID_RULES.share),
-    Math.ceil(fighters * RAID_RULES.maxPerFighter),
-  )
+export function raidSize(
+  population: number,
+  fighters = Infinity,
+  perFighter: number = RAID_RULES.perFighter.hostile,
+): number {
+  const size = Math.min(Math.round(population * RAID_RULES.share), Math.ceil(fighters * perFighter))
   return Math.max(RAID_RULES.minSize, Math.min(RAID_RULES.maxSize, size))
 }
 
@@ -72,7 +79,7 @@ export function assault(
       repelled: true,
       stolen: 0,
       saved: wanted,
-      killed: 0,
+      killed: Math.min(members, Math.round(members * RAID_RULES.repelledKillShare * (1 - odds))),
       losses: Math.ceil(raiders * RAID_RULES.repelledLosses),
     }
   const stolen = Math.floor(wanted * (1 - odds / 2))

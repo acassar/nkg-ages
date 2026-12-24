@@ -69,7 +69,10 @@ export function storyOf(who: string, event: GameEvent): StoryView | null {
     case 'famine':
       return small('La faim frappe : les réserves sont vides.')
     case 'raid':
-      if (event.repelled) return small(`Les guerriers du ${event.name} sont mis en fuite.`)
+      if (event.repelled)
+        return event.killed > 0
+          ? big(`Les guerriers du ${event.name} sont repoussés au prix du sang.`)
+          : small(`Les guerriers du ${event.name} sont mis en fuite.`)
       return event.killed > 0
         ? big(`Le ${event.name} attaque : on pleure des morts.`)
         : small(`Le ${event.name} pille les réserves.`)

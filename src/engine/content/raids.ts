@@ -11,22 +11,22 @@ export const RAID_RULES = {
   /** Chance par mois qu'un peuple parte piller, selon son humeur. */
   chance: { neutral: 0.01, wary: 0.03, hostile: 0.08 },
   /** Mois avant qu'un même peuple ne reparte, après un raid (ou un tribut). */
-  cooldownMonths: 60,
+  cooldownMonths: 36,
   /** Après un pillage réussi, ils ont pris goût au butin : ils reviennent bien plus tôt. */
   returnAfterLootMonths: 18,
   /** Un peuple trop petit n'attaque personne. */
   minPopulation: 8,
   /** Pillards envoyés : une part du peuple, dans ces bornes. */
-  share: 0.35,
+  share: 0.5,
   minSize: 4,
-  maxSize: 120,
+  maxSize: 250,
   /**
-   * La troupe reste à la mesure de qui elle attaque : au plus tant de pillards par combattant
-   * du campement visé et de ses voisins (remparts, village et arc ne comptent pas : ils
-   * gardent leur avantage). Sans cette borne, un grand peuple envoie 120 guerriers contre
-   * quelques dizaines d'habitants, et le tribut est impayable.
+   * La troupe reste à la mesure de qui elle attaque, et grossit avec la rancune : au plus
+   * tant de pillards par combattant du campement visé et de ses voisins. Remparts, village
+   * et arc ne comptent pas : ils gardent leur avantage. Sans cette borne, un grand peuple
+   * envoie toute son armée contre quelques dizaines d'habitants.
    */
-  maxPerFighter: 1.5,
+  perFighter: { neutral: 2, wary: 3, hostile: 4 },
   /** Au-delà de ce trajet, le peuple est trop loin pour venir. */
   maxRange: 200,
   /** La troupe apparaît à cette distance de sa cible : c'est le préavis du joueur. */
@@ -45,18 +45,23 @@ export const RAID_RULES = {
   villageDefense: 1.6,
   cityDefense: 2.2,
   /** Rations qu'emporte un pillard, au plus une part de la réserve. */
-  carry: 2.5,
-  maxFoodShare: 0.5,
+  carry: 4,
+  maxFoodShare: 0.6,
   /** Part du campement tuée quand la défense s'effondre. */
-  maxKillShare: 0.5,
+  maxKillShare: 0.6,
   /** Part des pillards que coûte un assaut repoussé. */
   repelledLosses: 0.25,
+  /**
+   * Même repoussés, ils tuent : cette part du campement, d'autant plus que la victoire
+   * était incertaine.
+   */
+  repelledKillShare: 0.35,
   /**
    * Tribut par pillard, selon ce qu'on offre : des vivres, ou des matériaux qui s'entassent
    * (on les accepte contre moins d'unités). En vivres il coûte plus que le butin qu'un
    * pillard emporte (`carry`) : on paie pour épargner des vies. Et relation gagnée.
    */
-  tributePerRaider: { vivres: 4, silex: 1, cuivre: 0.25, etain: 0.25 },
+  tributePerRaider: { vivres: 5, silex: 1.5, cuivre: 0.25, etain: 0.25 },
   tributeRelation: 10,
   /** Après un raid, la colère retombe un peu. */
   relief: 10,

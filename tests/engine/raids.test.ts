@@ -223,7 +223,10 @@ describe('calculs des raids', () => {
           expect(r.stolen).toBeGreaterThanOrEqual(0)
           expect(r.stolen).toBeLessThanOrEqual(food * RAID_RULES.maxFoodShare)
           expect(r.losses).toBeLessThanOrEqual(raiders)
-          if (r.repelled) expect(r.stolen + r.killed).toBe(0)
+          if (r.repelled) {
+            expect(r.stolen).toBe(0)
+            expect(r.killed).toBeLessThanOrEqual(Math.round(members * RAID_RULES.repelledKillShare))
+          }
         },
       ),
     )
@@ -247,6 +250,57 @@ describe('le joueur automatique face aux pillards', () => {
   })
 })
 
+describe('des raids qui comptent', () => {
+  it('même repoussés, les pillards tuent quand la victoire était incertaine', () => {
+    expect(assault(40, 20, 20, 100, 0).killed).toBe(7)
+    expect(assault(40, 1000, 10, 100, 0).killed).toBe(0)
+  })
+
+  it('la rancune grossit la troupe', () => {
+    const sizes = [5, -10, -100].map((relation) => {
+      const g = threatened()
+      const p = g.peoples[0]!
+      p.tribe.population = 500
+      p.relation = relation
+      g.camps.find((c) => c.owner === PLAYER)!.members = 40
+      return launchRaid(g, p)!.size
+    })
+    expect(sizes).toEqual([40, 60, 80])
+  })
+
+  it('des pillards vainqueurs incendient un ouvrage, les remparts en dernier', () => {
+    const g = threatened()
+    const mine = g.camps.find((c) => c.owner === PLAYER)!
+    Object.assign(mine, { village: true, members: 4, works: ['rempart', 'temple'] })
+    g.tribe.population = 40
+    g.peoples[0]!.tribe.population = 500
+    const burned: unknown[] = []
+    for (let i = 0; i < 2; i++) {
+      mine.members = 40
+      launchRaid(g, g.peoples[0]!)!.size = 2000
+      for (const e of playOut(g)) if (e.type === 'raid') burned.push(e.burned)
+    }
+    expect(burned).toEqual(['temple', 'rempart'])
+    expect(mine.works).toEqual([])
+  })
+
+  it('la fiche annonce ce que coûterait l’assaut, gagné ou perdu', () => {
+    const g = threatened()
+    const mine = g.camps.find((c) => c.owner === PLAYER)!
+    mine.members = 40
+    g.tribe.population = 40
+    g.peoples[0]!.tribe.population = 500
+    launchRaid(g, g.peoples[0]!)
+    home(g).food = 100
+    const view = buildGameView(g).raids[0]!
+    expect(view.odds).toBeGreaterThan(0)
+    expect(view.odds).toBeLessThan(100)
+    expect(view.ifOverrun.killed).toBeGreaterThan(view.ifRepelled.killed)
+    expect(view.ifOverrun.stolen).toBeGreaterThan(0)
+    expect(view.ifOverrun.burned).toBeNull()
+  })
+})
+
 describe('troupe à la mesure de sa cible', () => {
   it('un grand peuple n’envoie pas une armée contre une petite bande', () => {
     const g = threatened()
@@ -254,7 +308,7 @@ describe('troupe à la mesure de sa cible', () => {
     p.tribe.population = 1000
     const mine = g.camps.find((c) => c.owner === PLAYER)!
     mine.members = 30
-    expect(launchRaid(g, p)!.size).toBe(Math.ceil(15 * RAID_RULES.maxPerFighter))
+    expect(launchRaid(g, p)!.size).toBe(Math.ceil(15 * RAID_RULES.perFighter.hostile))
   })
 
   it('la troupe reste bornée par la cible, le peuple et les limites', () => {
@@ -267,7 +321,7 @@ describe('troupe à la mesure de sa cible', () => {
           expect(size).toBeGreaterThanOrEqual(RAID_RULES.minSize)
           expect(size).toBeLessThanOrEqual(RAID_RULES.maxSize)
           expect(size).toBeLessThanOrEqual(
-            Math.max(RAID_RULES.minSize, Math.ceil(fighters * RAID_RULES.maxPerFighter)),
+            Math.max(RAID_RULES.minSize, Math.ceil(fighters * RAID_RULES.perFighter.hostile)),
           )
           expect(size).toBeLessThanOrEqual(raidSize(population))
         },

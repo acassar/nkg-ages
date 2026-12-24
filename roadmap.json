@@ -334,6 +334,10 @@
           "status": "done"
         },
         {
+          "title": "Raids menaçants : troupes plus grosses, morts même repoussés, ouvrages brûlés, coût annoncé",
+          "status": "done"
+        },
+        {
           "title": "Grande chasse au mammouth, sur ordre",
           "status": "done"
         },
@@ -412,6 +416,10 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-24",
+      "text": "Dangers : les raids comptent. Troupes à la mesure de la rancune (2 à 4 pillards par combattant visé), une victoire incertaine coûte des vies, un pillage réussi incendie un ouvrage, tribut relevé ; la fiche des pillards annonce le coût d’un assaut gagné ou perdu. Mode paisible inchangé"
+    },
     {
       "date": "2026-12-24",
       "text": "À chaque nouvelle ère, le peuple choisit une voie parmi trois (récoltes, naissances, défense, savoirs, échanges, réserves) ; la chronique retient aussi le premier fleuve franchi"
