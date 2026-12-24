@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PLAYER, RELATION_RULES } from '@/engine'
-import { applyCommand, createGame, larderOf, step } from '@/engine/game'
+import { applyCommand, campEfficiency, createGame, larderOf, step } from '@/engine/game'
 import { ALERT_RULES, alertsOf } from '@/views/alerts'
 import { home } from '../home'
 
@@ -104,5 +104,52 @@ describe('alertes', () => {
     const levels = alerts.map((a) => order[a.level])
     expect([...levels].sort((a, b) => a - b)).toEqual(levels)
     expect(new Set(alerts.map((a) => a.id)).size).toBe(alerts.length)
+  })
+
+  it('rassemble les campements dans le même cas quand ils sont nombreux', () => {
+    const state = game()
+    const first = state.camps.find((c) => c.owner === PLAYER)!
+    const copy = (id: number) => ({
+      ...structuredClone(first),
+      id,
+      x: first.x + id,
+    })
+    const extra = Array.from({ length: ALERT_RULES.groupFrom - 1 }, (_, i) => copy(900 + i))
+    state.camps.push(...extra)
+    const mine = [first, ...extra]
+    for (const camp of mine) larderOf(camp).starvingMonths = 1
+    const famine = alertsOf(state).filter((a) => a.id.startsWith('famine'))
+    expect(famine).toEqual([
+      {
+        id: 'famine-groupe',
+        level: 'danger',
+        text: `Famine : ${mine.length} campements perdent des leurs chaque mois`,
+        target: { x: first.x, y: first.y },
+      },
+    ])
+    // En deçà du seuil, chacun garde sa ligne.
+    larderOf(mine[0]!).starvingMonths = 0
+    expect(ids(state).filter((id) => id.startsWith('famine'))).toHaveLength(mine.length - 1)
+  })
+
+  it('ne dit pas « 0 mois » quand la réserve est presque vide', () => {
+    const state = game()
+    home(state).food = 2
+    home(state).lastProduction = 0
+    home(state).lastCrops = 0
+    home(state).lastSpoiled = 0
+    home(state).lastConsumption = 12
+    expect(alertsOf(state).map((a) => a.text)).toContain('Vivres pour moins d’un mois à ce rythme')
+  })
+
+  it('une bande à peine trop grande ne mérite pas d’alerte', () => {
+    const state = game()
+    const band = state.camps.find((c) => c.owner === PLAYER)!
+    const id = `bande-grande-${band.id}`
+    for (let members = 1; members < 200; members++) {
+      band.members = members
+      const loss = 1 - campEfficiency(band)
+      expect(ids(state).includes(id)).toBe(loss >= ALERT_RULES.crowdedLoss)
+    }
   })
 })

@@ -405,6 +405,10 @@
   "log": [
     {
       "date": "2026-12-24",
+      "text": "Alertes allégées : les campements dans le même cas tiennent en une ligne, une bande à peine trop grande n'est plus signalée, et une réserve presque vide ne dit plus « 0 mois »"
+    },
+    {
+      "date": "2026-12-24",
       "text": "Confort : ⏭ ou la touche N font filer le temps jusqu’à la prochaine nouvelle (ou l’arrivée d’une bande envoyée), dix ans au plus"
     },
     {
