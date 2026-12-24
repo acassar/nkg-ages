@@ -56,7 +56,15 @@ import { peopleStage } from './tribe/peopleStage'
 import { BUYABLE_KINDS, MOODS, RELATION_RULES, type BuyableKind } from './content/relations'
 import { CITY_RULES } from './content/cities'
 import { RAID_RULES, TRIBUTE_KINDS, type TributeKind } from './content/raids'
-import { armedDefense, assault, defenseOf, raidChance, raidSize, tributeFor } from './raids/raids'
+import {
+  armedDefense,
+  assault,
+  defenseOf,
+  fightersOf,
+  raidChance,
+  raidSize,
+  tributeFor,
+} from './raids/raids'
 import { ACHIEVEMENTS } from './content/achievements'
 import { unlockAchievements, type AchievementFacts } from './achievements/achievements'
 import { WONDER_PLACEMENT, WONDER_RULES } from './content/wonders'
@@ -82,7 +90,7 @@ import {
   type InventionKind,
 } from './content/inventions'
 import type { Rank } from './content/rarity'
-import { RESOURCE_RULES, type ResourceKind } from './content/resources'
+import { MATERIAL_CAP, RESOURCE_RULES, type ResourceKind } from './content/resources'
 import {
   cannotQueue,
   cannotStart,
@@ -129,6 +137,7 @@ import {
   type Larder,
   type TribeBonus,
   type TribeState,
+  addMaterial,
 } from './tribe/tribe'
 import { isPassable, moveAlong, stopMover, type Mover } from './units/units'
 import { generateWorld } from './world/generate'
@@ -1377,7 +1386,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       larderOf(richestCamp(state)!).food -= buyPrice(state)
       people.tribe.food += buyPrice(state)
       const { materials } = state.tribe
-      materials[command.kind] = (materials[command.kind] ?? 0) + RELATION_RULES.buyAmount
+      addMaterial(materials, command.kind, RELATION_RULES.buyAmount)
       people.lastDeal = state.clock.tick
       shiftRelation(people, RELATION_RULES.tradeRelation)
       return { ok: true }
@@ -1766,7 +1775,7 @@ function harvest(state: GameState): void {
     const amount = depositYield(d) * (1 + depositBonus(state, d.kind))
     if (RESOURCE_RULES[d.kind].category === 'food')
       depositFood[nearestCamp(camps, d.x + 0.5, d.y + 0.5)]! += amount
-    else if (tribe.population > 0) tribe.materials[d.kind] = (tribe.materials[d.kind] ?? 0) + amount
+    else if (tribe.population > 0) addMaterial(tribe.materials, d.kind, amount)
   }
   const month = state.clock.tick % 12
   const amplitude = climateOf(state)
@@ -2198,6 +2207,8 @@ export function cannotBuy(
   if (people.relation < RELATION_RULES.tradeMinRelation + personalityOf(state, people).tradeMin)
     return 'Ils ne vous font pas assez confiance'
   if (dealTooSoon(state, people)) return 'Un seul présent ou échange par mois'
+  if ((state.tribe.materials[kind] ?? 0) >= (MATERIAL_CAP[kind] ?? Infinity))
+    return 'La réserve est pleine'
   const richest = richestCamp(state)
   if (!richest || larderOf(richest).food < buyPrice(state))
     return `Il faut ${buyPrice(state)} rations dans une réserve`
@@ -2267,7 +2278,10 @@ export function launchRaid(state: GameState, people: People): RaidParty | null {
     id: state.nextId++,
     owner: people.owner,
     campId: camp.id,
-    size: raidSize(people.tribe.population),
+    size: raidSize(
+      people.tribe.population,
+      defenders(state, camp).reduce((sum, c) => sum + fightersOf(c), 0),
+    ),
     since: state.clock.tick,
     x: start.at.x,
     y: start.at.y,
@@ -2343,12 +2357,18 @@ export function raidMonths(state: GameState, party: RaidParty): number {
   return Math.max(1, Math.ceil(distance / (RAID_RULES.speed * STEPS_PER_MONTH)))
 }
 
-/** Force qui défendrait ce campement : lui, et les campements du joueur tout proches. */
+/** Les campements qui défendraient celui-ci : lui, et ceux du joueur tout proches. */
+function defenders(state: GameState, camp: Camp): Camp[] {
+  return state.camps.filter(
+    (c) => c.owner === PLAYER && Math.hypot(c.x - camp.x, c.y - camp.y) <= RAID_RULES.helpDistance,
+  )
+}
+
+/** Force qui défendrait ce campement. */
 export function campDefense(state: GameState, camp: Camp): number {
   let defense = 0
-  for (const c of state.camps)
-    if (c.owner === PLAYER && Math.hypot(c.x - camp.x, c.y - camp.y) <= RAID_RULES.helpDistance)
-      defense += defenseOf(c) * (c.works?.includes('rempart') ? WORK_EFFECTS.rempartDefense : 1)
+  for (const c of defenders(state, camp))
+    defense += defenseOf(c) * (c.works?.includes('rempart') ? WORK_EFFECTS.rempartDefense : 1)
   return armedDefense(state.inventions, defense)
 }
 
@@ -2923,7 +2943,7 @@ function resolveDilemma(state: GameState, choice: ChoiceRules, expired: boolean)
   state.tribe.population += effects.people
   if (effects.silex > 0 && choice.materials) {
     const { kind } = choice.materials
-    state.tribe.materials[kind] = (state.tribe.materials[kind] ?? 0) + effects.silex
+    addMaterial(state.tribe.materials, kind, effects.silex)
   }
   if (effects.research > 0) advanceResearch(state, effects.research)
   if (choice.herd && camp) {
@@ -3569,7 +3589,7 @@ function takeChallenges(state: GameState): void {
     if (c.food) changeStocks(state, c.food, 'capacity')
     if (c.materials) {
       const { kind, amount } = c.materials
-      state.tribe.materials[kind] = (state.tribe.materials[kind] ?? 0) + amount
+      addMaterial(state.tribe.materials, kind, amount)
     }
     emit(state, { type: 'challenge', id: c.id, name: c.name })
   }
