@@ -89,6 +89,7 @@ export function saveGame(state: GameState): SaveData {
     milestones: copy(state.milestones),
     report: copy(state.report),
     paths: copy(state.paths),
+    perils: copy(state.perils),
     annals: copy(state.annals),
     winter: copy(state.winter),
     peopleRng: state.peopleRng.state,
@@ -157,6 +158,7 @@ export function loadGame(save: SaveData): GameState {
   state.milestones = copy(data.milestones ?? {})
   state.report = copy(data.report ?? null)
   state.paths = copy(data.paths ?? {})
+  state.perils = copy(data.perils ?? {})
   state.annals = copy(data.annals ?? [])
   state.winter = copy(data.winter ?? state.winter)
   state.camps = copy(data.camps)

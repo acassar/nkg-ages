@@ -1,5 +1,12 @@
 /** Les voies de réussite et la fin de partie gagnée. */
-import { VICTORIES, VICTORY_ERA, type VictoryFact, type VictoryRules } from '../content/victories'
+import {
+  CONTEST_RULES,
+  VICTORIES,
+  VICTORY_ERA,
+  type VictoryFact,
+  type VictoryId,
+  type VictoryRules,
+} from '../content/victories'
 import { BIOMES, type BiomeId } from '../content/biomes'
 import { WORK_KINDS } from '../content/works'
 import { PLAYER } from '../territory/territory'
@@ -25,6 +32,8 @@ export interface VictoryProgress {
   met: boolean
   /** Mois de suite où elles ont tenu. */
   months: number
+  /** Une condition est tombée : mois qu'il reste pour la rétablir (null : rien à réparer). */
+  repairLeft: number | null
 }
 
 /** Les voies sont-elles ouvertes (la tribu est à l'Antiquité) ? */
@@ -100,8 +109,31 @@ export function victoryProgress(state: GameState): VictoryProgress[] {
       steps,
       met: steps.every((s) => s.have >= s.need),
       months: state.paths[rules.id] ?? 0,
+      repairLeft:
+        state.perils[rules.id] === undefined
+          ? null
+          : CONTEST_RULES.repairMonths - state.perils[rules.id]!,
     }
   })
+}
+
+/**
+ * La voie que les voisins disputent : tenue depuis un an au moins, la plus avancée s'il y en
+ * a plusieurs. Null tant qu'aucune n'en est là, ou la partie déjà jugée.
+ */
+export function contestedPath(state: GameState): VictoryId | null {
+  if (state.outcome) return null
+  let best: VictoryId | null = null
+  let most = 0
+  for (const { id, years } of VICTORIES) {
+    const months = state.paths[id] ?? 0
+    const share = months / (years * 12)
+    if (months >= CONTEST_RULES.afterMonths && share > most) {
+      best = id
+      most = share
+    }
+  }
+  return best
 }
 
 /** Un mois : compte les voies tenues, et clôt la partie à la première qui l'a été assez. */
@@ -109,15 +141,74 @@ export function judgeVictory(state: GameState): void {
   if (state.outcome || !victoriesOpen(state)) return
   for (const { rules, met, months } of victoryProgress(state)) {
     if (!met) {
-      // Un an au moins de tenu : sa perte se dit.
-      if (months >= 12) emit(state, { type: 'pathBroken', path: rules.id })
-      delete state.paths[rules.id]
+      losePath(state, rules.id, months)
       continue
     }
+    delete state.perils[rules.id]
     if (months === 0) emit(state, { type: 'pathStarted', path: rules.id })
     state.paths[rules.id] = months + 1
     if (months + 1 >= rules.years * 12) return win(state, rules)
   }
+  updateRival(state)
+  announceContest(state)
+}
+
+/**
+ * Une condition manque. Tenue depuis un an, la voie est « en péril » : le décompte attend
+ * qu'on la rétablisse, et n'est perdu qu'au bout de `repairMonths`. Plus jeune, il s'efface.
+ */
+function losePath(state: GameState, path: VictoryId, months: number): void {
+  if (months >= CONTEST_RULES.afterMonths) {
+    const lost = (state.perils[path] ?? 0) + 1
+    if (lost <= CONTEST_RULES.repairMonths) {
+      if (lost === 1) emit(state, { type: 'pathPeril', path, months: CONTEST_RULES.repairMonths })
+      state.perils[path] = lost
+      return
+    }
+    emit(state, { type: 'pathBroken', path })
+  }
+  delete state.paths[path]
+  delete state.perils[path]
+}
+
+/**
+ * Le rival : quand une voie autre que la concorde est disputée, le plus peuplé des voisins de
+ * la même terre se dresse contre la tribu. Allié ou non, il rompt, et ne se ralliera qu'après
+ * un tribut ; la voie jugée ou perdue, il redevient un voisin comme un autre.
+ */
+function updateRival(state: GameState): void {
+  const path = contestedPath(state)
+  const wanted = path !== null && path !== 'concorde' && !state.options.peaceful
+  const mine = state.camps.filter((c) => c.owner === PLAYER)
+  const neighbour = (p: People) =>
+    p.tribe.population > 0 &&
+    state.camps.some(
+      (theirs) => theirs.owner === p.owner && mine.some((c) => sameLand(state.world, c, theirs)),
+    )
+  const current = state.peoples.find((p) => p.rival)
+  if (current && wanted && neighbour(current)) return
+  if (current) delete current.rival
+  if (!wanted) return
+  const rival = state.peoples
+    .filter(neighbour)
+    .sort((a, b) => b.tribe.population - a.tribe.population)[0]
+  if (!rival) return
+  rival.rival = true
+  rival.relation = Math.min(rival.relation, 0)
+  if (rival.ally) {
+    delete rival.ally
+    emit(state, { type: 'alliance', name: rival.name, broken: true })
+  }
+}
+
+/** Le mois où une voie atteint un an, on dit qui va la disputer. */
+function announceContest(state: GameState): void {
+  const path = contestedPath(state)
+  if (!path || state.paths[path] !== CONTEST_RULES.afterMonths) return
+  if (state.perils[path] !== undefined) return
+  const rival = state.peoples.find((p) => p.rival)
+  if (path === 'concorde' ? !state.peoples.some((p) => p.ally) : !rival) return
+  emit(state, { type: 'pathContested', path, ...(rival ? { rival: rival.name } : {}) })
 }
 
 function win(state: GameState, rules: VictoryRules): void {

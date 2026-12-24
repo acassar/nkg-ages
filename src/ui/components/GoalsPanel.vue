@@ -45,7 +45,11 @@ const list = computed(() =>
         Voies de victoire
       </div>
       <ul class="victories" data-testid="victories">
-        <li v-for="v in game.view.victories" :key="v.id" :class="{ met: v.met }">
+        <li
+          v-for="v in game.view.victories"
+          :key="v.id"
+          :class="{ met: v.met || v.repairLeft !== null }"
+        >
           <button
             type="button"
             :aria-expanded="open === v.id"
@@ -53,12 +57,20 @@ const list = computed(() =>
             @click="toggle(v.id)"
           >
             <span>{{ v.name }}</span>
-            <span v-if="v.met" class="count">{{ v.held }} / {{ v.years }} ans</span>
+            <span v-if="v.repairLeft !== null" class="count peril">en péril</span>
+            <span v-else-if="v.met" class="count">{{ v.held }} / {{ v.years }} ans</span>
             <span v-else class="count"
               >{{ v.steps.filter((s) => s.done).length }} / {{ v.steps.length }} conditions</span
             >
           </button>
+          <p v-if="v.repairLeft !== null" class="hint warning">
+            {{ v.held }} ans tenus. Rétablissez la condition dans les {{ v.repairLeft }} mois.
+          </p>
+          <p v-if="v.contest" class="hint warning" data-testid="contest">
+            Disputée par les voisins.
+          </p>
           <div v-if="open === v.id" class="detail" data-testid="victory-detail">
+            <p v-if="v.contest">{{ v.contest }}</p>
             <p>À réunir pendant {{ v.years }} ans de suite :</p>
             <ul>
               <li v-for="s in v.steps" :key="s.label">
@@ -161,6 +173,10 @@ li {
   cursor: pointer;
 }
 .victories > li.met > button {
+  color: var(--ink-red);
+}
+.warning {
+  margin: 0;
   color: var(--ink-red);
 }
 .detail {

@@ -157,7 +157,9 @@ export function moodOf(relation: number): string {
 /** L'alliance se noue quand la relation est au plus haut, et se défait quand elle retombe. */
 export function updateAlliance(state: GameState, people: People): void {
   if (!people.met) return
-  if (!people.ally && people.relation >= ALLY_RULES.from) people.ally = true
+  const defiant =
+    people.rival && (people.truceUntil === undefined || state.clock.tick >= people.truceUntil)
+  if (!people.ally && !defiant && people.relation >= ALLY_RULES.from) people.ally = true
   else if (people.ally && people.relation < ALLY_RULES.keep) delete people.ally
   else return
   emit(

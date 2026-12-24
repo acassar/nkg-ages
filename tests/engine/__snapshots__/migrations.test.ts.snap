@@ -105,6 +105,7 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".peoples[].tribe.population",
     ".peoples[].tribe.starvingMonths",
     ".peoples[].zone",
+    ".perils",
     ".posture",
     ".posture.id",
     ".posture.since",
@@ -138,6 +139,6 @@ exports[`conversion des sauvegardes > le format n’a pas changé sans changer d
     ".wonders[].y",
     ".world",
   ],
-  "version": 13,
+  "version": 14,
 }
 `;

@@ -112,7 +112,7 @@ export {
   cannotFeast,
   moodOf,
 } from './relations'
-export { requestCost } from './requests'
+export { requestCost, refusedCost } from './requests'
 export {
   planRaid,
   launchRaid,
@@ -134,6 +134,7 @@ export {
 export {
   victoriesOpen,
   victoryProgress,
+  contestedPath,
   reachablePeoples,
   type VictoryProgress,
   type VictoryStep,

@@ -1,5 +1,6 @@
 /** Les pillards : départ, marche, assaut et tribut. */
 import { RAID_RULES, TRIBUTE_KINDS, type TributeKind } from '../content/raids'
+import { CONTEST_RULES, type VictoryId } from '../content/victories'
 import {
   armedDefense,
   assault,
@@ -29,31 +30,36 @@ import { judge } from './milestones'
 import { emit } from './news'
 import { postureBonus } from './posture'
 import { personalityOf, shiftRelation } from './relations'
+import { contestedPath } from './victory'
 import type { Camp, CommandOf, GameState, People, RaidParty } from './state'
 
 /**
  * Un peuple qui n'est pas amical peut partir piller : sa troupe se met en marche vers le
  * campement du joueur le plus proche des siens, et apparaît à quelque distance de lui.
  * Jamais en mode paisible, ni les premières années, ni deux troupes à la fois.
+ * Quand une voie de victoire est disputée, seuls les alliés (et ceux qu'un tribut retient)
+ * restent chez eux : l'amitié ne suffit plus.
  */
 export function planRaid(state: GameState, people: People): void {
   if (state.options.peaceful || state.raids.length > 0) return
   if (state.clock.tick < RAID_RULES.graceYears * 12) return
   if (people.tribe.population < RAID_RULES.minPopulation) return
   if (state.tribe.population < RAID_RULES.shelter.sparedBelow) return
-  if (
-    people.lastRaid !== undefined &&
-    state.clock.tick - people.lastRaid < RAID_RULES.cooldownMonths
-  )
-    return
+  if (people.truceUntil !== undefined && state.clock.tick < people.truceUntil) return
+  const aim = (!people.ally && contestedPath(state)) || undefined
+  const cooldown = aim ? CONTEST_RULES.raid.cooldownMonths : RAID_RULES.cooldownMonths
+  if (people.lastRaid !== undefined && state.clock.tick - people.lastRaid < cooldown) return
   const chance =
-    raidChance(people.relation, RELATION_RULES.raidBelow) * personalityOf(state, people).raid
-  if (chance > 0 && state.peopleRng.next() < chance) launchRaid(state, people)
+    Math.max(
+      raidChance(people.relation, RELATION_RULES.raidBelow),
+      aim ? CONTEST_RULES.raid.chance : 0,
+    ) * personalityOf(state, people).raid
+  if (chance > 0 && state.peopleRng.next() < chance) launchRaid(state, people, aim)
 }
 
 /** Met une troupe en marche, s'il existe un campement à portée de marche ; rend la troupe. */
-export function launchRaid(state: GameState, people: People): RaidParty | null {
-  const found = raidTarget(state, people)
+export function launchRaid(state: GameState, people: People, aim?: VictoryId): RaidParty | null {
+  const found = raidTarget(state, people, aim)
   if (!found) return null
   const { camp, from } = found
   if (!sameLand(state.world, from, camp)) return null
@@ -74,7 +80,12 @@ export function launchRaid(state: GameState, people: People): RaidParty | null {
     size: raidSize(
       people.tribe.population,
       defenders(state, camp).reduce((sum, c) => sum + fightersOf(c), 0),
-      raidRatio(people.relation, RELATION_RULES.raidBelow, exposureOf(state.tribe.population)),
+      raidRatio(
+        // Venus briser une voie, ils sortent leurs forces comme un peuple hostile.
+        aim ? RELATION_RULES.raidBelow : people.relation,
+        RELATION_RULES.raidBelow,
+        exposureOf(state.tribe.population),
+      ),
     ),
     since: state.clock.tick,
     x: start.at.x,
@@ -83,6 +94,7 @@ export function launchRaid(state: GameState, people: People): RaidParty | null {
     path: start.rest,
     plannedFog: 0,
     patience: Infinity,
+    ...(aim ? { aim } : {}),
   }
   // Une patience infinie ne survivrait pas à une sauvegarde : la poursuite a sa propre limite.
   party.patience = 0
@@ -94,7 +106,13 @@ export function launchRaid(state: GameState, people: People): RaidParty | null {
   }
   emit(
     state,
-    { type: 'raidComing', name: people.name, size: party.size, months: raidMonths(state, party) },
+    {
+      type: 'raidComing',
+      name: people.name,
+      size: party.size,
+      months: raidMonths(state, party),
+      ...(aim ? { aim } : {}),
+    },
     start.at,
   )
   return party
@@ -122,15 +140,35 @@ function backFrom(
   return { at: all[0]!, rest: all.slice(1) }
 }
 
-/** Le campement du joueur le plus proche des leurs, et d'où partent leurs gens. */
+/** Ce campement porte-t-il cette voie : un temple, des ouvrages, une cité ? */
+export function bears(camp: Camp, path: VictoryId): boolean {
+  if (path === 'savoir') return camp.works?.includes('temple') === true
+  if (path === 'batisseurs') return (camp.works?.length ?? 0) > 0
+  return camp.city === true
+}
+
+/**
+ * Le campement du joueur le plus proche des leurs, et d'où partent leurs gens. Pour briser
+ * une voie, ils visent d'abord un campement qui la porte.
+ */
 function raidTarget(
   state: GameState,
   people: People,
+  aim?: VictoryId,
+): { camp: Camp; from: { x: number; y: number } } | null {
+  const bearing = aim && nearestCamp(state, people, (c) => bears(c, aim))
+  return bearing || nearestCamp(state, people, () => true)
+}
+
+function nearestCamp(
+  state: GameState,
+  people: People,
+  wanted: (camp: Camp) => boolean,
 ): { camp: Camp; from: { x: number; y: number } } | null {
   let best: { camp: Camp; from: Camp } | null = null
   let bestDistance = Infinity
   for (const c of state.camps) {
-    if (c.owner !== PLAYER || (c.members ?? 0) <= 0) continue
+    if (c.owner !== PLAYER || (c.members ?? 0) <= 0 || !wanted(c)) continue
     for (const t of state.camps) {
       if (t.owner !== people.owner || !sameLand(state.world, t, c)) continue
       const d = Math.hypot(c.x - t.x, c.y - t.y)
@@ -295,7 +333,8 @@ function strike(state: GameState, people: People, party: RaidParty, camp: Camp):
   // La colère retombe sans jamais tourner à l'amitié.
   if (outcome.repelled)
     shiftRelation(people, Math.max(0, Math.min(RAID_RULES.relief, -people.relation)))
-  else
+  else if (!party.aim)
+    // Sauf venus pour une voie : leur rythme est déjà soutenu.
     people.lastRaid =
       state.clock.tick - RAID_RULES.cooldownMonths + RAID_RULES.returnAfterLootMonths
   const { stolen, saved, killed, repelled } = outcome
@@ -303,7 +342,9 @@ function strike(state: GameState, people: People, party: RaidParty, camp: Camp):
     !repelled && people.relation <= RELATION_RULES.raidBelow
       ? lootGoods(state, people, party.size)
       : {}
-  const burned = repelled ? undefined : burnWork(camp)
+  const burned = repelled ? undefined : burnWork(camp, party.aim)
+  const sacked = !repelled && (party.aim === 'territoire' || party.aim === 'concorde') && camp.city
+  if (sacked) delete camp.city
   emit(
     state,
     {
@@ -315,6 +356,7 @@ function strike(state: GameState, people: People, party: RaidParty, camp: Camp):
       ...(Object.keys(goods).length ? { goods } : {}),
       ...(repelled ? { repelled } : {}),
       ...(burned ? { burned } : {}),
+      ...(sacked ? { sacked } : {}),
     },
     camp,
   )
@@ -323,13 +365,17 @@ function strike(state: GameState, people: People, party: RaidParty, camp: Camp):
   judge(state)
 }
 
-/** L'ouvrage que des pillards vainqueurs incendieraient : les remparts en dernier. */
-export function exposedWork(camp: Camp): WorkKind | undefined {
+/**
+ * L'ouvrage que des pillards vainqueurs incendieraient : les remparts en dernier ; le temple
+ * d'abord s'ils en veulent à la voie des sages.
+ */
+export function exposedWork(camp: Camp, aim?: VictoryId): WorkKind | undefined {
+  if (aim === 'savoir' && camp.works?.includes('temple')) return 'temple'
   return camp.works?.find((w) => w !== 'rempart') ?? camp.works?.[0]
 }
 
-function burnWork(camp: Camp): WorkKind | undefined {
-  const burned = exposedWork(camp)
+function burnWork(camp: Camp, aim?: VictoryId): WorkKind | undefined {
+  const burned = exposedWork(camp, aim)
   if (burned) camp.works = camp.works!.filter((w) => w !== burned)
   return burned
 }

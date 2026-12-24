@@ -85,6 +85,10 @@ import {
   goalEra,
   victoriesOpen,
   victoryProgress,
+  contestedPath,
+  refusedCost,
+  CONTEST_RULES,
+  type VictoryId,
   victoryRules,
   type VictoryFact,
   openChallenges,
@@ -477,12 +481,15 @@ const VICTORY_HINTS: Readonly<Record<VictoryFact, string>> = {
 function victoryViews(state: GameState): VictoryView[] {
   // La partie gagnée, il n'y a plus rien à tenir.
   if (!victoriesOpen(state) || state.outcome) return []
-  return victoryProgress(state).map(({ rules, steps, met, months }) => ({
+  const contested = contestedPath(state)
+  return victoryProgress(state).map(({ rules, steps, met, months, repairLeft }) => ({
     id: rules.id,
     name: rules.name,
     years: rules.years,
     held: Math.floor(months / 12),
     met,
+    contest: rules.id === contested ? contestText(state, rules.id) : null,
+    repairLeft,
     steps: steps.map((s) => ({
       label: VICTORY_LABELS[s.fact],
       have: s.have,
@@ -491,6 +498,23 @@ function victoryViews(state: GameState): VictoryView[] {
       hint: VICTORY_HINTS[s.fact],
     })),
   }))
+}
+
+function contestText(state: GameState, path: VictoryId): string | null {
+  if (path === 'concorde')
+    return 'Vos alliés vous mettent à l’épreuve : ils demandent plus souvent, et un refus les blesse deux fois plus.'
+  if (state.options.peaceful) return null
+  const rival = state.peoples.find((p) => p.rival)
+  const who = rival ? `Le ${rival.name}, votre rival, et les` : 'Les'
+  return `${who} voisins sans alliance veulent la briser : leurs pillards visent ce qui la porte. Un tribut accordé les retient.`
+}
+
+/** Ce qu'on leur dit des voisins quand une voie se met à être disputée. */
+function contestedNotice(path: VictoryId, rival?: string): string {
+  const { name } = victoryRules(path)
+  return path === 'concorde'
+    ? `Voie « ${name} » : vos alliés veulent savoir ce que vaut votre parole. Leurs demandes se font pressantes.`
+    : `Voie « ${name} » : la nouvelle court.${rival ? ` Le ${rival} se dresse contre vous :` : ''} vos voisins sans alliance vont tenter de la briser.`
 }
 
 function outcomeView(state: GameState): OutcomeView | null {
@@ -710,6 +734,8 @@ function categoryOf(event: GameEvent): JournalCategory {
     case 'victory':
     case 'pathStarted':
     case 'pathBroken':
+    case 'pathContested':
+    case 'pathPeril':
     case 'meatLost':
       return 'tribu'
   }
@@ -733,6 +759,7 @@ function raidForecast(
   state: GameState,
   camp: Camp,
   raiders: number,
+  aim?: VictoryId,
 ): Pick<RaidView, 'odds' | 'ifRepelled' | 'ifOverrun'> {
   const defense = campDefense(state, camp)
   const odds = repelOdds(defense, raiders)
@@ -745,7 +772,7 @@ function raidForecast(
       roll,
       exposureOf(state.tribe.population),
     )
-  const work = exposedWork(camp)
+  const work = exposedWork(camp, aim)
   return {
     odds: Math.round(odds * 100),
     ifRepelled: { killed: outcome(0).killed },
@@ -754,6 +781,7 @@ function raidForecast(
       killed: outcome(1).killed,
       stolen: outcome(1).stolen,
       burned: work ? WORK_RULES[work].name : null,
+      sacked: (aim === 'territoire' || aim === 'concorde') && camp.city === true,
     },
   }
 }
@@ -802,13 +830,14 @@ function raidViews(state: GameState): RaidView[] {
         x: party.x,
         y: party.y,
         people: people.name,
+        aim: party.aim ? victoryRules(party.aim).name : null,
         size: party.size,
         months: raidMonths(state, party),
         targetId: camp.id,
         target: { x: camp.x, y: camp.y },
         defense: odds >= 0.65 ? 'solide' : odds >= 0.35 ? 'incertaine' : 'faible',
         canFlee: !camp.village,
-        ...raidForecast(state, camp, party.size),
+        ...raidForecast(state, camp, party.size, party.aim),
         tributes: TRIBUTE_KINDS.filter(
           (kind) => kind === 'vivres' || (state.tribe.materials[kind] ?? 0) > 0,
         ).map((kind) => ({
@@ -843,7 +872,11 @@ function noticeOf(state: GameState, event: GameEvent): string {
       return `Voie « ${name} » : les conditions sont réunies. Tenez-les ${years} ans.`
     }
     case 'pathBroken':
-      return `Voie « ${victoryRules(event.path).name} » : une condition est perdue, le décompte repart de zéro.`
+      return `Voie « ${victoryRules(event.path).name} » : la condition n’a pas été rétablie, le décompte repart de zéro.`
+    case 'pathContested':
+      return contestedNotice(event.path, event.rival)
+    case 'pathPeril':
+      return `Voie « ${victoryRules(event.path).name} » en péril : une condition est tombée. ${event.months / 12} ans pour la rétablir avant de tout perdre.`
     case 'defeat':
       return 'Défaite : la tribu a disparu.'
     case 'famine':
@@ -910,7 +943,7 @@ function noticeOf(state: GameState, event: GameEvent): string {
     case 'peopleMet':
       return `Rencontre : une de vos bandes aperçoit les terres du ${event.name}.`
     case 'raidComing':
-      return `Pillards en vue : ${event.size} guerriers du ${event.name} marchent vers vous, ils arrivent dans ${event.months} mois.`
+      return `Pillards en vue : ${event.size} guerriers du ${event.name} marchent vers vous, ils arrivent dans ${event.months} mois.${event.aim ? ` Ils en veulent à votre voie « ${victoryRules(event.aim).name} ».` : ''}`
     case 'raid': {
       if (event.repelled)
         return event.killed > 0
@@ -925,7 +958,8 @@ function noticeOf(state: GameState, event: GameEvent): string {
       const agreement = event.goods ? 'volés' : 'volées'
       const loot = taken.length ? `${taken.join(', ')} ${agreement}` : null
       const fire = event.burned ? `${WORK_RULES[event.burned].name.toLowerCase()} en cendres` : null
-      return `Raid du ${event.name} : ${[loot, dead, fire].filter(Boolean).join(', ') || 'ils ne trouvent rien à prendre'}.`
+      const sack = event.sacked ? 'la cité est mise à sac et redevient un village' : null
+      return `Raid du ${event.name} : ${[loot, dead, fire, sack].filter(Boolean).join(', ') || 'ils ne trouvent rien à prendre'}.`
     }
     case 'raidPaid':
       return `Le ${event.name} accepte votre tribut (${tributeLabel(event.amount, event.with)}) et rentre chez lui.`
@@ -1038,10 +1072,24 @@ function requestView(state: GameState): DilemmaView | null {
       {
         id: 'accorder',
         label: 'Accorder',
-        effects: [...cost.filter((c) => c !== null), `relation +${rules.granted}`],
+        effects: [
+          ...cost.filter((c) => c !== null),
+          `relation +${rules.granted}`,
+          ...(request.kind === 'exigence'
+            ? [`${CONTEST_RULES.truceMonths / 12} ans sans leurs pillards`]
+            : []),
+        ],
         blocked: cannotChoose(state, 'accorder'),
       },
-      { id: 'refuser', label: 'Refuser', effects: [`relation −${rules.refused}`], blocked: null },
+      {
+        id: 'refuser',
+        label: 'Refuser',
+        effects: [
+          `relation −${refusedCost(state, people, request.kind)}`,
+          ...(request.kind === 'exigence' ? ['leurs pillards viendront'] : []),
+        ],
+        blocked: null,
+      },
     ],
     fallback: 'Refuser',
     monthsLeft: Math.max(1, REQUEST_RULES.months - (state.clock.tick - request.since)),

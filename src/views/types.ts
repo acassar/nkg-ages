@@ -215,6 +215,8 @@ export interface RaidView {
   y: number
   /** Peuple d'où elle vient. */
   people: string
+  /** Nom de la voie de victoire qu'ils viennent briser, ou null. */
+  aim: string | null
   size: number
   /** Mois avant l'assaut, à terrain égal. */
   months: number
@@ -227,7 +229,7 @@ export interface RaidView {
   odds: number
   /** Ce que coûterait l'assaut s'il avait lieu maintenant. */
   ifRepelled: { killed: number }
-  ifOverrun: { killed: number; stolen: number; burned: string | null }
+  ifOverrun: { killed: number; stolen: number; burned: string | null; sacked: boolean }
   /** La cible est une bande : elle peut fuir. */
   canFlee: boolean
   /** Les façons de payer : des vivres, et les matériaux que la tribu détient. */
@@ -361,6 +363,8 @@ export type JournalKind =
   | 'victory'
   | 'pathStarted'
   | 'pathBroken'
+  | 'pathContested'
+  | 'pathPeril'
   | 'defeat'
   | 'rare'
   | 'winter'
@@ -576,6 +580,10 @@ export interface VictoryView {
   held: number
   /** Toutes les conditions sont réunies en ce moment. */
   met: boolean
+  /** Ce que les voisins font contre elle, ou null tant qu'elle n'est pas disputée. */
+  contest: string | null
+  /** Une condition est tombée : mois qu'il reste pour la rétablir. */
+  repairLeft: number | null
   steps: VictoryStepView[]
 }
 
