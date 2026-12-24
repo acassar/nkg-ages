@@ -16,7 +16,7 @@ describe('sons des événements', () => {
     expect(cueOf({ type: 'famine', campId: 1 })).toBe('danger')
     expect(cueOf({ type: 'raid', name: 'x', stolen: 3, saved: 0, killed: 0 })).toBe('danger')
     expect(cueOf({ type: 'hunterKilled', animal: 'cerf' })).toBe('danger')
-    expect(cueOf({ type: 'victory' })).toBe('victoire')
+    expect(cueOf({ type: 'victory', path: 'savoir' })).toBe('victoire')
     expect(cueOf({ type: 'defeat' })).toBe('defaite')
     expect(cueOf({ type: 'achievement', id: 'a', name: 'A' })).toBe('succes')
     expect(cueOf({ type: 'bandGaveUp', campId: 1 })).toBe('avertissement')
@@ -38,7 +38,7 @@ describe('sons des événements', () => {
 
   it('chaque son est connu de la liste publique', () => {
     const all: GameEvent[] = [
-      { type: 'victory' },
+      { type: 'victory', path: 'savoir' },
       { type: 'defeat' },
       { type: 'eraReached', era: 'neolithique' },
       ...EVENT_KINDS.map((event) => ({ type: 'rare', event, amount: 1 }) as GameEvent),

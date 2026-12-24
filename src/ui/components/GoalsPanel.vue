@@ -37,6 +37,30 @@ const list = computed(() =>
         <span class="count">{{ Math.min(g.have, g.need) }} / {{ g.need }}</span>
       </li>
     </ul>
+    <template v-if="game.view.victories.length">
+      <div class="heading" title="La partie est gagnée par la première voie tenue assez d’années.">
+        Voies de victoire
+      </div>
+      <ul class="victories" data-testid="victories">
+        <li
+          v-for="v in game.view.victories"
+          :key="v.id"
+          :class="{ met: v.met }"
+          :title="
+            [
+              `À réunir pendant ${v.years} ans de suite :`,
+              ...v.steps.map((s) => `${s.done ? '✓' : '·'} ${s.label} : ${s.have} / ${s.need}`),
+            ].join('\n')
+          "
+        >
+          <span>{{ v.name }}</span>
+          <span v-if="v.met" class="count">{{ v.held }} / {{ v.years }} ans</span>
+          <span v-else class="count"
+            >{{ v.steps.filter((s) => s.done).length }} / {{ v.steps.length }} conditions</span
+          >
+        </li>
+      </ul>
+    </template>
     <div v-if="game.view.challenges.length" class="heading">Défis</div>
     <ul v-if="game.view.challenges.length" class="challenges" data-testid="challenges">
       <li
@@ -105,6 +129,13 @@ li {
 .achievements b {
   font-weight: normal;
   color: var(--ink);
+}
+.victories {
+  margin-top: 0;
+  cursor: help;
+}
+.victories li.met {
+  color: var(--ink-red);
 }
 .challenges {
   margin-top: 0;

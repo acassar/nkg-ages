@@ -22,10 +22,13 @@ export function cueOf(event: GameEvent): SoundCue | null {
       return 'rencontre'
     case 'victory':
       return 'victoire'
+    case 'pathBroken':
+      return 'coupDuSort'
     case 'defeat':
       return 'defaite'
     case 'achievement':
     case 'eraGoal':
+    case 'pathStarted':
     case 'challenge':
       return 'succes'
     case 'climate':

@@ -15,6 +15,7 @@ import { CAMP_RULES } from '../content/camps'
 import { wearOut } from '../usages/usages'
 import { INVENTION_RULES } from '../content/inventions'
 import type { CommandResult } from '../commands'
+import { judgeVictory, recordYear } from './victory'
 import { inventionBoost, perk } from './bonuses'
 import { bandsOf, refreshBands, seatOf, syncMembers } from './camps'
 import { refreshYear, turnClimate } from './climate'
@@ -173,6 +174,8 @@ function month(state: GameState): void {
   countWinter(state)
   takeChallenges(state)
   judge(state)
+  judgeVictory(state)
+  recordYear(state)
 }
 
 /** L'hôte appelle ceci après avoir transmis les zones modifiées. */
@@ -213,7 +216,8 @@ export function togglePause(state: GameState): CommandResult {
 
 /** Commande « skipAhead ». */
 export function skipAhead(state: GameState): CommandResult {
-  if (state.dilemma || state.request || state.report)
+  const ending = state.outcome?.type === 'victory' && !state.outcome.closed
+  if (state.dilemma || state.request || state.report || ending)
     return { ok: false, reason: 'Une décision vous attend d’abord' }
   state.skip = state.clock.tick + SKIP_RULES.maxMonths
   state.clock.paused = false

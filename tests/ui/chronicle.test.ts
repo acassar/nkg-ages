@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
+import { ending } from '../outcome'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createInMemoryClient } from '@/client/inMemoryClient'
-import { chaptersOf } from '@/ui/chronicle'
+import { chaptersOf, keyMoments } from '@/ui/chronicle'
 import EraPlate from '@/ui/components/EraPlate.vue'
 import JournalPanel from '@/ui/components/JournalPanel.vue'
 import OutcomeDialog from '@/ui/components/OutcomeDialog.vue'
@@ -108,8 +109,19 @@ describe('passage d’ère', () => {
   it('un peuple disparu laisse ses grands moments', async () => {
     const game = await start()
     game.chronicle = [entry(1, 'Paléolithique', true), entry(2, 'Paléolithique', false)]
-    game.view = { ...game.view!, outcome: { type: 'defeat', score: 1, dateLabel: 'x' } }
+    game.view = { ...game.view!, outcome: ending('defeat') }
     const dialog = mount(OutcomeDialog)
     expect(dialog.findAll('[data-testid=remembered] li')).toHaveLength(1)
+  })
+})
+
+describe('grands moments de la fin de partie', () => {
+  const entry = (id: number, major = true) =>
+    ({ id, story: { text: `${id}`, major } }) as unknown as JournalEntryView
+
+  it('garde le premier et le dernier, répartis entre les deux', () => {
+    const all = Array.from({ length: 21 }, (_, i) => entry(i))
+    expect(keyMoments([...all, entry(99, false)], 5).map((e) => e.id)).toEqual([0, 5, 10, 15, 20])
+    expect(keyMoments(all.slice(0, 3), 5)).toHaveLength(3)
   })
 })

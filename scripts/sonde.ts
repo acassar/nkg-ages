@@ -34,6 +34,8 @@ const MILESTONES: Record<string, (s: GameState) => boolean> = {
   écriture: (s) => s.inventions.ranks.ecriture !== undefined,
   'première cité': (s) => s.camps.some((c) => c.owner === PLAYER && c.city),
   'tout l’arbre': (s) => Object.keys(s.inventions.ranks).length >= INVENTION_KINDS.length,
+  'objectif paléolithique': (s) => s.milestones['ere:paleolithique'] !== undefined,
+  'objectif antiquité': (s) => s.milestones['ere:antiquite'] !== undefined,
   victoire: (s) => s.outcome?.type === 'victory',
 }
 

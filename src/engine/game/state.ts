@@ -16,6 +16,7 @@ import type { ResourceKind } from '../content/resources'
 import type { TributeKind } from '../content/raids'
 import type { EpidemicsState } from '../epidemics/epidemics'
 import type { ClimatePhase } from '../content/climateActs'
+import type { VictoryId } from '../content/victories'
 import type { OrientationId } from '../content/orientations'
 import type { PostureId } from '../content/postures'
 import type { World } from '../world/world'
@@ -204,8 +205,12 @@ export type GameEvent =
   | { type: 'discovered'; invention: InventionKind; way: DiscoveryWay }
   /** La tribu entre dans une ère en faisant son savoir clé. */
   | { type: 'eraReached'; era: EraId }
-  /** L'objectif de l'ère est atteint. */
-  | { type: 'victory' }
+  /** Une voie de réussite a été tenue assez longtemps : la partie est gagnée. */
+  | { type: 'victory'; path: VictoryId }
+  /** Les conditions d'une voie sont réunies : il reste à les tenir. */
+  | { type: 'pathStarted'; path: VictoryId }
+  /** Une voie tenue depuis un an au moins est perdue. */
+  | { type: 'pathBroken'; path: VictoryId }
   /** La tribu a disparu : la partie est finie. */
   | { type: 'defeat' }
   /**
@@ -259,7 +264,7 @@ export type GameEvent =
   | { type: 'achievement'; id: string; name: string }
   /** Le climat bascule. */
   | { type: 'climate'; phase: ClimatePhase }
-  /** La tribu atteint l'objectif d'une ère après la première (celle-ci est la victoire). */
+  /** La tribu atteint l'objectif d'une ère. */
   | { type: 'eraGoal'; era: EraId }
   /** Un défi est relevé ; sa récompense est versée. */
   | { type: 'challenge'; id: string; name: string }
@@ -297,6 +302,18 @@ export interface Outcome {
   tick: number
   /** Score au moment de la fin. */
   score: number
+  /** La voie qui a donné la victoire. */
+  path?: VictoryId
+  /** Écran de victoire fermé : la partie continue. */
+  closed?: boolean
+}
+
+/** Une année de l'histoire du peuple, pour les courbes. */
+export interface Annal {
+  tick: number
+  population: number
+  territory: number
+  inventions: number
 }
 
 /** Bilan d'une ère, figé au moment où son objectif est atteint. */
@@ -357,6 +374,10 @@ export interface GameState {
   milestones: Record<string, number>
   /** Bilan d'ère que le joueur n'a pas encore fermé, ou null. */
   report: EraReport | null
+  /** Mois de suite où chaque voie de réussite a tenu. */
+  paths: Partial<Record<VictoryId, number>>
+  /** Un relevé par an, depuis le début. */
+  annals: Annal[]
   /** Hivers passés de suite sans famine, et si l'hiver en cours l'a connue. */
   winter: { calm: number; hungry: boolean }
   /** Troupeaux de la faune, qui errent et que l'on chasse. */

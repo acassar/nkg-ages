@@ -98,6 +98,55 @@ function benchSample(renderMs: number, now: number) {
   }
 }
 
+/** Largeur, au plus, de la carte finale. */
+const FINAL_MAP_WIDTH = 900
+
+/** La carte entière, telle que la tribu la connaît, en image : pour l'écran de fin. */
+function snapshot(): string | null {
+  const world = game.world
+  const view = game.view
+  if (!renderer || !world || !view) return null
+  const fit = Math.min(camera.viewWidth / world.width, camera.viewHeight / world.height)
+  renderer.render(
+    { ...camera, zoom: fit, cx: world.width / 2, cy: world.height / 2 },
+    {
+      identity: view.identity,
+      deposits: [],
+      wonders: view.wonders,
+      herds: [],
+      signs: [],
+      camps: view.camps,
+    },
+  )
+  dirty = true
+  const [w, h] = [world.width * fit, world.height * fit]
+  const out = document.createElement('canvas')
+  out.width = Math.round(Math.min(FINAL_MAP_WIDTH, w * (window.devicePixelRatio || 1)))
+  out.height = Math.round((out.width * h) / w)
+  const ctx = out.getContext('2d')
+  if (!ctx) return null
+  for (const canvas of [terrain.value!, overlay.value!]) {
+    const scale = canvas.width / camera.viewWidth
+    ctx.drawImage(
+      canvas,
+      ((camera.viewWidth - w) / 2) * scale,
+      ((camera.viewHeight - h) / 2) * scale,
+      w * scale,
+      h * scale,
+      0,
+      0,
+      out.width,
+      out.height,
+    )
+  }
+  return out.toDataURL('image/jpeg', 0.85)
+}
+
+/** La partie vient de finir (victoire pas encore fermée, ou défaite) : on fige la carte. */
+function keepFinalMap(view: GameView) {
+  if (view.outcome && !view.outcome.closed && !game.finalMap) game.finalMap = snapshot()
+}
+
 function onKey(event: KeyboardEvent, down: boolean) {
   if (event.target instanceof HTMLInputElement) return
   const intent = intentOf(event.code)
@@ -367,6 +416,7 @@ onMounted(() => {
       applyGrids(view)
       refreshHover()
       dirty = true
+      keepFinalMap(view)
     }),
   )
   const keydown = (e: KeyboardEvent) => onKey(e, true)
@@ -382,6 +432,7 @@ onMounted(() => {
     window.removeEventListener('blur', blur)
     window.removeEventListener('resize', resize)
   })
+  if (game.view) keepFinalMap(game.view)
   frame = requestAnimationFrame(loop)
 })
 

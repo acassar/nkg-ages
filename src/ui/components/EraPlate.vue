@@ -7,7 +7,7 @@ import { useGameStore } from '../stores/game'
 const game = useGameStore()
 /** Le bilan d'un objectif passe d'abord. */
 const passage = computed(() =>
-  game.view?.report || game.view?.outcome?.type === 'defeat' ? null : game.passage,
+  game.view?.report || (game.view?.outcome && !game.view.outcome.closed) ? null : game.passage,
 )
 const remembered = computed(() =>
   passage.value ? highlights(game.chronicle, 4, passage.value.previous) : [],

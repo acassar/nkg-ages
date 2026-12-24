@@ -15,7 +15,7 @@ import { createEpidemics } from '../epidemics/epidemics'
 import type { SaveData } from './format'
 
 /** Version du format écrit par ce jeu. */
-export const SAVE_VERSION = 12
+export const SAVE_VERSION = 13
 
 /** Convertit, sur place, une sauvegarde d'une version vers la suivante. */
 type Migration = (save: SaveData) => void
@@ -33,6 +33,7 @@ export const MIGRATIONS: readonly Migration[] = [
   fromVersion9,
   fromVersion10,
   fromVersion11,
+  fromVersion12,
 ]
 
 /**
@@ -170,4 +171,14 @@ function fromVersion10(save: SaveData): void {
 /** La version 12 a la posture du peuple : aucune n'était prise avant elle. */
 function fromVersion11(save: SaveData): void {
   save.posture = { id: 'equilibre', since: null }
+}
+
+/**
+ * La version 13 a les voies de réussite : la « victoire » du premier objectif n'en était pas une,
+ * la partie reste à gagner (l'objectif, lui, reste acquis). Les annales commencent au chargement.
+ */
+function fromVersion12(save: SaveData): void {
+  if (save.outcome?.type === 'victory') save.outcome = null
+  save.paths = {}
+  save.annals = []
 }

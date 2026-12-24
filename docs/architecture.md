@@ -45,7 +45,7 @@ Les autres dossiers du moteur sont des règles pures (ils ne connaissent pas l'�
 - Les déplacements : `movement.ts` (chemins, migration), `march.ts` (bandes du joueur), `sight.ts`.
 - L'économie : `harvest.ts`, `fields.ts`, `hunting.ts`, `climate.ts`, `bonuses.ts`, `research.ts`.
 - Les autres : `peoples.ts`, `relations.ts`, `requests.ts`, `raids.ts`, `epidemics.ts`.
-- Le récit : `dilemmas.ts`, `milestones.ts`, `news.ts`, `orientations.ts`, `posture.ts` (posture et étalement), `outlook.ts`.
+- Le récit : `dilemmas.ts`, `milestones.ts`, `news.ts`, `orientations.ts`, `posture.ts` (posture et étalement), `victory.ts` (voies de réussite), `outlook.ts`.
 
 ## Choix
 

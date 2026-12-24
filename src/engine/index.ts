@@ -16,6 +16,14 @@ export { unionRect } from './core/geometry'
 export { Biome, BIOMES, BIOME_COUNT, isWater } from './content/biomes'
 export type { BiomeId } from './content/biomes'
 export { ERAS, ERA_GATE, FIRST_ERA, SCORE_RULES, eraIndex, eraWith } from './content/eras'
+export {
+  VICTORIES,
+  VICTORY_ERA,
+  victoryRules,
+  type VictoryFact,
+  type VictoryId,
+  type VictoryRules,
+} from './content/victories'
 export type { EraId } from './content/eras'
 export { Visibility } from './fog/fog'
 export { PLAYER, NO_OWNER } from './territory/territory'
@@ -142,6 +150,8 @@ export {
   achievementFacts,
   cropsOf,
   goalEra,
+  victoriesOpen,
+  victoryProgress,
   openChallenges,
   challengeHave,
   climatePhaseOf,
@@ -171,6 +181,9 @@ export type {
   NewGameOptions,
   Camp,
   Outcome,
+  Annal,
+  VictoryProgress,
+  VictoryStep,
   Dilemma,
   ChoiceEffects,
   People,

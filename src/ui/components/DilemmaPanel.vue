@@ -3,10 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { useGameStore } from '../stores/game'
 
 const game = useGameStore()
-// Caché sous le bilan d'ère et après la défaite ; l'objectif du Paléolithique une fois atteint
-// (`outcome` reste « victory »), les questions continuent.
+// Caché sous le bilan d'ère et l'écran de fin ; une victoire fermée, les questions continuent.
 const dilemma = computed(() =>
-  game.view?.outcome?.type === 'defeat' || game.view?.report ? null : (game.view?.dilemma ?? null),
+  (game.view?.outcome && !game.view.outcome.closed) || game.view?.report
+    ? null
+    : (game.view?.dilemma ?? null),
 )
 
 /** Replié pour regarder la carte : une nouvelle question se rouvre. */

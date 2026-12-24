@@ -42,6 +42,9 @@ export interface SaveData {
   /** Objectifs d'ère, bilan ouvert et hivers : absents d'avant la version 6. */
   milestones?: Record<string, number>
   report?: GameState['report']
+  /** Voies de réussite et annales : depuis la version 13. */
+  paths?: GameState['paths']
+  annals?: GameState['annals']
   /** Depuis la version 9. */
   usage?: GameState['usage']
   winter?: GameState['winter']

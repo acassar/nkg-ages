@@ -3,7 +3,7 @@ import { goalReached, scoreOf, type Tally } from '../score/score'
 import type { Rank } from '../content/rarity'
 import { PLAYER } from '../territory/territory'
 import { WORK_EFFECTS } from '../content/works'
-import { ERAS, FIRST_ERA, SCORE_RULES, type EraRules } from '../content/eras'
+import { ERAS, SCORE_RULES, type EraRules } from '../content/eras'
 import { CHALLENGES, type ChallengeFact, type ChallengeRules } from '../content/challenges'
 import { currentEra } from '../history/history'
 import { addMaterial } from '../tribe/tribe'
@@ -47,12 +47,12 @@ export function currentScore(state: GameState): number {
   )
 }
 
-/** Points des objectifs d'ère (hors le premier, payé par la victoire) et des défis. */
+/** Points des objectifs d'ère et des défis. */
 function milestoneScore(state: GameState): number {
   let score = 0
   for (const key of Object.keys(state.milestones))
     if (key.startsWith('defi:')) score += SCORE_RULES.perChallenge
-    else if (key !== `ere:${FIRST_ERA.id}`) score += SCORE_RULES.perEraGoal
+    else score += SCORE_RULES.perEraGoal
   return score
 }
 
@@ -165,7 +165,7 @@ export function reward(state: GameState): void {
     })
 }
 
-/** Défaite si la tribu a disparu, victoire la première fois que l'objectif de l'ère est atteint. */
+/** Défaite si la tribu a disparu ; bilan d'ère quand l'objectif est atteint. */
 export function judge(state: GameState): void {
   if (state.outcome?.type === 'defeat') return
   if (state.tribe.population <= 0) {
@@ -176,20 +176,8 @@ export function judge(state: GameState): void {
   }
   const era = goalEra(state)
   if (!era || !goalReached(era.goal, tallyOf(state))) return
-  if (era.id !== FIRST_ERA.id) {
-    reportEra(state, era)
-    emit(state, { type: 'eraGoal', era: era.id })
-  } else if (!state.outcome) {
-    const tick = state.clock.tick
-    state.outcome = {
-      type: 'victory',
-      tick,
-      score: scoreOf(tallyOf(state), tick / 12) + wonderScore(state) + milestoneScore(state),
-    }
-    // La partie continue après le bilan.
-    reportEra(state, era)
-    emit(state, { type: 'victory' })
-  }
+  reportEra(state, era)
+  emit(state, { type: 'eraGoal', era: era.id })
 }
 
 /** Commande « closeReport ». */

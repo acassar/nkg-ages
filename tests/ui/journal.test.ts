@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ending } from '../outcome'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -131,7 +132,7 @@ describe('pause automatique', () => {
 
   it('met encore en pause après la victoire : la partie continue', async () => {
     const { game, send } = await pushable()
-    const outcome = { type: 'victory' as const, score: 10, dateLabel: 'x' }
+    const outcome = ending('victory', true)
     await send({ outcome, journal: [entry(1, 'raid')] })
     expect(game.view!.paused).toBe(true)
   })
