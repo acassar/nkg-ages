@@ -27,13 +27,15 @@ function flee(raid: RaidView) {
     <p>Votre défense : {{ r.defense }}.</p>
     <div class="actions">
       <button
+        v-for="t in r.tributes"
+        :key="t.kind"
         class="ink-button"
-        data-testid="raid-pay"
-        :disabled="r.tribute.blocked !== null"
-        :title="r.tribute.blocked ?? 'Ils rentrent chez eux'"
-        @click="game.send({ type: 'payRaid', raidId: r.id })"
+        :data-testid="t.kind === 'vivres' ? 'raid-pay' : `raid-pay-${t.kind}`"
+        :disabled="t.blocked !== null"
+        :title="t.blocked ?? 'Ils rentrent chez eux'"
+        @click="game.send({ type: 'payRaid', raidId: r.id, with: t.kind })"
       >
-        Payer {{ r.tribute.cost }}
+        Payer {{ t.cost }}
       </button>
       <button
         v-if="r.canFlee"

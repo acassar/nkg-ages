@@ -1,6 +1,6 @@
 /** Calculs des raids : purs, sans état. L'intégration à la partie est dans `game.ts`. */
 import { INVENTION_EFFECTS } from '../content/inventions'
-import { RAID_RULES } from '../content/raids'
+import { RAID_RULES, type TributeKind } from '../content/raids'
 import { inventionMean, type InventionsState } from '../inventions/inventions'
 
 /** Chance par mois qu'un peuple de cette relation parte piller. */
@@ -71,7 +71,7 @@ export function assault(
   return { repelled: false, stolen, saved: wanted - stolen, killed, losses: 0 }
 }
 
-/** Rations qu'il faut donner pour que la troupe rentre chez elle. */
-export function tributeFor(raiders: number): number {
-  return Math.ceil(raiders * RAID_RULES.tributePerRaider)
+/** Ce qu'il faut donner (rations ou matériaux) pour que la troupe rentre chez elle. */
+export function tributeFor(raiders: number, kind: TributeKind = 'vivres'): number {
+  return Math.ceil(raiders * RAID_RULES.tributePerRaider[kind])
 }

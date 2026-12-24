@@ -15,6 +15,8 @@ import {
   raidMonths,
   repelOdds,
   tributeFor,
+  TRIBUTE_KINDS,
+  type TributeKind,
   cannotTrade,
   cannotBuy,
   buyPrice,
@@ -512,6 +514,17 @@ function categoryOf(event: GameEvent): JournalCategory {
   }
 }
 
+const TRIBUTE_NOUNS: Readonly<Record<TributeKind, string>> = {
+  vivres: 'rations',
+  silex: 'silex',
+  cuivre: 'cuivre',
+  etain: 'étain',
+}
+
+function tributeLabel(amount: number, kind: TributeKind): string {
+  return `${amount} ${TRIBUTE_NOUNS[kind]}`
+}
+
 /** Les pillards en marche, avec ce qu'on peut leur opposer. */
 function raidViews(state: GameState): RaidView[] {
   return state.raids.flatMap((party) => {
@@ -531,10 +544,13 @@ function raidViews(state: GameState): RaidView[] {
         target: { x: camp.x, y: camp.y },
         defense: odds >= 0.65 ? 'solide' : odds >= 0.35 ? 'incertaine' : 'faible',
         canFlee: !camp.village,
-        tribute: {
-          cost: `${tributeFor(party.size)} rations`,
-          blocked: cannotPayRaid(state, party),
-        },
+        tributes: TRIBUTE_KINDS.filter(
+          (kind) => kind === 'vivres' || (state.tribe.materials[kind] ?? 0) > 0,
+        ).map((kind) => ({
+          kind,
+          cost: tributeLabel(tributeFor(party.size, kind), kind),
+          blocked: cannotPayRaid(state, party, kind),
+        })),
       } satisfies RaidView,
     ]
   })
@@ -610,7 +626,7 @@ function noticeOf(state: GameState, event: GameEvent): string {
       return `Raid du ${event.name} : ${[loot, dead].filter(Boolean).join(', ') || 'ils ne trouvent rien à prendre'}.`
     }
     case 'raidPaid':
-      return `Le ${event.name} accepte votre tribut de ${event.food} rations et rentre chez lui.`
+      return `Le ${event.name} accepte votre tribut (${tributeLabel(event.amount, event.with)}) et rentre chez lui.`
     case 'raidEscaped':
       return `Les pillards du ${event.name} abandonnent la poursuite.`
     case 'peopleGone':
