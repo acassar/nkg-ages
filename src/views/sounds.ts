@@ -50,6 +50,7 @@ export function cueOf(event: GameEvent): SoundCue | null {
     // La réponse à un choix : le joueur vient de la donner.
     case 'requestAnswered':
       return null
+    case 'alliance':
     case 'request':
       return 'rencontre'
     case 'raidPaid':

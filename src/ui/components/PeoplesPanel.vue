@@ -20,6 +20,7 @@ const game = useGameStore()
         <div class="temper soft" :title="p.temper.hint" data-testid="temper">
           {{ p.temper.name }}
         </div>
+        <p v-if="p.ally" class="soft" data-testid="ally">{{ p.ally }}</p>
         <div class="row">
           <span class="mood" :class="{ bad: p.relation < 0, good: p.relation >= 20 }"
             >{{ p.mood }} ({{ p.relation > 0 ? '+' : '' }}{{ p.relation }})</span
